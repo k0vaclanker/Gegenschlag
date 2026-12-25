@@ -11,4 +11,3 @@ description = "Pure versioned CS2 rules, loadout/economy projection, manual over
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
-thiserror.workspace = true
