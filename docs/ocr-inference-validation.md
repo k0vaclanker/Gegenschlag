@@ -116,6 +116,7 @@ Committed under `scripts/ocr/` (small, reviewable, reproducible baseline):
 | `baselines/golden/*.json` | Golden small/medium OCR outputs (texts exact, confidence/bbox with tolerance); no timings/paths. |
 | `baselines/screenshots/*.jpg` | 3 user-provided static 1366×768 CS2 HUD reference screenshots + README/hashes for quick OCR/vision smoke checks until real Windows/CS2 captures exist; not golden assertions yet. |
 | `baselines/screenshots/obs-firefox-cs2/` | 8 user-approved actual frames captured through the real sidecar OBS display-capture path (OBS 32.1.0/X11) from fullscreen Firefox CS2 video, sorted for killfeed rows (2–4 rows) with manifest (hashes/capture timestamps/GSI correlation metadata/OCR hints) for future killfeed OCR/vision fixtures. |
+| `baselines/screenshots/cs2-video-scoreboards/` | 2 user-saved 1366×768 lossless PNG full in-game scoreboard screenshots from the same Firefox CS2 video (both rosters K/D/A/HS%/DMG, round history, HUD, killfeed) with manifest/hashes/OCR hints for scoreboard OCR/vision fixtures. |
 
 Generated locally and gitignored (never commit): `prior-art/ocr-rs/`,
 `prior-art/hf-models/`, `eval/ocr/probe/`, `eval/ocr/results/`.

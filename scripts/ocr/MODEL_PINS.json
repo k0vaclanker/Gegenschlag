@@ -321,5 +321,12 @@
     "count": 8,
     "source": "Real Gegenschlag OBS display-capture runs on Ubuntu 26.04 X11 (OBS 32.1.0-0ubuntu3 / obs-websocket 5.7.2, xshm_input_v2, 1366x768) of Firefox fullscreen YouTube CS2 video; re-encoded JPEG q95 from lossless PNG; user approved for fixture use.",
     "note": "Killfeed OCR/vision fixtures; third-party video content for local testing, not local CS2/VAC validation. Hashes/capture/OCR hints in manifest.json."
+  },
+  "captured_scoreboard_fixtures": {
+    "dir": "scripts/ocr/baselines/screenshots/cs2-video-scoreboards",
+    "manifest": "scripts/ocr/baselines/screenshots/cs2-video-scoreboards/manifest.json",
+    "count": 2,
+    "source": "User screenshots of paused fullscreen Firefox CS2 YouTube video (same session as obs-firefox-cs2 fixtures), 1366x768 lossless PNG; user approved for fixture use.",
+    "note": "Full CS2 in-game scoreboard/roster/stat-table OCR/vision fixtures; third-party video content for local testing, not local CS2/VAC validation. Hashes/OCR hints in manifest.json."
   }
 }

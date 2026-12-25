@@ -204,15 +204,17 @@ for name, meta in pins.get('reference_screenshots', {}).get('files', {}).items()
     if hashlib.sha256(path.read_bytes()).hexdigest() != meta['sha256']:
         print(f"error: reference screenshot sha256 mismatch: {path}", file=sys.stderr)
         sys.exit(1)
-captured = pins.get('captured_killfeed_fixtures')
-if captured:
+for key in ('captured_killfeed_fixtures', 'captured_scoreboard_fixtures'):
+    captured = pins.get(key)
+    if not captured:
+        continue
     manifest = root / captured['manifest']
     if not manifest.is_file():
         print(f"error: missing captured fixture manifest {manifest}", file=sys.stderr)
         sys.exit(1)
     entries = json.loads(manifest.read_text())
     if len(entries) != captured.get('count'):
-        print(f"error: captured fixture count mismatch: {len(entries)} vs {captured.get('count')}", file=sys.stderr)
+        print(f"error: {key} count mismatch: {len(entries)} vs {captured.get('count')}", file=sys.stderr)
         sys.exit(1)
     for entry in entries:
         path = root / captured['dir'] / entry['filename']

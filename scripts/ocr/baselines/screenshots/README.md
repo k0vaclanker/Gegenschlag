@@ -52,3 +52,12 @@ actually-captured frames (from the real sidecar OBS display-capture path while
 a Firefox CS2 video was fullscreen) selected for killfeed rows (2–4 rows) with
 `manifest.json` metadata/hashes/OCR hints. These complement the 3 static
 reference screenshots above.
+
+
+## Video-derived in-game scoreboard screenshots
+
+[`cs2-video-scoreboards/`](cs2-video-scoreboards/README.md) contains 2
+user-saved 1366×768 PNG screenshots from the same fullscreen Firefox CS2 video
+session showing the full in-game scoreboard overlay (both team rosters with
+Money/Kills/Deaths/Assists/HS%/DMG, round history, top HUD/economy bar and
+killfeed rows), with manifest/hashes/OCR hints.
