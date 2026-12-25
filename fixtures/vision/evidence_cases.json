@@ -1,0 +1,72 @@
+{
+  "description": "Synthetic per-round evidence buffering/reconciliation and cross-validation cases (no real players). Loaded by core tests.",
+  "cases": [
+    {
+      "name": "ghost_cap_anchor_and_dedup",
+      "round": 5,
+      "kills": [
+        {"killer": "alice", "victim": "bob", "weapon": "ak47", "confidence": 0.9},
+        {"killer": "alice", "victim": "bob", "weapon": "ak47", "confidence": 0.9},
+        {"killer": "alice", "victim": "bob", "weapon": "m4a4", "confidence": 0.9},
+        {"killer": "alice", "victim": "carol", "weapon": "awp", "confidence": 0.9},
+        {"killer": "bob", "victim": "alice", "weapon": "deagle", "confidence": 0.3},
+        {"killer": "carol", "victim": "alice", "weapon": "knife", "confidence": 0.9},
+        {"killer": "alice", "victim": "bob", "weapon": "usp_s", "confidence": 0.9}
+      ],
+      "anchors": {"localPlayer": "alice", "localKillsDelta": 3, "localDeathsDelta": null, "anchorAuthoritative": true},
+      "scoreboard": {
+        "previousDeaths": {"bob": 2, "carol": 0},
+        "currentDeaths": {"bob": 4, "carol": 1},
+        "previousKills": {"alice": 1},
+        "currentKills": {"alice": 4}
+      },
+      "deadPlayers": ["carol"],
+      "sides": {"alice": "CT", "bob": "T", "carol": "T"},
+      "expect": {
+        "confirmed": 3,
+        "rejections": ["low_confidence", "dead_killer", "death_delta_mismatch"],
+        "perVictim": {"bob": 2, "carol": 1},
+        "perKiller": {"alice": 3},
+        "crossQuality": "matched"
+      }
+    },
+    {
+      "name": "gsi_anchor_inviolability",
+      "round": 5,
+      "kills": [
+        {"killer": "alice", "victim": "bob", "weapon": "ak47", "confidence": 0.95}
+      ],
+      "anchors": {"localPlayer": "alice", "localKillsDelta": 0, "localDeathsDelta": 0, "anchorAuthoritative": true},
+      "scoreboard": null,
+      "deadPlayers": [],
+      "sides": {"alice": "CT", "bob": "T"},
+      "expect": {
+        "confirmed": 0,
+        "rejections": ["gsi_anchor_conflict"]
+      }
+    },
+    {
+      "name": "same_side_rejected",
+      "round": 5,
+      "kills": [
+        {"killer": "alice", "victim": "alice2", "weapon": "ak47", "confidence": 0.9}
+      ],
+      "anchors": null,
+      "scoreboard": null,
+      "deadPlayers": [],
+      "sides": {"alice": "CT", "alice2": "CT"},
+      "expect": {
+        "confirmed": 0,
+        "rejections": ["side_mismatch"]
+      }
+    }
+  ],
+  "crossValidation": [
+    {
+      "killfeedCounts": {"alice": 2, "bob": 1},
+      "previousKills": {"alice": 1, "bob": 0},
+      "currentKills": {"alice": 3, "bob": 2},
+      "expect": {"matched": 1, "mismatched": 1, "quality": "partial"}
+    }
+  ]
+}

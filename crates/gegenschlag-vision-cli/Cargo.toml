@@ -1,0 +1,18 @@
+[package]
+name = "gegenschlag-vision"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Headless OCR token segmentation/extraction CLI for Gegenschlag vision validation (pure core, no model/capture deps)"
+
+[[bin]]
+name = "gegenschlag-vision"
+path = "src/main.rs"
+
+[dependencies]
+gegenschlag-core = { path = "../gegenschlag-core" }
+serde.workspace = true
+serde_json.workspace = true

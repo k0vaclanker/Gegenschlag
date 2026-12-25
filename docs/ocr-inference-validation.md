@@ -327,3 +327,24 @@ HF downloads, builds and raw results stay gitignored under `prior-art/ocr-rs/`,
 `prior-art/hf-models/` and `eval/ocr/`. Gegenschlag's `docs/ocr-inference-validation.md`
 is a pointer only. Keep this repository as the single canonical copy of
 `MODEL_PINS.json` and update it on any fork/crate/model bump.
+
+## Vision extraction pipeline follow-up (local/model-dependent)
+
+The probe now additionally accepts `--roi X,Y,W,H` (source-frame crop; output
+bboxes are translated back to full target-frame pixels) and `--resize W,H`
+(scales the working crop to a target frame size, e.g. `1920,1080` /
+`2560,1440`, preserving the full-frame coordinate mapping). Default invocation
+behavior and golden comparisons are unchanged.
+
+The model-free extraction/segmentation layer is the workspace binary
+`gegenschlag-vision` (`crates/gegenschlag-vision-cli`, pure core, no OCR/image
+deps in default CI) plus `scripts/ocr/vision-validation.py`. Together they run
+PP-OCRv6 small (optionally medium) over the committed killfeed/scoreboard
+fixtures, emit per-frame structured killfeed/scoreboard extraction JSON with
+warnings/identity resolution, compare against human-transcribed expected
+annotations and exercise upscaled geometry variants. Current validation
+results, failure modes, weapon-icon extraction blocker, and resolution
+calibration caveats are documented in
+[`vision-extraction-validation.md`](vision-extraction-validation.md). Model
+runs remain local/gitignored (`eval/vision/`); raw OCR outputs and models are
+never required by default workspace tests/CI.

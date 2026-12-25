@@ -1,0 +1,239 @@
+{
+  "comparison": {
+    "actualRows": 2,
+    "expectedRows": 2,
+    "rows": [
+      {
+        "actual": {
+          "assistKeys": [
+            "76561198000000008"
+          ],
+          "assistsText": [
+            "[1butIOC] Magnojezzz"
+          ],
+          "killerKey": "76561198000000006",
+          "killerText": "[.\u00b7 ] donk666",
+          "victimKey": null,
+          "victimText": null,
+          "warnings": [
+            "roster mention split of merged OCR text",
+            "assist marker present but victim name unread in OCR"
+          ]
+        },
+        "assists_loose_text": false,
+        "assists_ok": true,
+        "expected": {
+          "assists": [
+            "[butOC] Magnojezzz"
+          ],
+          "killer": "[..\u2665] donk666",
+          "victim": "certa1n"
+        },
+        "index": 0,
+        "killer_loose_text": true,
+        "killer_ok": true,
+        "strict": false,
+        "victim_loose_text": false,
+        "victim_ok": false
+      },
+      {
+        "actual": {
+          "assistKeys": [],
+          "assistsText": [],
+          "killerKey": "76561198000000002",
+          "killerText": "n1neteenn",
+          "victimKey": "76561198000000006",
+          "victimText": "donk666",
+          "warnings": [
+            "roster mention split of merged OCR text"
+          ]
+        },
+        "assists_loose_text": true,
+        "assists_ok": true,
+        "expected": {
+          "assists": [],
+          "killer": "n1neteenn",
+          "victim": "[..\u2665] donk666"
+        },
+        "index": 1,
+        "killer_loose_text": true,
+        "killer_ok": true,
+        "strict": true,
+        "victim_loose_text": true,
+        "victim_ok": true
+      }
+    ],
+    "warnings": []
+  },
+  "extraction": {
+    "frameHeight": 768,
+    "frameWidth": 1366,
+    "inputTokens": 5,
+    "killfeed": {
+      "frameHeight": 768,
+      "frameWidth": 1366,
+      "layoutProfile": "cs2-16x9-normalized-v1",
+      "rows": [
+        {
+          "assistIdentities": [
+            {
+              "candidates": [
+                {
+                  "canonicalName": "[butOC] Magnojezzz",
+                  "confidence": 1.0,
+                  "key": "76561198000000008",
+                  "steamId": "76561198000000008",
+                  "tier": "exact",
+                  "weightedCost": 0.0
+                }
+              ],
+              "canonicalName": "[butOC] Magnojezzz",
+              "confidence": 1.0,
+              "key": "76561198000000008",
+              "status": "resolved",
+              "steamId": "76561198000000008",
+              "text": "[1butIOC] Magnojezzz",
+              "tier": "exact"
+            }
+          ],
+          "assistsText": [
+            "[1butIOC] Magnojezzz"
+          ],
+          "confidence": 0.431506484746933,
+          "killerColor": "unknown",
+          "killerIdentity": {
+            "candidates": [
+              {
+                "canonicalName": "[..\u2665] donk666",
+                "confidence": 1.0,
+                "key": "76561198000000006",
+                "steamId": "76561198000000006",
+                "tier": "exact",
+                "weightedCost": 0.0
+              }
+            ],
+            "canonicalName": "[..\u2665] donk666",
+            "confidence": 1.0,
+            "key": "76561198000000006",
+            "status": "resolved",
+            "steamId": "76561198000000006",
+            "text": "[.\u00b7 ] donk666",
+            "tier": "exact"
+          },
+          "killerText": "[.\u00b7 ] donk666",
+          "markers": {},
+          "rawText": "[.\u00b7 ] donk666 + [1butIOC] Magnojezzz",
+          "rowIndex": 0,
+          "tokenIndices": [
+            0
+          ],
+          "victimColor": "unknown",
+          "warnings": [
+            "roster mention split of merged OCR text",
+            "assist marker present but victim name unread in OCR"
+          ],
+          "yCenter": 65.5,
+          "yNormalized": 0.0852864608168602
+        },
+        {
+          "assistIdentities": [],
+          "assistsText": [],
+          "confidence": 0.971750020980835,
+          "killerColor": "unknown",
+          "killerIdentity": {
+            "candidates": [
+              {
+                "canonicalName": "n1neteenn",
+                "confidence": 1.0,
+                "key": "76561198000000002",
+                "steamId": "76561198000000002",
+                "tier": "exact",
+                "weightedCost": 0.0
+              }
+            ],
+            "canonicalName": "n1neteenn",
+            "confidence": 1.0,
+            "key": "76561198000000002",
+            "status": "resolved",
+            "steamId": "76561198000000002",
+            "text": "n1neteenn",
+            "tier": "exact"
+          },
+          "killerText": "n1neteenn",
+          "markers": {},
+          "rawText": "n1neteenn donk666",
+          "rowIndex": 1,
+          "tokenIndices": [
+            2,
+            4
+          ],
+          "victimColor": "unknown",
+          "victimIdentity": {
+            "candidates": [
+              {
+                "canonicalName": "[..\u2665] donk666",
+                "confidence": 1.0,
+                "key": "76561198000000006",
+                "steamId": "76561198000000006",
+                "tier": "exact",
+                "weightedCost": 0.0
+              }
+            ],
+            "canonicalName": "[..\u2665] donk666",
+            "confidence": 1.0,
+            "key": "76561198000000006",
+            "status": "resolved",
+            "steamId": "76561198000000006",
+            "text": "donk666",
+            "tier": "exact"
+          },
+          "victimText": "donk666",
+          "warnings": [
+            "roster mention split of merged OCR text"
+          ],
+          "yCenter": 89.5,
+          "yNormalized": 0.1165364608168602
+        }
+      ],
+      "warnings": []
+    },
+    "killfeedTokens": 5,
+    "layoutProfile": "cs2-16x9-normalized-v1",
+    "observations": [
+      {
+        "killfeedKill": {
+          "assistIdentityKeys": [
+            "76561198000000008"
+          ],
+          "assists": [
+            "[butOC] Magnojezzz"
+          ],
+          "confidence": 0.431506484746933,
+          "headshot": null,
+          "killer": "[..\u2665] donk666",
+          "killerIdentityKey": "76561198000000006",
+          "rawText": "[.\u00b7 ] donk666 + [1butIOC] Magnojezzz",
+          "victim": null,
+          "weapon": null
+        }
+      },
+      {
+        "killfeedKill": {
+          "confidence": 0.971750020980835,
+          "headshot": null,
+          "killer": "n1neteenn",
+          "killerIdentityKey": "76561198000000002",
+          "rawText": "n1neteenn donk666",
+          "victim": "[..\u2665] donk666",
+          "victimIdentityKey": "76561198000000006",
+          "weapon": null
+        }
+      }
+    ],
+    "source": "ocr-json"
+  },
+  "fixture": "obs_capture_s2_15_death_red_overlay_killfeed3.jpg",
+  "kind": "killfeed",
+  "mirrorOf": "scripts/ocr/baselines/screenshots/obs-firefox-cs2/obs_capture_s2_15_death_red_overlay_killfeed3.jpg",
+  "variant": "base_1366x768"
+}

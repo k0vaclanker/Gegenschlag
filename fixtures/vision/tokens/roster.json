@@ -1,0 +1,11 @@
+{
+  "players": [
+    {"steamId": "76561198000000101", "name": "alpha_one", "side": "CT", "aliases": ["[CLAN] AlphaOne", "a1pha_one"]},
+    {"steamId": "76561198000000102", "name": "bravo_two", "side": "CT"},
+    {"steamId": "76561198000000103", "name": "charlie_3", "side": "T"},
+    {"steamId": "76561198000000104", "name": "delta_4", "side": "T"},
+    {"steamId": "76561198000000105", "name": "echo_five", "side": "T"},
+    {"steamId": "76561198000000106", "name": "foxtrot_six", "side": "CT"},
+    {"steamId": "76561198000000107", "name": "golf_seven", "side": "T"}
+  ]
+}

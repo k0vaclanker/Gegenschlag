@@ -1,0 +1,54 @@
+{
+  "players": [
+    {
+      "steamId": "76561198000000201",
+      "name": "alpha_one",
+      "side": null
+    },
+    {
+      "steamId": "76561198000000202",
+      "name": "bravo_two",
+      "side": null
+    },
+    {
+      "steamId": "76561198000000203",
+      "name": "charlie_3",
+      "side": null
+    },
+    {
+      "steamId": "76561198000000204",
+      "name": "delta_4",
+      "side": null
+    },
+    {
+      "steamId": "76561198000000205",
+      "name": "echo_five",
+      "side": null
+    },
+    {
+      "steamId": "76561198000000206",
+      "name": "foxtrot_six",
+      "side": null
+    },
+    {
+      "steamId": "76561198000000207",
+      "name": "golf_seven",
+      "side": null
+    },
+    {
+      "steamId": "76561198000000208",
+      "name": "hotel_eight",
+      "side": null
+    },
+    {
+      "steamId": "76561198000000209",
+      "name": "india_nine",
+      "side": null
+    },
+    {
+      "steamId": "76561198000000210",
+      "name": "juliet_ten",
+      "side": null
+    }
+  ]
+}

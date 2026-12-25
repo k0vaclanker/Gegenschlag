@@ -1,0 +1,76 @@
+{
+  "description": "Human-transcribed visible killfeed rows from the 8 committed obs-firefox-cs2 frames (top-to-bottom). Weapon icons/headshot/penetration icons are not text fields and are not scored here. Names are canonical roster display names; sides/halftime are not scored.",
+  "frames": [
+    {
+      "key": "s1_05",
+      "filename": "obs_capture_s1_05_death_red_overlay_killfeed4.jpg",
+      "rows": [
+        {"killer": "certa1n", "assists": [], "victim": "[PL] ant3k--"},
+        {"killer": "certa1n", "assists": ["[MBAPPEEEK] Ex3rcice"], "victim": "[добрячок] Shten1k"},
+        {"killer": "Kazior1", "assists": ["[..♥] donk666"], "victim": "[MBAPPEEEK] Ex3rcice"},
+        {"killer": "certa1n", "assists": [], "victim": "[..♥] donk666"}
+      ]
+    },
+    {
+      "key": "s1_19",
+      "filename": "obs_capture_s1_19_live_firefight_killfeed2.jpg",
+      "rows": [
+        {"killer": "certa1n", "assists": [], "victim": "[PL] ant3k--"},
+        {"killer": "certa1n", "assists": ["[MBAPPEEEK] Ex3rcice"], "victim": "[добрячок] Shten1k"}
+      ]
+    },
+    {
+      "key": "s1_21",
+      "filename": "obs_capture_s1_21_death_red_overlay_killfeed4.jpg",
+      "rows": [
+        {"killer": "certa1n", "assists": [], "victim": "[PL] ant3k--"},
+        {"killer": "certa1n", "assists": ["[MBAPPEEEK] Ex3rcice"], "victim": "[добрячок] Shten1k"},
+        {"killer": "Kazior1", "assists": ["[..♥] donk666"], "victim": "[MBAPPEEEK] Ex3rcice"},
+        {"killer": "certa1n", "assists": [], "victim": "[..♥] donk666"}
+      ]
+    },
+    {
+      "key": "s1_24",
+      "filename": "obs_capture_s1_24_dark_round_view_killfeed4.jpg",
+      "rows": [
+        {"killer": "certa1n", "assists": [], "victim": "[PL] ant3k--"},
+        {"killer": "certa1n", "assists": ["[MBAPPEEEK] Ex3rcice"], "victim": "[добрячок] Shten1k"},
+        {"killer": "Kazior1", "assists": ["[..♥] donk666"], "victim": "[MBAPPEEEK] Ex3rcice"},
+        {"killer": "certa1n", "assists": [], "victim": "[..♥] donk666"},
+        {"killer": "Kazior1", "assists": ["[..♥] donk666"], "victim": "certa1n"}
+      ]
+    },
+    {
+      "key": "s2_01",
+      "filename": "obs_capture_s2_01_live_killfeed2.jpg",
+      "rows": [
+        {"killer": "[butOC] Magnojezzz", "assists": [], "victim": "[nespal5let] -R3ZLOO"}
+      ]
+    },
+    {
+      "key": "s2_09",
+      "filename": "obs_capture_s2_09_live_smoke_killfeed3.jpg",
+      "rows": [
+        {"killer": "[добрячок] Shten1k", "assists": [], "victim": "[PICIKLAKES] bambu5-"},
+        {"killer": "[добрячок] Shten1k", "assists": ["[..♥] donk666"], "victim": "[MBAPPEEEK] Ex3rcice"}
+      ]
+    },
+    {
+      "key": "s2_15",
+      "filename": "obs_capture_s2_15_death_red_overlay_killfeed3.jpg",
+      "rows": [
+        {"killer": "[..♥] donk666", "assists": ["[butOC] Magnojezzz"], "victim": "certa1n"},
+        {"killer": "n1neteenn", "assists": [], "victim": "[..♥] donk666"}
+      ]
+    },
+    {
+      "key": "s2_17",
+      "filename": "obs_capture_s2_17_scoreboard_black_killfeed3.jpg",
+      "rows": [
+        {"killer": "[..♥] donk666", "assists": ["[butOC] Magnojezzz"], "victim": "certa1n"},
+        {"killer": "n1neteenn", "assists": [], "victim": "[..♥] donk666"},
+        {"killer": "[добрячок] Shten1k", "assists": ["[..♥] donk666"], "victim": "n1neteenn"}
+      ]
+    }
+  ]
+}

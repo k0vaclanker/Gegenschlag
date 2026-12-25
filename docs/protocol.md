@@ -1171,12 +1171,20 @@ validated in CI (`calibration::run_parity`).
 
 ### Reserved `vision.observation` event (not emitted in slice 2)
 
-Vision/OCR remains trait/type/stub only (`vision.status` returns
+Vision/OCR runtime remains trait/type/stub only (`vision.status` returns
 `available:false, provider:"stub", capabilities:[]`; no capture/OCR/model
-dependencies). The validated standalone PP-OCRv6 small/medium inference baseline
-is documented in [`ocr-inference-validation.md`](ocr-inference-validation.md)
-and `scripts/ocr/`. The reserved future event shape mirrors
-`gegenschlag-core::vision::ObservationBatch`:
+dependencies in the engine). The validated standalone PP-OCRv6 small/medium
+inference baseline is documented in
+[`ocr-inference-validation.md`](ocr-inference-validation.md) and
+`scripts/ocr/`. Offline extraction/segmentation validation is documented in
+[`vision-extraction-validation.md`](vision-extraction-validation.md): a
+model-free workspace CLI (`gegenschlag-vision`) and pure core modules consume
+external probe OCR JSON; they do not add protocol methods or emit runtime
+events.
+
+The reserved future event shape mirrors
+`gegenschlag-core::vision::ObservationBatch` (additive, camelCase fields;
+optional fields omitted when absent):
 
 ```json
 {
@@ -1189,8 +1197,13 @@ and `scripts/ocr/`. The reserved future event shape mirrors
     "confidence": 0.82,
     "frame": {"id": 42, "capturedAtMs": 1766657999990, "width": 1920, "height": 1080},
     "observations": [
-      {"killfeedKill": {"killer": "alice", "victim": "bob", "weapon": "ak47", "headshot": true, "confidence": 0.9}},
-      {"scoreboardRow": {"steamidOrName": "alice", "side": "CT", "money": 3500, "kills": 5, "deaths": 2, "equipmentValue": 5000, "confidence": 0.8}},
+      {"killfeedKill": {"killer": "alice", "victim": "bob", "weapon": "ak47", "headshot": true, "confidence": 0.9,
+        "assists": ["carol"], "killerIdentityKey": "76561198000000001", "victimIdentityKey": "76561198000000002",
+        "assistIdentityKeys": ["76561198000000003"], "penetration": true, "blinded": null,
+        "weaponIconConfidence": 0.84, "rawText": "alice + carol ak47 bob"}},
+      {"scoreboardRow": {"steamidOrName": "76561198000000001", "side": "CT", "money": 3500, "kills": 5, "deaths": 2,
+        "equipmentValue": 5000, "confidence": 0.8, "assists": 1, "hsPercent": 50, "damage": 620, "alive": true,
+        "identityKey": "76561198000000001", "canonicalName": "alice"}},
       {"bombEvent": {"kind": "planted", "confidence": 0.95}},
       {"playerNameSeen": {"text": "alice", "confidence": 0.9}}
     ]
@@ -1198,10 +1211,28 @@ and `scripts/ocr/`. The reserved future event shape mirrors
 }
 ```
 
-Any future vision-derived effective value must carry provenance
-`source:"vision"` with confidence/assumptions and must never silently override
-direct GSI/manual facts; merge precedence stays GSI > manual > vision >
-inferred/rules.
+Additive contract notes (no methods/events renamed):
+
+- `VisionCapabilities` may carry optional `layoutProfile`, `modelVersion` and
+  `warnings`; the stub still returns `available:false, provider:"stub"`,
+  `capabilities:[]` and omits the optional fields.
+- `ObservationBatch::validate(&VisionValidationLimits)` validates finite
+  confidence in `0..=1`, non-empty bounded `source`, non-zero frame dimensions
+  when present, bounded observation count (`maxObservations`, default 256) and
+  bounded text fields (`maxTextChars`, default 512); malformed batches return
+  `VisionError::InvalidBatch` without mutating state.
+- `gegenschlag-core::identity` provides SteamID-first conservative identity
+  resolution and roster mention splitting; `evidence` provides per-round
+  buffering/reconciliation and killfeed↔scoreboard cross-validation;
+  `vision::timing` provides pure `TabHoldDetector`/burst/backoff contracts;
+  `vision::icon` provides pure template scoring/manifest/provider seams. None
+  of these mutate effective economy facts today.
+- Any future vision-derived effective value must carry provenance
+  `source:"vision"` with confidence/assumptions and must never silently override
+  direct GSI/manual facts; merge precedence stays GSI > manual > vision >
+  inferred/rules. Vision confidence is capped at `Medium`
+  (`vision_confidence_from_score`/`merge_with_vision`); conflicts are surfaced
+  explicitly.
 
 ### GSI settings permission hardening
 
@@ -1256,3 +1287,12 @@ session artifacts.
   on X11 (1366x768 display capture of Firefox) while `OBS_VERSION_UNEXPECTED`
   warning is surfaced gracefully; official 33.0.3 target remains blocked on
   this CPU. `sourceKind` examples/fixture updated to `xshm_input_v2`.
+
+- 2026-12-26: vision extraction validation additive notes (no methods/events
+  added or renamed): `vision.observation` reserved event fields expanded
+  additively (assist names/keys, marker flags, weapon-icon confidence, raw
+  text; scoreboard assists/HS%/damage/alive/identity key/canonical name) with
+  camelCase field names; `ObservationBatch::validate` bounds; optional
+  `VisionCapabilities` layout/model/warnings fields. Offline `gegenschlag-vision`
+  CLI and fixtures are validation-only; `vision.status` remains the disabled
+  stub. See [`vision-extraction-validation.md`](vision-extraction-validation.md).

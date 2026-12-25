@@ -1,0 +1,128 @@
+{
+  "comparison": {
+    "actualRows": 1,
+    "expectedRows": 1,
+    "rows": [
+      {
+        "actual": {
+          "assistKeys": [],
+          "assistsText": [],
+          "killerKey": "76561198000000008",
+          "killerText": "[butOC] Magnojezzz",
+          "victimKey": "76561198000000005",
+          "victimText": "[nespal5iet] -R3ZLOO",
+          "warnings": [
+            "roster mention split of merged OCR text"
+          ]
+        },
+        "assists_loose_text": true,
+        "assists_ok": true,
+        "expected": {
+          "assists": [],
+          "killer": "[butOC] Magnojezzz",
+          "victim": "[nespal5let] -R3ZLOO"
+        },
+        "index": 0,
+        "killer_loose_text": true,
+        "killer_ok": true,
+        "strict": true,
+        "victim_loose_text": true,
+        "victim_ok": true
+      }
+    ],
+    "warnings": []
+  },
+  "extraction": {
+    "frameHeight": 768,
+    "frameWidth": 1366,
+    "inputTokens": 2,
+    "killfeed": {
+      "frameHeight": 768,
+      "frameWidth": 1366,
+      "layoutProfile": "cs2-16x9-normalized-v1",
+      "rows": [
+        {
+          "assistIdentities": [],
+          "assistsText": [],
+          "confidence": 0.8990923762321472,
+          "killerColor": "unknown",
+          "killerIdentity": {
+            "candidates": [
+              {
+                "canonicalName": "[butOC] Magnojezzz",
+                "confidence": 1.0,
+                "key": "76561198000000008",
+                "steamId": "76561198000000008",
+                "tier": "exact",
+                "weightedCost": 0.0
+              }
+            ],
+            "canonicalName": "[butOC] Magnojezzz",
+            "confidence": 1.0,
+            "key": "76561198000000008",
+            "status": "resolved",
+            "steamId": "76561198000000008",
+            "text": "[butOC] Magnojezzz",
+            "tier": "exact"
+          },
+          "killerText": "[butOC] Magnojezzz",
+          "markers": {},
+          "rawText": "[butOC] Magnojezzz [nespal5iet] -R3ZLOO",
+          "rowIndex": 0,
+          "tokenIndices": [
+            0,
+            1
+          ],
+          "victimColor": "unknown",
+          "victimIdentity": {
+            "candidates": [
+              {
+                "canonicalName": "[nespal5let] -R3ZLOO",
+                "confidence": 1.0,
+                "key": "76561198000000005",
+                "steamId": "76561198000000005",
+                "tier": "exact",
+                "weightedCost": 0.0
+              }
+            ],
+            "canonicalName": "[nespal5let] -R3ZLOO",
+            "confidence": 1.0,
+            "key": "76561198000000005",
+            "status": "resolved",
+            "steamId": "76561198000000005",
+            "text": "[nespal5iet] -R3ZLOO",
+            "tier": "exact"
+          },
+          "victimText": "[nespal5iet] -R3ZLOO",
+          "warnings": [
+            "roster mention split of merged OCR text"
+          ],
+          "yCenter": 64.5,
+          "yNormalized": 0.083984375
+        }
+      ],
+      "warnings": []
+    },
+    "killfeedTokens": 2,
+    "layoutProfile": "cs2-16x9-normalized-v1",
+    "observations": [
+      {
+        "killfeedKill": {
+          "confidence": 0.8990923762321472,
+          "headshot": null,
+          "killer": "[butOC] Magnojezzz",
+          "killerIdentityKey": "76561198000000008",
+          "rawText": "[butOC] Magnojezzz [nespal5iet] -R3ZLOO",
+          "victim": "[nespal5let] -R3ZLOO",
+          "victimIdentityKey": "76561198000000005",
+          "weapon": null
+        }
+      }
+    ],
+    "source": "ocr-json"
+  },
+  "fixture": "obs_capture_s2_01_live_killfeed2.jpg",
+  "kind": "killfeed",
+  "mirrorOf": "scripts/ocr/baselines/screenshots/obs-firefox-cs2/obs_capture_s2_01_live_killfeed2.jpg",
+  "variant": "base_1366x768"
+}

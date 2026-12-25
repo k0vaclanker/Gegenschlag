@@ -1,8 +1,18 @@
-//! Passive local OCR/vision contracts and disabled stub.
+//! Passive local OCR/vision contracts, pure extraction helpers and stub.
 //!
-//! Slice 1 defines only types/traits/stubs: no capture pipeline, OCR engine,
-//! model assets or runtime dependencies. Future implementations will emit
-//! `ObservationBatch` observations with provenance `vision`.
+//! Runtime provider/capture/OCR/model dependencies are intentionally absent;
+//! `DisabledVisionProvider` remains the engine stub. Pure, model-independent
+//! segmentation/extraction/identity/evidence/timing/icon helpers live in
+//! [`layout`], [`ocr`], [`killfeed`], [`scoreboard`], [`timing`] and [`icon`],
+//! and `ObservationBatch::validate` bounds future observation ingress. The
+//! offline validation CLI (`gegenschlag-vision`) consumes external OCR JSON.
+
+pub mod icon;
+pub mod killfeed;
+pub mod layout;
+pub mod ocr;
+pub mod scoreboard;
+pub mod timing;
 
 use serde::{Deserialize, Serialize};
 
@@ -38,7 +48,7 @@ pub enum BombEventKind {
 
 /// A single vision/OCR observation with confidence.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum VisionObservation {
     /// Killfeed row observation.
     KillfeedKill {
@@ -52,6 +62,30 @@ pub enum VisionObservation {
         headshot: Option<bool>,
         /// Observation confidence 0..=1.
         confidence: f32,
+        /// Assist display names if read.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        assists: Vec<String>,
+        /// Resolved killer profile key/SteamID when unambiguous.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        killer_identity_key: Option<String>,
+        /// Resolved victim profile key/SteamID when unambiguous.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        victim_identity_key: Option<String>,
+        /// Resolved assist profile keys.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        assist_identity_keys: Vec<String>,
+        /// Penetration/wallbang marker if read.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        penetration: Option<bool>,
+        /// Blinded/flash marker if read.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        blinded: Option<bool>,
+        /// Weapon icon template confidence when matched.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        weapon_icon_confidence: Option<f32>,
+        /// Raw OCR text for the row (audit evidence).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        raw_text: Option<String>,
     },
     /// Scoreboard row observation (TAB/scoreboard).
     ScoreboardRow {
@@ -69,6 +103,24 @@ pub enum VisionObservation {
         equipment_value: Option<i32>,
         /// Observation confidence 0..=1.
         confidence: f32,
+        /// Observed assists.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        assists: Option<i32>,
+        /// Observed headshot percentage (0..=100).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        hs_percent: Option<f32>,
+        /// Observed damage.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        damage: Option<i32>,
+        /// Whether this roster row is currently alive.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        alive: Option<bool>,
+        /// Resolved identity profile key/SteamID when unambiguous.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        identity_key: Option<String>,
+        /// Resolved canonical display name when unambiguous.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        canonical_name: Option<String>,
     },
     /// Bomb HUD event observation.
     BombEvent {
@@ -115,6 +167,126 @@ pub struct VisionCapabilities {
     pub provider: String,
     /// Supported capability names (empty for stub).
     pub capabilities: Vec<String>,
+    /// Optional layout/ROI calibration profile identifier.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout_profile: Option<String>,
+    /// Optional pinned OCR/model version string.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_version: Option<String>,
+    /// Non-fatal provider warnings (safe text, no paths/tokens).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<String>,
+}
+
+/// Bounds for validating inbound observation batches at ingress.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct VisionValidationLimits {
+    /// Maximum observations per batch.
+    pub max_observations: usize,
+    /// Maximum characters kept per string field.
+    pub max_text_chars: usize,
+}
+
+impl Default for VisionValidationLimits {
+    fn default() -> Self {
+        Self {
+            max_observations: 256,
+            max_text_chars: 512,
+        }
+    }
+}
+
+impl ObservationBatch {
+    /// Validate batch bounds (finite confidence/timestamps, bounded strings
+    /// and observation counts). Pure; used before any future storage/merge.
+    pub fn validate(&self, limits: &VisionValidationLimits) -> Result<(), VisionError> {
+        let invalid = |msg: String| VisionError::InvalidBatch(msg);
+        if !self.confidence.is_finite() || !(0.0..=1.0).contains(&self.confidence) {
+            return Err(invalid(format!(
+                "batch confidence out of range: {}",
+                self.confidence
+            )));
+        }
+        if self.source.trim().is_empty() || self.source.chars().count() > 64 {
+            return Err(invalid(
+                "batch source must be 1..=64 characters".to_string(),
+            ));
+        }
+        if let Some(frame) = &self.frame {
+            if frame.width == 0 || frame.height == 0 {
+                return Err(invalid("frame dimensions must be non-zero".to_string()));
+            }
+        }
+        if self.observations.len() > limits.max_observations {
+            return Err(invalid(format!(
+                "batch has {} observations (max {})",
+                self.observations.len(),
+                limits.max_observations
+            )));
+        }
+        let check_text = |text: &str, field: &str| -> Result<(), VisionError> {
+            if text.chars().count() > limits.max_text_chars {
+                return Err(invalid(format!(
+                    "{field} exceeds {} characters",
+                    limits.max_text_chars
+                )));
+            }
+            Ok(())
+        };
+        let check_opt = |text: &Option<String>, field: &str| -> Result<(), VisionError> {
+            if let Some(t) = text {
+                check_text(t, field)?;
+            }
+            Ok(())
+        };
+        let check_conf = |conf: f32, field: &str| -> Result<(), VisionError> {
+            if !conf.is_finite() || !(0.0..=1.0).contains(&conf) {
+                return Err(invalid(format!("{field} confidence out of range: {conf}")));
+            }
+            Ok(())
+        };
+        for (idx, obs) in self.observations.iter().enumerate() {
+            match obs {
+                VisionObservation::KillfeedKill {
+                    killer,
+                    victim,
+                    weapon,
+                    confidence,
+                    assists,
+                    raw_text,
+                    ..
+                } => {
+                    check_conf(*confidence, &format!("observation[{idx}].killfeed"))?;
+                    check_opt(killer, "killer")?;
+                    check_opt(victim, "victim")?;
+                    check_opt(weapon, "weapon")?;
+                    check_opt(raw_text, "raw_text")?;
+                    for assist in assists {
+                        check_text(assist, "assist")?;
+                    }
+                }
+                VisionObservation::ScoreboardRow {
+                    steamid_or_name,
+                    confidence,
+                    ..
+                } => {
+                    check_conf(*confidence, &format!("observation[{idx}].scoreboard"))?;
+                    check_text(steamid_or_name, "steamid_or_name")?;
+                }
+                VisionObservation::BombEvent { confidence, .. } => {
+                    check_conf(*confidence, &format!("observation[{idx}].bomb"))?;
+                }
+                VisionObservation::PlayerNameSeen {
+                    text, confidence, ..
+                } => {
+                    check_conf(*confidence, &format!("observation[{idx}].playerName"))?;
+                    check_text(text, "text")?;
+                }
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Vision provider errors.
@@ -124,6 +296,8 @@ pub enum VisionError {
     Disabled,
     /// Capture/OCR not implemented yet.
     NotImplemented(String),
+    /// Inbound observation batch failed validation.
+    InvalidBatch(String),
 }
 
 impl std::fmt::Display for VisionError {
@@ -131,6 +305,7 @@ impl std::fmt::Display for VisionError {
         match self {
             VisionError::Disabled => write!(f, "vision provider is disabled"),
             VisionError::NotImplemented(what) => write!(f, "vision not implemented: {what}"),
+            VisionError::InvalidBatch(msg) => write!(f, "invalid vision batch: {msg}"),
         }
     }
 }
@@ -160,6 +335,9 @@ impl ObservationProvider for DisabledVisionProvider {
             available: false,
             provider: "stub".to_string(),
             capabilities: Vec::new(),
+            layout_profile: None,
+            model_version: None,
+            warnings: Vec::new(),
         }
     }
 }
@@ -206,5 +384,84 @@ mod tests {
         };
         assert_eq!(serde_json::to_value(&frame).unwrap()["capturedAtMs"], 123);
         assert_eq!(json["frame"]["id"], 42);
+    }
+
+    #[test]
+    fn extended_observations_serialize_camel_case_and_validate() {
+        let batch = ObservationBatch {
+            seq: 2,
+            observed_at_ms: 200,
+            source: "local-ocr".to_string(),
+            confidence: 0.9,
+            frame: None,
+            observations: vec![
+                VisionObservation::KillfeedKill {
+                    killer: Some("alice".to_string()),
+                    victim: Some("bob".to_string()),
+                    weapon: Some("ak47".to_string()),
+                    headshot: Some(true),
+                    confidence: 0.9,
+                    assists: vec!["carol".to_string()],
+                    killer_identity_key: Some("id-alice".to_string()),
+                    victim_identity_key: Some("id-bob".to_string()),
+                    assist_identity_keys: vec!["id-carol".to_string()],
+                    penetration: Some(true),
+                    blinded: None,
+                    weapon_icon_confidence: Some(0.8),
+                    raw_text: Some("alice + carol ak47 bob".to_string()),
+                },
+                VisionObservation::ScoreboardRow {
+                    steamid_or_name: "id-alice".to_string(),
+                    side: Some("CT".to_string()),
+                    money: Some(3500),
+                    kills: Some(5),
+                    deaths: Some(2),
+                    equipment_value: Some(4200),
+                    confidence: 0.85,
+                    assists: Some(1),
+                    hs_percent: Some(50.0),
+                    damage: Some(620),
+                    alive: Some(true),
+                    identity_key: Some("id-alice".to_string()),
+                    canonical_name: Some("alice".to_string()),
+                },
+            ],
+        };
+        let json = serde_json::to_value(&batch).unwrap();
+        let kill = &json["observations"][0]["killfeedKill"];
+        assert_eq!(kill["killerIdentityKey"], "id-alice");
+        assert_eq!(kill["assistIdentityKeys"][0], "id-carol");
+        assert!((kill["weaponIconConfidence"].as_f64().unwrap() - 0.8).abs() < 1e-4);
+        let row = &json["observations"][1]["scoreboardRow"];
+        assert_eq!(row["steamidOrName"], "id-alice");
+        assert_eq!(row["equipmentValue"], 4200);
+        assert_eq!(row["hsPercent"].as_f64(), Some(50.0));
+        batch.validate(&VisionValidationLimits::default()).unwrap();
+        let roundtrip: ObservationBatch = serde_json::from_value(json).unwrap();
+        assert_eq!(roundtrip, batch);
+
+        let mut bad = batch.clone();
+        bad.confidence = f32::NAN;
+        assert!(matches!(
+            bad.validate(&VisionValidationLimits::default()),
+            Err(VisionError::InvalidBatch(_))
+        ));
+        let mut bad = batch.clone();
+        bad.source = "x".repeat(65);
+        assert!(bad.validate(&VisionValidationLimits::default()).is_err());
+        let mut bad = batch;
+        bad.observations.push(VisionObservation::PlayerNameSeen {
+            text: "y".repeat(600),
+            confidence: 0.5,
+        });
+        assert!(bad.validate(&VisionValidationLimits::default()).is_err());
+        let fixture = include_str!("../../../fixtures/vision/observation_batches.jsonl");
+        let mut count = 0;
+        for line in fixture.lines().filter(|l| !l.trim().is_empty()) {
+            let b: ObservationBatch = serde_json::from_str(line).unwrap();
+            b.validate(&VisionValidationLimits::default()).unwrap();
+            count += 1;
+        }
+        assert_eq!(count, 4);
     }
 }

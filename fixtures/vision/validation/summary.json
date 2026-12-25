@@ -1,0 +1,4361 @@
+{
+  "description": "Local OCR extraction validation against committed CS2 video fixtures. Upscaled variants resize the same 1366x768 fixtures to exercise scale handling; they are not real 1920x1080/1440p game captures.",
+  "fixtureHashes": {
+    "expectedKillfeed": "138896f382b2ca8b8d4dbdcda4d097e11a06605e32495e238f1beb1154e86e9d",
+    "expectedScoreboard": "c08c6d34498c520c733e632801603ca498cf9ca51fde6c736e3d571f55ea6361",
+    "roster": "d2682f841617fa0b9d1c8593e83303f126b787560d006d540d24e9a58a7f72a0"
+  },
+  "fixtures": {
+    "killfeedFrames": 8,
+    "scoreboardImages": 2
+  },
+  "modelTier": "small",
+  "ocrMinConfidence": 0.15,
+  "ocrThreads": 2,
+  "sourceFixtureSize": [
+    1366,
+    768
+  ],
+  "variants": {
+    "base_1366x768": {
+      "killfeed": {
+        "actualRows": 23,
+        "comparison": {
+          "failures": [
+            "s1_19 row 1: expected K=76561198000000001 A=['76561198000000003'] V=76561198000000009 got K=76561198000000003 A=[] V=76561198000000009",
+            "s2_15 row 0: expected K=76561198000000006 A=['76561198000000008'] V=76561198000000001 got K=76561198000000006 A=['76561198000000008'] V=None"
+          ],
+          "frames": {
+            "s1_05": {
+              "actualRows": 4,
+              "expectedRows": 4,
+              "rows": [
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certa1n",
+                    "victimKey": "76561198000000010",
+                    "victimText": "[PL] ant3k--",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "certa1n",
+                    "victim": "[PL] ant3k--"
+                  },
+                  "index": 0,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000003"
+                    ],
+                    "assistsText": [
+                      "Ex3rcice"
+                    ],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certa1n",
+                    "victimKey": "76561198000000009",
+                    "victimText": "[opok] Shten1k",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[MBAPPEEEK] Ex3rcice"
+                    ],
+                    "killer": "certa1n",
+                    "victim": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k"
+                  },
+                  "index": 1,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000006"
+                    ],
+                    "assistsText": [
+                      "donk666"
+                    ],
+                    "killerKey": "76561198000000007",
+                    "killerText": "Kazior1",
+                    "victimKey": "76561198000000003",
+                    "victimText": "[MBAPPEEEK] Ex3rcice",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[..\u2665] donk666"
+                    ],
+                    "killer": "Kazior1",
+                    "victim": "[MBAPPEEEK] Ex3rcice"
+                  },
+                  "index": 2,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certaln.",
+                    "victimKey": "76561198000000006",
+                    "victimText": "donk666",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "certa1n",
+                    "victim": "[..\u2665] donk666"
+                  },
+                  "index": 3,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                }
+              ],
+              "warnings": []
+            },
+            "s1_19": {
+              "actualRows": 2,
+              "expectedRows": 2,
+              "rows": [
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000001",
+                    "killerText": "c\u00fcrtaln",
+                    "victimKey": "76561198000000010",
+                    "victimText": "[PL] ant3k--",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "certa1n",
+                    "victim": "[PL] ant3k--"
+                  },
+                  "index": 0,
+                  "killer_loose_text": false,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000003",
+                    "killerText": "Ex3rcice",
+                    "victimKey": "76561198000000009",
+                    "victimText": "opok Shten1k",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": false,
+                  "assists_ok": false,
+                  "expected": {
+                    "assists": [
+                      "[MBAPPEEEK] Ex3rcice"
+                    ],
+                    "killer": "certa1n",
+                    "victim": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k"
+                  },
+                  "index": 1,
+                  "killer_loose_text": false,
+                  "killer_ok": false,
+                  "strict": false,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                }
+              ],
+              "warnings": []
+            },
+            "s1_21": {
+              "actualRows": 4,
+              "expectedRows": 4,
+              "rows": [
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certaln",
+                    "victimKey": "76561198000000010",
+                    "victimText": "[PL) ant3k--",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "certa1n",
+                    "victim": "[PL] ant3k--"
+                  },
+                  "index": 0,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000003"
+                    ],
+                    "assistsText": [
+                      "[MBAPPEEEK] Ex3rcice"
+                    ],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certa1n",
+                    "victimKey": "76561198000000009",
+                    "victimText": "[opsok] Shten1k",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[MBAPPEEEK] Ex3rcice"
+                    ],
+                    "killer": "certa1n",
+                    "victim": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k"
+                  },
+                  "index": 1,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000006"
+                    ],
+                    "assistsText": [
+                      "donk666"
+                    ],
+                    "killerKey": "76561198000000007",
+                    "killerText": "Kazior1",
+                    "victimKey": "76561198000000003",
+                    "victimText": "[MBAPPEEEK] Ex3rcice",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[..\u2665] donk666"
+                    ],
+                    "killer": "Kazior1",
+                    "victim": "[MBAPPEEEK] Ex3rcice"
+                  },
+                  "index": 2,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certaln.",
+                    "victimKey": "76561198000000006",
+                    "victimText": "donk666",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "certa1n",
+                    "victim": "[..\u2665] donk666"
+                  },
+                  "index": 3,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                }
+              ],
+              "warnings": []
+            },
+            "s1_24": {
+              "actualRows": 5,
+              "expectedRows": 5,
+              "rows": [
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certa1n",
+                    "victimKey": "76561198000000010",
+                    "victimText": "PL]ant3k--",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "certa1n",
+                    "victim": "[PL] ant3k--"
+                  },
+                  "index": 0,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000003"
+                    ],
+                    "assistsText": [
+                      "[MBAPPEEEK] Ex3rcice"
+                    ],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certa1n",
+                    "victimKey": "76561198000000009",
+                    "victimText": "[poipNok] Shten1k",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[MBAPPEEEK] Ex3rcice"
+                    ],
+                    "killer": "certa1n",
+                    "victim": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k"
+                  },
+                  "index": 1,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": false,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000006"
+                    ],
+                    "assistsText": [
+                      "donk666"
+                    ],
+                    "killerKey": "76561198000000007",
+                    "killerText": "Kazior1",
+                    "victimKey": "76561198000000003",
+                    "victimText": "[MBAPPEEEK] Ex3rcice",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[..\u2665] donk666"
+                    ],
+                    "killer": "Kazior1",
+                    "victim": "[MBAPPEEEK] Ex3rcice"
+                  },
+                  "index": 2,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certaln",
+                    "victimKey": "76561198000000006",
+                    "victimText": "donk666",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "certa1n",
+                    "victim": "[..\u2665] donk666"
+                  },
+                  "index": 3,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000006"
+                    ],
+                    "assistsText": [
+                      "donk666"
+                    ],
+                    "killerKey": "76561198000000007",
+                    "killerText": "Kazior1",
+                    "victimKey": "76561198000000001",
+                    "victimText": "certaln",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[..\u2665] donk666"
+                    ],
+                    "killer": "Kazior1",
+                    "victim": "certa1n"
+                  },
+                  "index": 4,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                }
+              ],
+              "warnings": []
+            },
+            "s2_01": {
+              "actualRows": 1,
+              "expectedRows": 1,
+              "rows": [
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000008",
+                    "killerText": "[butOC] Magnojezzz",
+                    "victimKey": "76561198000000005",
+                    "victimText": "[nespal5iet] -R3ZLOO",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "[butOC] Magnojezzz",
+                    "victim": "[nespal5let] -R3ZLOO"
+                  },
+                  "index": 0,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                }
+              ],
+              "warnings": []
+            },
+            "s2_09": {
+              "actualRows": 2,
+              "expectedRows": 2,
+              "rows": [
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000009",
+                    "killerText": "[aopok] Shten1k",
+                    "victimKey": "76561198000000004",
+                    "victimText": "bambu5-",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+                    "victim": "[PICIKLAKES] bambu5-"
+                  },
+                  "index": 0,
+                  "killer_loose_text": false,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000006"
+                    ],
+                    "assistsText": [
+                      "[.] donk666"
+                    ],
+                    "killerKey": "76561198000000009",
+                    "killerText": "[k] Shten1k",
+                    "victimKey": "76561198000000003",
+                    "victimText": "[MBAPPEEEK] Ex3rcice",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[..\u2665] donk666"
+                    ],
+                    "killer": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+                    "victim": "[MBAPPEEEK] Ex3rcice"
+                  },
+                  "index": 1,
+                  "killer_loose_text": false,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                }
+              ],
+              "warnings": []
+            },
+            "s2_15": {
+              "actualRows": 2,
+              "expectedRows": 2,
+              "rows": [
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000008"
+                    ],
+                    "assistsText": [
+                      "[1butIOC] Magnojezzz"
+                    ],
+                    "killerKey": "76561198000000006",
+                    "killerText": "[.\u00b7 ] donk666",
+                    "victimKey": null,
+                    "victimText": null,
+                    "warnings": [
+                      "roster mention split of merged OCR text",
+                      "assist marker present but victim name unread in OCR"
+                    ]
+                  },
+                  "assists_loose_text": false,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[butOC] Magnojezzz"
+                    ],
+                    "killer": "[..\u2665] donk666",
+                    "victim": "certa1n"
+                  },
+                  "index": 0,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": false,
+                  "victim_loose_text": false,
+                  "victim_ok": false
+                },
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000002",
+                    "killerText": "n1neteenn",
+                    "victimKey": "76561198000000006",
+                    "victimText": "donk666",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "n1neteenn",
+                    "victim": "[..\u2665] donk666"
+                  },
+                  "index": 1,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                }
+              ],
+              "warnings": []
+            },
+            "s2_17": {
+              "actualRows": 3,
+              "expectedRows": 3,
+              "rows": [
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000008"
+                    ],
+                    "assistsText": [
+                      "[1butl0C] Magnojezzz"
+                    ],
+                    "killerKey": "76561198000000006",
+                    "killerText": "[- ] donk666",
+                    "victimKey": "76561198000000001",
+                    "victimText": "certaln",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": false,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[butOC] Magnojezzz"
+                    ],
+                    "killer": "[..\u2665] donk666",
+                    "victim": "certa1n"
+                  },
+                  "index": 0,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000002",
+                    "killerText": "n1neteenn",
+                    "victimKey": "76561198000000006",
+                    "victimText": "[.]donk666",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "n1neteenn",
+                    "victim": "[..\u2665] donk666"
+                  },
+                  "index": 1,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000006"
+                    ],
+                    "assistsText": [
+                      "[] donk666"
+                    ],
+                    "killerKey": "76561198000000009",
+                    "killerText": "[6pk] Shten1k",
+                    "victimKey": "76561198000000002",
+                    "victimText": "nIneteenn",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[..\u2665] donk666"
+                    ],
+                    "killer": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+                    "victim": "n1neteenn"
+                  },
+                  "index": 2,
+                  "killer_loose_text": false,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                }
+              ],
+              "warnings": []
+            }
+          },
+          "totals": {
+            "actual_rows": 23,
+            "aligned_rows": 23,
+            "assists_loose_text": 20,
+            "assists_strict": 22,
+            "expected_rows": 23,
+            "frames": 8,
+            "killer_loose_text": 18,
+            "killer_strict": 22,
+            "row_count_exact_frames": 8,
+            "strict_rows": 21,
+            "victim_loose_text": 21,
+            "victim_strict": 22
+          }
+        },
+        "frames": 8
+      },
+      "scoreboard": {
+        "comparison": {
+          "failures": [
+            "scoreboard_8-6_team_magnojezzz_dust2 team_-R3ZLOO row 2 n1neteenn hsPercent: expected 70.0 got 78.0"
+          ],
+          "images": {
+            "scoreboard_5-3_team_magnojezzz_dust2": {
+              "assumptions": [
+                "team sides inferred from CS2 scoreboard layout convention (top block=CT, bottom block=T); verify/override with manual roster or colour cues"
+              ],
+              "header": {
+                "halfWins": {
+                  "bottom": [
+                    5,
+                    0
+                  ],
+                  "labels": [
+                    "1st",
+                    "2nd"
+                  ],
+                  "top": [
+                    3,
+                    0
+                  ]
+                },
+                "lossBonus": "Loss Bonus",
+                "map": "Dust II",
+                "mode": "Competitive",
+                "timer": "13:04"
+              },
+              "headerChecks": {
+                "halfWins": true,
+                "lossBonus": true,
+                "map": true,
+                "mode": true,
+                "timer": true
+              },
+              "teams": [
+                {
+                  "alive": 0,
+                  "aliveTotal": 5,
+                  "name": "team_-R3ZLO0",
+                  "rows": [
+                    {
+                      "actualIdentityKey": "76561198000000005",
+                      "actualNameText": "[nespal5let] -R3ZLOO",
+                      "actualValues": {
+                        "assists": 3,
+                        "damage": 858,
+                        "deaths": 6,
+                        "hsPercent": 60.0,
+                        "kills": 10,
+                        "money": 2500
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[nespal5let] -R3ZLOO",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 0,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000001",
+                      "actualNameText": "certa1n",
+                      "actualValues": {
+                        "assists": 1,
+                        "damage": 754,
+                        "deaths": 8,
+                        "hsPercent": 11.0,
+                        "kills": 9,
+                        "money": 2050
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "certa1n",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 1,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000002",
+                      "actualNameText": "n1neteenn",
+                      "actualValues": {
+                        "assists": 2,
+                        "damage": 560,
+                        "deaths": 7,
+                        "hsPercent": 50.0,
+                        "kills": 6,
+                        "money": 1900
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "n1neteenn",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 2,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000003",
+                      "actualNameText": "[MBAPPEEEK] Ex3rcice",
+                      "actualValues": {
+                        "assists": 3,
+                        "damage": 345,
+                        "deaths": 7,
+                        "hsPercent": 0.0,
+                        "kills": 1,
+                        "money": 2050
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[MBAPPEEEK] Ex3rcice",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 3,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000004",
+                      "actualNameText": "[PICIKLAKES] bambu5-",
+                      "actualValues": {
+                        "assists": 0,
+                        "damage": 135,
+                        "deaths": 6,
+                        "hsPercent": 100.0,
+                        "kills": 1,
+                        "money": 2050
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[PICIKLAKES] bambu5-",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 4,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    }
+                  ],
+                  "score": 3,
+                  "scoreWarnings": [],
+                  "side": "CT",
+                  "teamChecks": {
+                    "alive": true,
+                    "name": true,
+                    "score": true,
+                    "side": true
+                  }
+                },
+                {
+                  "alive": 2,
+                  "aliveTotal": 5,
+                  "name": "team_Magnojezzz",
+                  "rows": [
+                    {
+                      "actualIdentityKey": "76561198000000006",
+                      "actualNameText": "[.]donk666",
+                      "actualValues": {
+                        "assists": 5,
+                        "damage": 875,
+                        "deaths": 5,
+                        "hsPercent": 75.0,
+                        "kills": 12,
+                        "money": 5650
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[..\u2665] donk666",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 0,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000007",
+                      "actualNameText": "Kazior1",
+                      "actualValues": {
+                        "assists": 3,
+                        "damage": 788,
+                        "deaths": 4,
+                        "hsPercent": 42.0,
+                        "kills": 7,
+                        "money": 3600
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "Kazior1",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 1,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000008",
+                      "actualNameText": "[1but0C] Magnojezzz",
+                      "actualValues": {
+                        "assists": 2,
+                        "damage": 482,
+                        "deaths": 6,
+                        "hsPercent": 66.0,
+                        "kills": 6,
+                        "money": 4650
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[butOC] Magnojezzz",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 2,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000009",
+                      "actualNameText": "[aopuok] Shten1k",
+                      "actualValues": {
+                        "assists": 1,
+                        "damage": 446,
+                        "deaths": 6,
+                        "hsPercent": 33.0,
+                        "kills": 6,
+                        "money": 6800
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 3,
+                      "kills": true,
+                      "looseNameOk": false,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000010",
+                      "actualNameText": "[PL] ant3k--",
+                      "actualValues": {
+                        "assists": 1,
+                        "damage": 332,
+                        "deaths": 6,
+                        "hsPercent": 66.0,
+                        "kills": 3,
+                        "money": 4300
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[PL] ant3k--",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 4,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    }
+                  ],
+                  "score": 5,
+                  "scoreWarnings": [
+                    "team score derived from round-history half wins (big score OCR missing)"
+                  ],
+                  "side": "T",
+                  "teamChecks": {
+                    "alive": true,
+                    "name": true,
+                    "score": true,
+                    "side": true
+                  }
+                }
+              ],
+              "warnings": [
+                "row v=0.63: skipped (no player name token)"
+              ]
+            },
+            "scoreboard_8-6_team_magnojezzz_dust2": {
+              "assumptions": [
+                "team sides inferred from CS2 scoreboard layout convention (top block=CT, bottom block=T); verify/override with manual roster or colour cues"
+              ],
+              "header": {
+                "halfWins": {
+                  "bottom": [
+                    5,
+                    1
+                  ],
+                  "labels": [
+                    "1st",
+                    "2nd"
+                  ],
+                  "top": [
+                    7,
+                    1
+                  ]
+                },
+                "lossBonus": "Loss Bonus",
+                "map": "Dust II",
+                "mode": "Competitive",
+                "timer": "21:34"
+              },
+              "headerChecks": {
+                "halfWins": true,
+                "lossBonus": true,
+                "map": true,
+                "mode": true,
+                "timer": true
+              },
+              "teams": [
+                {
+                  "alive": 1,
+                  "aliveTotal": 5,
+                  "name": "team_Magnojezzz",
+                  "rows": [
+                    {
+                      "actualIdentityKey": "76561198000000006",
+                      "actualNameText": ".\u00b7|donk666",
+                      "actualValues": {
+                        "assists": 6,
+                        "damage": 1392,
+                        "deaths": 10,
+                        "hsPercent": 73.0,
+                        "kills": 15,
+                        "money": 3650
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[..\u2665] donk666",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 0,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000008",
+                      "actualNameText": "[1butlOC] Magnojezzz",
+                      "actualValues": {
+                        "assists": 2,
+                        "damage": 1324,
+                        "deaths": 10,
+                        "hsPercent": 64.0,
+                        "kills": 14,
+                        "money": 4300
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[butOC] Magnojezzz",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 1,
+                      "kills": true,
+                      "looseNameOk": false,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000007",
+                      "actualNameText": "Kazior1",
+                      "actualValues": {
+                        "assists": 5,
+                        "damage": 1148,
+                        "deaths": 8,
+                        "hsPercent": 50.0,
+                        "kills": 8,
+                        "money": 3300
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "Kazior1",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 2,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000009",
+                      "actualNameText": "[opok] Shten1k",
+                      "actualValues": {
+                        "assists": 1,
+                        "damage": 744,
+                        "deaths": 10,
+                        "hsPercent": 37.0,
+                        "kills": 8,
+                        "money": 3400
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 3,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000010",
+                      "actualNameText": "[PL] ant3k--",
+                      "actualValues": {
+                        "assists": 5,
+                        "damage": 563,
+                        "deaths": 11,
+                        "hsPercent": 62.0,
+                        "kills": 8,
+                        "money": 4150
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[PL] ant3k--",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 4,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    }
+                  ],
+                  "score": 8,
+                  "scoreWarnings": [
+                    "team score derived from round-history half wins (big score OCR missing)"
+                  ],
+                  "side": "CT",
+                  "teamChecks": {
+                    "alive": true,
+                    "name": true,
+                    "score": true,
+                    "side": true
+                  }
+                },
+                {
+                  "alive": 0,
+                  "aliveTotal": 5,
+                  "name": "team_-R3ZLO0",
+                  "rows": [
+                    {
+                      "actualIdentityKey": "76561198000000005",
+                      "actualNameText": "[nespal5let] -R3ZLOO",
+                      "actualValues": {
+                        "assists": 4,
+                        "damage": 1793,
+                        "deaths": 9,
+                        "hsPercent": 55.0,
+                        "kills": 18,
+                        "money": 2050
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[nespal5let] -R3ZLOO",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 0,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000001",
+                      "actualNameText": "certaln",
+                      "actualValues": {
+                        "assists": 3,
+                        "damage": 1212,
+                        "deaths": 11,
+                        "hsPercent": 42.0,
+                        "kills": 14,
+                        "money": 1700
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "certa1n",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 1,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000002",
+                      "actualNameText": "n1neteenn",
+                      "actualValues": {
+                        "assists": 4,
+                        "damage": 1025,
+                        "deaths": 11,
+                        "hsPercent": 78.0,
+                        "kills": 10,
+                        "money": 1400
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "n1neteenn",
+                      "hsPercent": false,
+                      "identityOk": true,
+                      "index": 2,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000003",
+                      "actualNameText": "[MBAPPEEEK] Ex3rcice",
+                      "actualValues": {
+                        "assists": 3,
+                        "damage": 547,
+                        "deaths": 12,
+                        "hsPercent": 66.0,
+                        "kills": 3,
+                        "money": 1800
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[MBAPPEEEK] Ex3rcice",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 3,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000004",
+                      "actualNameText": "[PICIKEAKES] bambu5-",
+                      "actualValues": {
+                        "assists": 0,
+                        "damage": 439,
+                        "deaths": 10,
+                        "hsPercent": 50.0,
+                        "kills": 4,
+                        "money": 1400
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[PICIKLAKES] bambu5-",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 4,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    }
+                  ],
+                  "score": 6,
+                  "scoreWarnings": [],
+                  "side": "T",
+                  "teamChecks": {
+                    "alive": true,
+                    "name": true,
+                    "score": true,
+                    "side": true
+                  }
+                }
+              ],
+              "warnings": [
+                "row v=0.54: skipped (no player name token)",
+                "row v=0.57: skipped (no player name token)",
+                "row v=0.63: skipped (no player name token)"
+              ]
+            }
+          },
+          "totals": {
+            "checks": 18,
+            "fields": {
+              "assists": {
+                "ok": 20,
+                "total": 20
+              },
+              "damage": {
+                "ok": 20,
+                "total": 20
+              },
+              "deaths": {
+                "ok": 20,
+                "total": 20
+              },
+              "halfWins": {
+                "ok": 2,
+                "total": 2
+              },
+              "hsPercent": {
+                "ok": 19,
+                "total": 20
+              },
+              "kills": {
+                "ok": 20,
+                "total": 20
+              },
+              "lossBonus": {
+                "ok": 2,
+                "total": 2
+              },
+              "map": {
+                "ok": 2,
+                "total": 2
+              },
+              "mode": {
+                "ok": 2,
+                "total": 2
+              },
+              "money": {
+                "ok": 20,
+                "total": 20
+              },
+              "rosterNameIdentity": {
+                "ok": 20,
+                "total": 20
+              },
+              "rosterNameLoose": {
+                "ok": 18,
+                "total": 20
+              },
+              "rowOrder": {
+                "ok": 2,
+                "total": 2
+              },
+              "teamAlive": {
+                "ok": 4,
+                "total": 4
+              },
+              "teamName": {
+                "ok": 4,
+                "total": 4
+              },
+              "teamScore": {
+                "ok": 4,
+                "total": 4
+              },
+              "teamSide": {
+                "ok": 4,
+                "total": 4
+              },
+              "timer": {
+                "ok": 2,
+                "total": 2
+              }
+            }
+          }
+        },
+        "images": 2,
+        "parsedRows": 20
+      },
+      "targetSize": [
+        1366,
+        768
+      ]
+    },
+    "upscaled_1920x1080": {
+      "killfeed": {
+        "actualRows": 23,
+        "comparison": {
+          "failures": [
+            "s1_05 row 2: expected K=76561198000000007 A=['76561198000000006'] V=76561198000000003 got K=76561198000000007 A=[None] V=76561198000000003",
+            "s1_19 row 1: expected K=76561198000000001 A=['76561198000000003'] V=76561198000000009 got K=me roll KEx3rcice A=[] V=76561198000000009",
+            "s1_21 row 1: expected K=76561198000000001 A=['76561198000000003'] V=76561198000000009 got K=76561198000000001 A=[None] V=76561198000000009"
+          ],
+          "frames": {
+            "s1_05": {
+              "actualRows": 4,
+              "expectedRows": 4,
+              "rows": [
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certa1n",
+                    "victimKey": "76561198000000010",
+                    "victimText": "[PL] ant3k--",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "certa1n",
+                    "victim": "[PL] ant3k--"
+                  },
+                  "index": 0,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000003"
+                    ],
+                    "assistsText": [
+                      "[MBAPPEEEK] Ex3rcice"
+                    ],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certa1n",
+                    "victimKey": "76561198000000009",
+                    "victimText": "[opok] Shten1k",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[MBAPPEEEK] Ex3rcice"
+                    ],
+                    "killer": "certa1n",
+                    "victim": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k"
+                  },
+                  "index": 1,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      null
+                    ],
+                    "assistsText": [
+                      "]donk666MBAPPEEEK"
+                    ],
+                    "killerKey": "76561198000000007",
+                    "killerText": "Kazior1",
+                    "victimKey": "76561198000000003",
+                    "victimText": "Ex3rcice",
+                    "warnings": [
+                      "merged single-token row split heuristically"
+                    ]
+                  },
+                  "assists_loose_text": false,
+                  "assists_ok": false,
+                  "expected": {
+                    "assists": [
+                      "[..\u2665] donk666"
+                    ],
+                    "killer": "Kazior1",
+                    "victim": "[MBAPPEEEK] Ex3rcice"
+                  },
+                  "index": 2,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": false,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certaln",
+                    "victimKey": "76561198000000006",
+                    "victimText": "donk666",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "certa1n",
+                    "victim": "[..\u2665] donk666"
+                  },
+                  "index": 3,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                }
+              ],
+              "warnings": []
+            },
+            "s1_19": {
+              "actualRows": 2,
+              "expectedRows": 2,
+              "rows": [
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000001",
+                    "killerText": "curta'ln",
+                    "victimKey": "76561198000000010",
+                    "victimText": "[PL]ant3k--",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "certa1n",
+                    "victim": "[PL] ant3k--"
+                  },
+                  "index": 0,
+                  "killer_loose_text": false,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": null,
+                    "killerText": "me roll KEx3rcice",
+                    "victimKey": "76561198000000009",
+                    "victimText": "[ook Shten1k",
+                    "warnings": []
+                  },
+                  "assists_loose_text": false,
+                  "assists_ok": false,
+                  "expected": {
+                    "assists": [
+                      "[MBAPPEEEK] Ex3rcice"
+                    ],
+                    "killer": "certa1n",
+                    "victim": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k"
+                  },
+                  "index": 1,
+                  "killer_loose_text": false,
+                  "killer_ok": false,
+                  "strict": false,
+                  "victim_loose_text": false,
+                  "victim_ok": true
+                }
+              ],
+              "warnings": []
+            },
+            "s1_21": {
+              "actualRows": 4,
+              "expectedRows": 4,
+              "rows": [
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certa1n",
+                    "victimKey": "76561198000000010",
+                    "victimText": "[PL] ant3k--",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "certa1n",
+                    "victim": "[PL] ant3k--"
+                  },
+                  "index": 0,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      null
+                    ],
+                    "assistsText": [
+                      "[MBAPPEEEK] Ex3rciceopNok]"
+                    ],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certa1n",
+                    "victimKey": "76561198000000009",
+                    "victimText": "Shten1k",
+                    "warnings": [
+                      "merged single-token row split heuristically"
+                    ]
+                  },
+                  "assists_loose_text": false,
+                  "assists_ok": false,
+                  "expected": {
+                    "assists": [
+                      "[MBAPPEEEK] Ex3rcice"
+                    ],
+                    "killer": "certa1n",
+                    "victim": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k"
+                  },
+                  "index": 1,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": false,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000006"
+                    ],
+                    "assistsText": [
+                      "donk666"
+                    ],
+                    "killerKey": "76561198000000007",
+                    "killerText": "Kazior1",
+                    "victimKey": "76561198000000003",
+                    "victimText": "[MBAPPEEEK] Ex3rcice",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[..\u2665] donk666"
+                    ],
+                    "killer": "Kazior1",
+                    "victim": "[MBAPPEEEK] Ex3rcice"
+                  },
+                  "index": 2,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certaln",
+                    "victimKey": "76561198000000006",
+                    "victimText": "donk666",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "certa1n",
+                    "victim": "[..\u2665] donk666"
+                  },
+                  "index": 3,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                }
+              ],
+              "warnings": []
+            },
+            "s1_24": {
+              "actualRows": 5,
+              "expectedRows": 5,
+              "rows": [
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certan",
+                    "victimKey": "76561198000000010",
+                    "victimText": "[PL]ant3k--",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "certa1n",
+                    "victim": "[PL] ant3k--"
+                  },
+                  "index": 0,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000003"
+                    ],
+                    "assistsText": [
+                      "[MBAPPEEEK] Ex3rcice"
+                    ],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certa1n",
+                    "victimKey": "76561198000000009",
+                    "victimText": "[opsok] Shten1k",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[MBAPPEEEK] Ex3rcice"
+                    ],
+                    "killer": "certa1n",
+                    "victim": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k"
+                  },
+                  "index": 1,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000006"
+                    ],
+                    "assistsText": [
+                      "donk666"
+                    ],
+                    "killerKey": "76561198000000007",
+                    "killerText": "Kazior1",
+                    "victimKey": "76561198000000003",
+                    "victimText": "Ex3rcice",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[..\u2665] donk666"
+                    ],
+                    "killer": "Kazior1",
+                    "victim": "[MBAPPEEEK] Ex3rcice"
+                  },
+                  "index": 2,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certaln",
+                    "victimKey": "76561198000000006",
+                    "victimText": "donk666",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "certa1n",
+                    "victim": "[..\u2665] donk666"
+                  },
+                  "index": 3,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000006"
+                    ],
+                    "assistsText": [
+                      "donk666"
+                    ],
+                    "killerKey": "76561198000000007",
+                    "killerText": "Kazior1",
+                    "victimKey": "76561198000000001",
+                    "victimText": "certaln",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[..\u2665] donk666"
+                    ],
+                    "killer": "Kazior1",
+                    "victim": "certa1n"
+                  },
+                  "index": 4,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                }
+              ],
+              "warnings": [
+                "killfeed row 1 dropped: confidence 0.29 below threshold"
+              ]
+            },
+            "s2_01": {
+              "actualRows": 1,
+              "expectedRows": 1,
+              "rows": [
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000008",
+                    "killerText": "[butOC] Magnojezzz",
+                    "victimKey": "76561198000000005",
+                    "victimText": "[nespal5iet) -R3ZLOO",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "[butOC] Magnojezzz",
+                    "victim": "[nespal5let] -R3ZLOO"
+                  },
+                  "index": 0,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                }
+              ],
+              "warnings": []
+            },
+            "s2_09": {
+              "actualRows": 2,
+              "expectedRows": 2,
+              "rows": [
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000009",
+                    "killerText": "Shten1k",
+                    "victimKey": "76561198000000004",
+                    "victimText": "[PICIKEAKES] bambu5-",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+                    "victim": "[PICIKLAKES] bambu5-"
+                  },
+                  "index": 0,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000006"
+                    ],
+                    "assistsText": [
+                      "[] donk666"
+                    ],
+                    "killerKey": "76561198000000009",
+                    "killerText": "[opok] Shten1k",
+                    "victimKey": "76561198000000003",
+                    "victimText": "[MBAPPEEEK] Ex3rcice",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[..\u2665] donk666"
+                    ],
+                    "killer": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+                    "victim": "[MBAPPEEEK] Ex3rcice"
+                  },
+                  "index": 1,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                }
+              ],
+              "warnings": []
+            },
+            "s2_15": {
+              "actualRows": 2,
+              "expectedRows": 2,
+              "rows": [
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000008"
+                    ],
+                    "assistsText": [
+                      "[lbutiDC] Magnojezzz"
+                    ],
+                    "killerKey": "76561198000000006",
+                    "killerText": "[]donk666",
+                    "victimKey": "76561198000000001",
+                    "victimText": "certaln",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": false,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[butOC] Magnojezzz"
+                    ],
+                    "killer": "[..\u2665] donk666",
+                    "victim": "certa1n"
+                  },
+                  "index": 0,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000002",
+                    "killerText": "nneteenn",
+                    "victimKey": "76561198000000006",
+                    "victimText": "donk666",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "n1neteenn",
+                    "victim": "[..\u2665] donk666"
+                  },
+                  "index": 1,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                }
+              ],
+              "warnings": []
+            },
+            "s2_17": {
+              "actualRows": 3,
+              "expectedRows": 3,
+              "rows": [
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000008"
+                    ],
+                    "assistsText": [
+                      "[1butl0C] Magnojezzz"
+                    ],
+                    "killerKey": "76561198000000006",
+                    "killerText": "[\u00b7 ] donk666",
+                    "victimKey": "76561198000000001",
+                    "victimText": "certaln",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": false,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[butOC] Magnojezzz"
+                    ],
+                    "killer": "[..\u2665] donk666",
+                    "victim": "certa1n"
+                  },
+                  "index": 0,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000002",
+                    "killerText": "n1neteenn",
+                    "victimKey": "76561198000000006",
+                    "victimText": "donk666",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "n1neteenn",
+                    "victim": "[..\u2665] donk666"
+                  },
+                  "index": 1,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000006"
+                    ],
+                    "assistsText": [
+                      "[] donk666"
+                    ],
+                    "killerKey": "76561198000000009",
+                    "killerText": "[opok] Shten1k",
+                    "victimKey": "76561198000000002",
+                    "victimText": "nIneteenn",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[..\u2665] donk666"
+                    ],
+                    "killer": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+                    "victim": "n1neteenn"
+                  },
+                  "index": 2,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                }
+              ],
+              "warnings": []
+            }
+          },
+          "totals": {
+            "actual_rows": 23,
+            "aligned_rows": 23,
+            "assists_loose_text": 18,
+            "assists_strict": 20,
+            "expected_rows": 23,
+            "frames": 8,
+            "killer_loose_text": 21,
+            "killer_strict": 22,
+            "row_count_exact_frames": 8,
+            "strict_rows": 20,
+            "victim_loose_text": 22,
+            "victim_strict": 23
+          }
+        },
+        "frames": 8
+      },
+      "scoreboard": {
+        "comparison": {
+          "failures": [
+            "scoreboard_8-6_team_magnojezzz_dust2 halfWins: expected {'labels': ['1st', '2nd'], 'top': [7, 1], 'bottom': [5, 1]} got {'bottom': [5, 1], 'labels': ['1st', '2nd'], 'top': [7, None]}",
+            "scoreboard_8-6_team_magnojezzz_dust2 team_Magnojezzz row 4 [PL] ant3k-- damage: expected 563 got 568",
+            "scoreboard_8-6_team_magnojezzz_dust2 team_-R3ZLOO row 2 n1neteenn hsPercent: expected 70.0 got None"
+          ],
+          "images": {
+            "scoreboard_5-3_team_magnojezzz_dust2": {
+              "assumptions": [
+                "team sides inferred from CS2 scoreboard layout convention (top block=CT, bottom block=T); verify/override with manual roster or colour cues"
+              ],
+              "header": {
+                "halfWins": {
+                  "bottom": [
+                    5,
+                    0
+                  ],
+                  "labels": [
+                    "1st",
+                    "2nd"
+                  ],
+                  "top": [
+                    3,
+                    0
+                  ]
+                },
+                "lossBonus": "Loss Bonus",
+                "map": "Dust II",
+                "mode": "Competitive",
+                "timer": "13:04"
+              },
+              "headerChecks": {
+                "halfWins": true,
+                "lossBonus": true,
+                "map": true,
+                "mode": true,
+                "timer": true
+              },
+              "teams": [
+                {
+                  "alive": 0,
+                  "aliveTotal": 5,
+                  "name": "team_-R3ZL00",
+                  "rows": [
+                    {
+                      "actualIdentityKey": "76561198000000005",
+                      "actualNameText": "[nespal5let]-R3ZLOO",
+                      "actualValues": {
+                        "assists": 3,
+                        "damage": 858,
+                        "deaths": 6,
+                        "hsPercent": 60.0,
+                        "kills": 10,
+                        "money": 2500
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[nespal5let] -R3ZLOO",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 0,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000001",
+                      "actualNameText": "certa1n",
+                      "actualValues": {
+                        "assists": 1,
+                        "damage": 754,
+                        "deaths": 8,
+                        "hsPercent": 11.0,
+                        "kills": 9,
+                        "money": 2050
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "certa1n",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 1,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000002",
+                      "actualNameText": "n1neteenn",
+                      "actualValues": {
+                        "assists": 2,
+                        "damage": 560,
+                        "deaths": 7,
+                        "hsPercent": 50.0,
+                        "kills": 6,
+                        "money": 1900
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "n1neteenn",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 2,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000003",
+                      "actualNameText": "[MBAPPEEEK] Ex3rcice",
+                      "actualValues": {
+                        "assists": 3,
+                        "damage": 345,
+                        "deaths": 7,
+                        "hsPercent": 0.0,
+                        "kills": 1,
+                        "money": 2050
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[MBAPPEEEK] Ex3rcice",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 3,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000004",
+                      "actualNameText": "[PICIK\u0141AKES] bambu5-",
+                      "actualValues": {
+                        "assists": 0,
+                        "damage": 135,
+                        "deaths": 6,
+                        "hsPercent": 100.0,
+                        "kills": 1,
+                        "money": 2050
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[PICIKLAKES] bambu5-",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 4,
+                      "kills": true,
+                      "looseNameOk": false,
+                      "money": true,
+                      "rowWarnings": []
+                    }
+                  ],
+                  "score": 3,
+                  "scoreWarnings": [],
+                  "side": "CT",
+                  "teamChecks": {
+                    "alive": true,
+                    "name": true,
+                    "score": true,
+                    "side": true
+                  }
+                },
+                {
+                  "alive": 2,
+                  "aliveTotal": 5,
+                  "name": "team_Magnojezzz",
+                  "rows": [
+                    {
+                      "actualIdentityKey": "76561198000000006",
+                      "actualNameText": "[.]dank666",
+                      "actualValues": {
+                        "assists": 5,
+                        "damage": 875,
+                        "deaths": 5,
+                        "hsPercent": 75.0,
+                        "kills": 12,
+                        "money": 5650
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[..\u2665] donk666",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 0,
+                      "kills": true,
+                      "looseNameOk": false,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000007",
+                      "actualNameText": "Kazior1",
+                      "actualValues": {
+                        "assists": 3,
+                        "damage": 788,
+                        "deaths": 4,
+                        "hsPercent": 42.0,
+                        "kills": 7,
+                        "money": 3600
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "Kazior1",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 1,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000008",
+                      "actualNameText": "[1butl0C] Magnojezzz",
+                      "actualValues": {
+                        "assists": 2,
+                        "damage": 482,
+                        "deaths": 6,
+                        "hsPercent": 66.0,
+                        "kills": 6,
+                        "money": 4650
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[butOC] Magnojezzz",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 2,
+                      "kills": true,
+                      "looseNameOk": false,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000009",
+                      "actualNameText": "[opok] Shten1k",
+                      "actualValues": {
+                        "assists": 1,
+                        "damage": 446,
+                        "deaths": 6,
+                        "hsPercent": 33.0,
+                        "kills": 6,
+                        "money": 6800
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 3,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000010",
+                      "actualNameText": "[PL] ant3k--",
+                      "actualValues": {
+                        "assists": 1,
+                        "damage": 332,
+                        "deaths": 6,
+                        "hsPercent": 66.0,
+                        "kills": 3,
+                        "money": 4300
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[PL] ant3k--",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 4,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    }
+                  ],
+                  "score": 5,
+                  "scoreWarnings": [],
+                  "side": "T",
+                  "teamChecks": {
+                    "alive": true,
+                    "name": true,
+                    "score": true,
+                    "side": true
+                  }
+                }
+              ],
+              "warnings": [
+                "row v=0.54: skipped (no player name token)"
+              ]
+            },
+            "scoreboard_8-6_team_magnojezzz_dust2": {
+              "assumptions": [
+                "team sides inferred from CS2 scoreboard layout convention (top block=CT, bottom block=T); verify/override with manual roster or colour cues"
+              ],
+              "header": {
+                "halfWins": {
+                  "bottom": [
+                    5,
+                    1
+                  ],
+                  "labels": [
+                    "1st",
+                    "2nd"
+                  ],
+                  "top": [
+                    7,
+                    null
+                  ]
+                },
+                "lossBonus": "Loss Bonus",
+                "map": "Dust II",
+                "mode": "Competitive",
+                "timer": "21:34"
+              },
+              "headerChecks": {
+                "halfWins": false,
+                "lossBonus": true,
+                "map": true,
+                "mode": true,
+                "timer": true
+              },
+              "teams": [
+                {
+                  "alive": 1,
+                  "aliveTotal": 5,
+                  "name": "team_Magnojezzz",
+                  "rows": [
+                    {
+                      "actualIdentityKey": "76561198000000006",
+                      "actualNameText": ".\u00b7|donk666",
+                      "actualValues": {
+                        "assists": 6,
+                        "damage": 1392,
+                        "deaths": 10,
+                        "hsPercent": 73.0,
+                        "kills": 15,
+                        "money": 3650
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[..\u2665] donk666",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 0,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000008",
+                      "actualNameText": "[1butl0C] Magnojezzz",
+                      "actualValues": {
+                        "assists": 2,
+                        "damage": 1324,
+                        "deaths": 10,
+                        "hsPercent": 64.0,
+                        "kills": 14,
+                        "money": 4300
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[butOC] Magnojezzz",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 1,
+                      "kills": true,
+                      "looseNameOk": false,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000007",
+                      "actualNameText": "Kazior1",
+                      "actualValues": {
+                        "assists": 5,
+                        "damage": 1148,
+                        "deaths": 8,
+                        "hsPercent": 50.0,
+                        "kills": 8,
+                        "money": 3300
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "Kazior1",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 2,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000009",
+                      "actualNameText": "[k] Shten7k",
+                      "actualValues": {
+                        "assists": 1,
+                        "damage": 744,
+                        "deaths": 10,
+                        "hsPercent": 37.0,
+                        "kills": 8,
+                        "money": 3400
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 3,
+                      "kills": true,
+                      "looseNameOk": false,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000010",
+                      "actualNameText": "[PL] ant3k--",
+                      "actualValues": {
+                        "assists": 5,
+                        "damage": 568,
+                        "deaths": 11,
+                        "hsPercent": 62.0,
+                        "kills": 8,
+                        "money": 4150
+                      },
+                      "assists": true,
+                      "damage": false,
+                      "deaths": true,
+                      "expectedName": "[PL] ant3k--",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 4,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    }
+                  ],
+                  "score": 8,
+                  "scoreWarnings": [],
+                  "side": "CT",
+                  "teamChecks": {
+                    "alive": true,
+                    "name": true,
+                    "score": true,
+                    "side": true
+                  }
+                },
+                {
+                  "alive": 0,
+                  "aliveTotal": 5,
+                  "name": "team_-R3ZL00",
+                  "rows": [
+                    {
+                      "actualIdentityKey": "76561198000000005",
+                      "actualNameText": "[nespallet] -R3ZLOO",
+                      "actualValues": {
+                        "assists": 4,
+                        "damage": 1793,
+                        "deaths": 9,
+                        "hsPercent": 55.0,
+                        "kills": 18,
+                        "money": 2050
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[nespal5let] -R3ZLOO",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 0,
+                      "kills": true,
+                      "looseNameOk": false,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000001",
+                      "actualNameText": "certaln",
+                      "actualValues": {
+                        "assists": 3,
+                        "damage": 1212,
+                        "deaths": 11,
+                        "hsPercent": 42.0,
+                        "kills": 14,
+                        "money": 1700
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "certa1n",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 1,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000002",
+                      "actualNameText": "n1neteenn",
+                      "actualValues": {
+                        "assists": 4,
+                        "damage": 1025,
+                        "deaths": 11,
+                        "hsPercent": null,
+                        "kills": 10,
+                        "money": 1400
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "n1neteenn",
+                      "hsPercent": false,
+                      "identityOk": true,
+                      "index": 2,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": [
+                        "only 6/7 fields parsed"
+                      ]
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000003",
+                      "actualNameText": "[MBAPPEEEK] Ex3rcice",
+                      "actualValues": {
+                        "assists": 3,
+                        "damage": 547,
+                        "deaths": 12,
+                        "hsPercent": 66.0,
+                        "kills": 3,
+                        "money": 1800
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[MBAPPEEEK] Ex3rcice",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 3,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000004",
+                      "actualNameText": "[PICIKEAKES] bambu5-",
+                      "actualValues": {
+                        "assists": 0,
+                        "damage": 439,
+                        "deaths": 10,
+                        "hsPercent": 50.0,
+                        "kills": 4,
+                        "money": 1400
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[PICIKLAKES] bambu5-",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 4,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    }
+                  ],
+                  "score": 6,
+                  "scoreWarnings": [],
+                  "side": "T",
+                  "teamChecks": {
+                    "alive": true,
+                    "name": true,
+                    "score": true,
+                    "side": true
+                  }
+                }
+              ],
+              "warnings": [
+                "row v=0.54: skipped (no player name token)",
+                "row v=0.57: skipped (no player name token)",
+                "row v=0.63: skipped (no player name token)",
+                "row v=0.80: only 6/7 fields parsed"
+              ]
+            }
+          },
+          "totals": {
+            "checks": 18,
+            "fields": {
+              "assists": {
+                "ok": 20,
+                "total": 20
+              },
+              "damage": {
+                "ok": 19,
+                "total": 20
+              },
+              "deaths": {
+                "ok": 20,
+                "total": 20
+              },
+              "halfWins": {
+                "ok": 1,
+                "total": 2
+              },
+              "hsPercent": {
+                "ok": 19,
+                "total": 20
+              },
+              "kills": {
+                "ok": 20,
+                "total": 20
+              },
+              "lossBonus": {
+                "ok": 2,
+                "total": 2
+              },
+              "map": {
+                "ok": 2,
+                "total": 2
+              },
+              "mode": {
+                "ok": 2,
+                "total": 2
+              },
+              "money": {
+                "ok": 20,
+                "total": 20
+              },
+              "rosterNameIdentity": {
+                "ok": 20,
+                "total": 20
+              },
+              "rosterNameLoose": {
+                "ok": 14,
+                "total": 20
+              },
+              "rowOrder": {
+                "ok": 2,
+                "total": 2
+              },
+              "teamAlive": {
+                "ok": 4,
+                "total": 4
+              },
+              "teamName": {
+                "ok": 4,
+                "total": 4
+              },
+              "teamScore": {
+                "ok": 4,
+                "total": 4
+              },
+              "teamSide": {
+                "ok": 4,
+                "total": 4
+              },
+              "timer": {
+                "ok": 2,
+                "total": 2
+              }
+            }
+          }
+        },
+        "images": 2,
+        "parsedRows": 20
+      },
+      "targetSize": [
+        1920,
+        1080
+      ]
+    },
+    "upscaled_2560x1440": {
+      "killfeed": {
+        "actualRows": 23,
+        "comparison": {
+          "failures": [
+            "s1_19 row 1: expected K=76561198000000001 A=['76561198000000003'] V=76561198000000009 got K=mo XEx3rcice A=[] V=76561198000000009"
+          ],
+          "frames": {
+            "s1_05": {
+              "actualRows": 4,
+              "expectedRows": 4,
+              "rows": [
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certaln",
+                    "victimKey": "76561198000000010",
+                    "victimText": "[PL] ant3k--",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "certa1n",
+                    "victim": "[PL] ant3k--"
+                  },
+                  "index": 0,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000003"
+                    ],
+                    "assistsText": [
+                      "[MBAPPEEEK] Ex3rcice"
+                    ],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certa1n",
+                    "victimKey": "76561198000000009",
+                    "victimText": "[opok] Shten1k",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[MBAPPEEEK] Ex3rcice"
+                    ],
+                    "killer": "certa1n",
+                    "victim": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k"
+                  },
+                  "index": 1,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000006"
+                    ],
+                    "assistsText": [
+                      "donk666"
+                    ],
+                    "killerKey": "76561198000000007",
+                    "killerText": "Kazior1",
+                    "victimKey": "76561198000000003",
+                    "victimText": "[MBAPPEEEK] Ex3rcice",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[..\u2665] donk666"
+                    ],
+                    "killer": "Kazior1",
+                    "victim": "[MBAPPEEEK] Ex3rcice"
+                  },
+                  "index": 2,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certaln",
+                    "victimKey": "76561198000000006",
+                    "victimText": "donk666",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "certa1n",
+                    "victim": "[..\u2665] donk666"
+                  },
+                  "index": 3,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                }
+              ],
+              "warnings": []
+            },
+            "s1_19": {
+              "actualRows": 2,
+              "expectedRows": 2,
+              "rows": [
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000001",
+                    "killerText": "curta'ln",
+                    "victimKey": "76561198000000010",
+                    "victimText": "[PL]ant3k--",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "certa1n",
+                    "victim": "[PL] ant3k--"
+                  },
+                  "index": 0,
+                  "killer_loose_text": false,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": null,
+                    "killerText": "mo XEx3rcice",
+                    "victimKey": "76561198000000009",
+                    "victimText": "opok Shten1k",
+                    "warnings": []
+                  },
+                  "assists_loose_text": false,
+                  "assists_ok": false,
+                  "expected": {
+                    "assists": [
+                      "[MBAPPEEEK] Ex3rcice"
+                    ],
+                    "killer": "certa1n",
+                    "victim": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k"
+                  },
+                  "index": 1,
+                  "killer_loose_text": false,
+                  "killer_ok": false,
+                  "strict": false,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                }
+              ],
+              "warnings": []
+            },
+            "s1_21": {
+              "actualRows": 4,
+              "expectedRows": 4,
+              "rows": [
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certaln",
+                    "victimKey": "76561198000000010",
+                    "victimText": "[PL] ant3k--",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "certa1n",
+                    "victim": "[PL] ant3k--"
+                  },
+                  "index": 0,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000003"
+                    ],
+                    "assistsText": [
+                      "[MBAPPEEEK] Ex3rcice"
+                    ],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certa1n",
+                    "victimKey": "76561198000000009",
+                    "victimText": "[opok] Shten1k",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[MBAPPEEEK] Ex3rcice"
+                    ],
+                    "killer": "certa1n",
+                    "victim": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k"
+                  },
+                  "index": 1,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000006"
+                    ],
+                    "assistsText": [
+                      "donk666"
+                    ],
+                    "killerKey": "76561198000000007",
+                    "killerText": "Kazior1",
+                    "victimKey": "76561198000000003",
+                    "victimText": "[MBAPPEEEK] Ex3rcice",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[..\u2665] donk666"
+                    ],
+                    "killer": "Kazior1",
+                    "victim": "[MBAPPEEEK] Ex3rcice"
+                  },
+                  "index": 2,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certaln",
+                    "victimKey": "76561198000000006",
+                    "victimText": "donk666",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "certa1n",
+                    "victim": "[..\u2665] donk666"
+                  },
+                  "index": 3,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                }
+              ],
+              "warnings": []
+            },
+            "s1_24": {
+              "actualRows": 5,
+              "expectedRows": 5,
+              "rows": [
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certa1n",
+                    "victimKey": "76561198000000010",
+                    "victimText": "PL]ant3k--",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "certa1n",
+                    "victim": "[PL] ant3k--"
+                  },
+                  "index": 0,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000003"
+                    ],
+                    "assistsText": [
+                      "Ex3rcice"
+                    ],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certa1n",
+                    "victimKey": "76561198000000009",
+                    "victimText": "Shten1k",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[MBAPPEEEK] Ex3rcice"
+                    ],
+                    "killer": "certa1n",
+                    "victim": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k"
+                  },
+                  "index": 1,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000006"
+                    ],
+                    "assistsText": [
+                      "donk666"
+                    ],
+                    "killerKey": "76561198000000007",
+                    "killerText": "Kazior1",
+                    "victimKey": "76561198000000003",
+                    "victimText": "[MBAPPEEEK] Ex3rcice",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[..\u2665] donk666"
+                    ],
+                    "killer": "Kazior1",
+                    "victim": "[MBAPPEEEK] Ex3rcice"
+                  },
+                  "index": 2,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000001",
+                    "killerText": "certaln",
+                    "victimKey": "76561198000000006",
+                    "victimText": "donk666",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "certa1n",
+                    "victim": "[..\u2665] donk666"
+                  },
+                  "index": 3,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000006"
+                    ],
+                    "assistsText": [
+                      "donk666"
+                    ],
+                    "killerKey": "76561198000000007",
+                    "killerText": "Kazior1",
+                    "victimKey": "76561198000000001",
+                    "victimText": "certa1n",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[..\u2665] donk666"
+                    ],
+                    "killer": "Kazior1",
+                    "victim": "certa1n"
+                  },
+                  "index": 4,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                }
+              ],
+              "warnings": []
+            },
+            "s2_01": {
+              "actualRows": 1,
+              "expectedRows": 1,
+              "rows": [
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000008",
+                    "killerText": "[butOC] Magnojezzz",
+                    "victimKey": "76561198000000005",
+                    "victimText": "[nespal5iet] -R3ZLOO",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "[butOC] Magnojezzz",
+                    "victim": "[nespal5let] -R3ZLOO"
+                  },
+                  "index": 0,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                }
+              ],
+              "warnings": []
+            },
+            "s2_09": {
+              "actualRows": 2,
+              "expectedRows": 2,
+              "rows": [
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000009",
+                    "killerText": "[aoipok] Shten1k",
+                    "victimKey": "76561198000000004",
+                    "victimText": "[PICIKEAKES] bambu5-",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+                    "victim": "[PICIKLAKES] bambu5-"
+                  },
+                  "index": 0,
+                  "killer_loose_text": false,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000006"
+                    ],
+                    "assistsText": [
+                      "[.] donk666"
+                    ],
+                    "killerKey": "76561198000000009",
+                    "killerText": "[aopok] Shten1k",
+                    "victimKey": "76561198000000003",
+                    "victimText": "[MBAPPEEEK] Ex3rcice",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[..\u2665] donk666"
+                    ],
+                    "killer": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+                    "victim": "[MBAPPEEEK] Ex3rcice"
+                  },
+                  "index": 1,
+                  "killer_loose_text": false,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                }
+              ],
+              "warnings": []
+            },
+            "s2_15": {
+              "actualRows": 2,
+              "expectedRows": 2,
+              "rows": [
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000008"
+                    ],
+                    "assistsText": [
+                      "[1butlOC] Magnojezzz"
+                    ],
+                    "killerKey": "76561198000000006",
+                    "killerText": "[..] donk666",
+                    "victimKey": "76561198000000001",
+                    "victimText": "certa1n",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": false,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[butOC] Magnojezzz"
+                    ],
+                    "killer": "[..\u2665] donk666",
+                    "victim": "certa1n"
+                  },
+                  "index": 0,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000002",
+                    "killerText": "nIneteenn",
+                    "victimKey": "76561198000000006",
+                    "victimText": "donk666",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "n1neteenn",
+                    "victim": "[..\u2665] donk666"
+                  },
+                  "index": 1,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                }
+              ],
+              "warnings": []
+            },
+            "s2_17": {
+              "actualRows": 3,
+              "expectedRows": 3,
+              "rows": [
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000008"
+                    ],
+                    "assistsText": [
+                      "[1butl0C] Magnojezzz"
+                    ],
+                    "killerKey": "76561198000000006",
+                    "killerText": "[.- ] donk666",
+                    "victimKey": "76561198000000001",
+                    "victimText": "certa1n",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": false,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[butOC] Magnojezzz"
+                    ],
+                    "killer": "[..\u2665] donk666",
+                    "victim": "certa1n"
+                  },
+                  "index": 0,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [],
+                    "assistsText": [],
+                    "killerKey": "76561198000000002",
+                    "killerText": "n1neteenn",
+                    "victimKey": "76561198000000006",
+                    "victimText": "[]donk666",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [],
+                    "killer": "n1neteenn",
+                    "victim": "[..\u2665] donk666"
+                  },
+                  "index": 1,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                },
+                {
+                  "actual": {
+                    "assistKeys": [
+                      "76561198000000006"
+                    ],
+                    "assistsText": [
+                      "[ ] donk666"
+                    ],
+                    "killerKey": "76561198000000009",
+                    "killerText": "[opok] Shten1k",
+                    "victimKey": "76561198000000002",
+                    "victimText": "n1neteenn",
+                    "warnings": [
+                      "roster mention split of merged OCR text"
+                    ]
+                  },
+                  "assists_loose_text": true,
+                  "assists_ok": true,
+                  "expected": {
+                    "assists": [
+                      "[..\u2665] donk666"
+                    ],
+                    "killer": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+                    "victim": "n1neteenn"
+                  },
+                  "index": 2,
+                  "killer_loose_text": true,
+                  "killer_ok": true,
+                  "strict": true,
+                  "victim_loose_text": true,
+                  "victim_ok": true
+                }
+              ],
+              "warnings": []
+            }
+          },
+          "totals": {
+            "actual_rows": 23,
+            "aligned_rows": 23,
+            "assists_loose_text": 20,
+            "assists_strict": 22,
+            "expected_rows": 23,
+            "frames": 8,
+            "killer_loose_text": 19,
+            "killer_strict": 22,
+            "row_count_exact_frames": 8,
+            "strict_rows": 22,
+            "victim_loose_text": 23,
+            "victim_strict": 23
+          }
+        },
+        "frames": 8
+      },
+      "scoreboard": {
+        "comparison": {
+          "failures": [
+            "scoreboard_8-6_team_magnojezzz_dust2 halfWins: expected {'labels': ['1st', '2nd'], 'top': [7, 1], 'bottom': [5, 1]} got {'bottom': [5, 1], 'labels': ['1st', '2nd'], 'top': [7, None]}",
+            "scoreboard_8-6_team_magnojezzz_dust2 team_-R3ZLOO row 2 n1neteenn hsPercent: expected 70.0 got None"
+          ],
+          "images": {
+            "scoreboard_5-3_team_magnojezzz_dust2": {
+              "assumptions": [
+                "team sides inferred from CS2 scoreboard layout convention (top block=CT, bottom block=T); verify/override with manual roster or colour cues"
+              ],
+              "header": {
+                "halfWins": {
+                  "bottom": [
+                    5,
+                    0
+                  ],
+                  "labels": [
+                    "1st",
+                    "2nd"
+                  ],
+                  "top": [
+                    3,
+                    0
+                  ]
+                },
+                "lossBonus": "Loss Bonus",
+                "map": "Dust II",
+                "mode": "Competitive",
+                "timer": "13:04"
+              },
+              "headerChecks": {
+                "halfWins": true,
+                "lossBonus": true,
+                "map": true,
+                "mode": true,
+                "timer": true
+              },
+              "teams": [
+                {
+                  "alive": 0,
+                  "aliveTotal": 5,
+                  "name": "team_-R3ZL00",
+                  "rows": [
+                    {
+                      "actualIdentityKey": "76561198000000005",
+                      "actualNameText": "[nespal5let]-R3ZLOO",
+                      "actualValues": {
+                        "assists": 3,
+                        "damage": 858,
+                        "deaths": 6,
+                        "hsPercent": 60.0,
+                        "kills": 10,
+                        "money": 2500
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[nespal5let] -R3ZLOO",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 0,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000001",
+                      "actualNameText": "certa1n",
+                      "actualValues": {
+                        "assists": 1,
+                        "damage": 754,
+                        "deaths": 8,
+                        "hsPercent": 11.0,
+                        "kills": 9,
+                        "money": 2050
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "certa1n",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 1,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000002",
+                      "actualNameText": "n1neteenn",
+                      "actualValues": {
+                        "assists": 2,
+                        "damage": 560,
+                        "deaths": 7,
+                        "hsPercent": 50.0,
+                        "kills": 6,
+                        "money": 1900
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "n1neteenn",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 2,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000003",
+                      "actualNameText": "[MBAPPEEEK] Ex3rcice",
+                      "actualValues": {
+                        "assists": 3,
+                        "damage": 345,
+                        "deaths": 7,
+                        "hsPercent": 0.0,
+                        "kills": 1,
+                        "money": 2050
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[MBAPPEEEK] Ex3rcice",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 3,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000004",
+                      "actualNameText": "[PICIKLAKES] bambu5-",
+                      "actualValues": {
+                        "assists": 0,
+                        "damage": 135,
+                        "deaths": 6,
+                        "hsPercent": 100.0,
+                        "kills": 1,
+                        "money": 2050
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[PICIKLAKES] bambu5-",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 4,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    }
+                  ],
+                  "score": 3,
+                  "scoreWarnings": [
+                    "OCR team score 6 differs from round-history half-wins sum 3; using round-history sum"
+                  ],
+                  "side": "CT",
+                  "teamChecks": {
+                    "alive": true,
+                    "name": true,
+                    "score": true,
+                    "side": true
+                  }
+                },
+                {
+                  "alive": 2,
+                  "aliveTotal": 5,
+                  "name": "team_Magnojezzz",
+                  "rows": [
+                    {
+                      "actualIdentityKey": "76561198000000006",
+                      "actualNameText": "[]donk666",
+                      "actualValues": {
+                        "assists": 5,
+                        "damage": 875,
+                        "deaths": 5,
+                        "hsPercent": 75.0,
+                        "kills": 12,
+                        "money": 5650
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[..\u2665] donk666",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 0,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000007",
+                      "actualNameText": "Kazior1",
+                      "actualValues": {
+                        "assists": 3,
+                        "damage": 788,
+                        "deaths": 4,
+                        "hsPercent": 42.0,
+                        "kills": 7,
+                        "money": 3600
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "Kazior1",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 1,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000008",
+                      "actualNameText": "[1butlOC] Magnojezzz",
+                      "actualValues": {
+                        "assists": 2,
+                        "damage": 482,
+                        "deaths": 6,
+                        "hsPercent": 66.0,
+                        "kills": 6,
+                        "money": 4650
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[butOC] Magnojezzz",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 2,
+                      "kills": true,
+                      "looseNameOk": false,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000009",
+                      "actualNameText": "[ook] Shten1k",
+                      "actualValues": {
+                        "assists": 1,
+                        "damage": 446,
+                        "deaths": 6,
+                        "hsPercent": 33.0,
+                        "kills": 6,
+                        "money": 6800
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 3,
+                      "kills": true,
+                      "looseNameOk": false,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000010",
+                      "actualNameText": "[PL] ant3k--",
+                      "actualValues": {
+                        "assists": 1,
+                        "damage": 332,
+                        "deaths": 6,
+                        "hsPercent": 66.0,
+                        "kills": 3,
+                        "money": 4300
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[PL] ant3k--",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 4,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    }
+                  ],
+                  "score": 5,
+                  "scoreWarnings": [],
+                  "side": "T",
+                  "teamChecks": {
+                    "alive": true,
+                    "name": true,
+                    "score": true,
+                    "side": true
+                  }
+                }
+              ],
+              "warnings": [
+                "row v=0.54: skipped (no player name token)",
+                "row v=0.64: skipped (no player name token)"
+              ]
+            },
+            "scoreboard_8-6_team_magnojezzz_dust2": {
+              "assumptions": [
+                "team sides inferred from CS2 scoreboard layout convention (top block=CT, bottom block=T); verify/override with manual roster or colour cues"
+              ],
+              "header": {
+                "halfWins": {
+                  "bottom": [
+                    5,
+                    1
+                  ],
+                  "labels": [
+                    "1st",
+                    "2nd"
+                  ],
+                  "top": [
+                    7,
+                    null
+                  ]
+                },
+                "lossBonus": "Loss Bonus",
+                "map": "Dust II",
+                "mode": "Competitive",
+                "timer": "21:34"
+              },
+              "headerChecks": {
+                "halfWins": false,
+                "lossBonus": true,
+                "map": true,
+                "mode": true,
+                "timer": true
+              },
+              "teams": [
+                {
+                  "alive": 1,
+                  "aliveTotal": 5,
+                  "name": "team_Magnojezzz",
+                  "rows": [
+                    {
+                      "actualIdentityKey": "76561198000000006",
+                      "actualNameText": ".\u00b7|donk666",
+                      "actualValues": {
+                        "assists": 6,
+                        "damage": 1392,
+                        "deaths": 10,
+                        "hsPercent": 73.0,
+                        "kills": 15,
+                        "money": 3650
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[..\u2665] donk666",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 0,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000008",
+                      "actualNameText": "[1butl0C] Magnojezzz",
+                      "actualValues": {
+                        "assists": 2,
+                        "damage": 1324,
+                        "deaths": 10,
+                        "hsPercent": 64.0,
+                        "kills": 14,
+                        "money": 4300
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[butOC] Magnojezzz",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 1,
+                      "kills": true,
+                      "looseNameOk": false,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000007",
+                      "actualNameText": "Kaziorl",
+                      "actualValues": {
+                        "assists": 5,
+                        "damage": 1148,
+                        "deaths": 8,
+                        "hsPercent": 50.0,
+                        "kills": 8,
+                        "money": 3300
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "Kazior1",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 2,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000009",
+                      "actualNameText": "[pok] Shten1k",
+                      "actualValues": {
+                        "assists": 1,
+                        "damage": 744,
+                        "deaths": 10,
+                        "hsPercent": 37.0,
+                        "kills": 8,
+                        "money": 3400
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 3,
+                      "kills": true,
+                      "looseNameOk": false,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000010",
+                      "actualNameText": "[PL] ant3k--",
+                      "actualValues": {
+                        "assists": 5,
+                        "damage": 563,
+                        "deaths": 11,
+                        "hsPercent": 62.0,
+                        "kills": 8,
+                        "money": 4150
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[PL] ant3k--",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 4,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    }
+                  ],
+                  "score": 8,
+                  "scoreWarnings": [],
+                  "side": "CT",
+                  "teamChecks": {
+                    "alive": true,
+                    "name": true,
+                    "score": true,
+                    "side": true
+                  }
+                },
+                {
+                  "alive": 0,
+                  "aliveTotal": 5,
+                  "name": "team_-R3ZL00",
+                  "rows": [
+                    {
+                      "actualIdentityKey": "76561198000000005",
+                      "actualNameText": "[nespal5ilet] -R3ZLO0",
+                      "actualValues": {
+                        "assists": 4,
+                        "damage": 1793,
+                        "deaths": 9,
+                        "hsPercent": 55.0,
+                        "kills": 18,
+                        "money": 2050
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[nespal5let] -R3ZLOO",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 0,
+                      "kills": true,
+                      "looseNameOk": false,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000001",
+                      "actualNameText": "certaln",
+                      "actualValues": {
+                        "assists": 3,
+                        "damage": 1212,
+                        "deaths": 11,
+                        "hsPercent": 42.0,
+                        "kills": 14,
+                        "money": 1700
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "certa1n",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 1,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000002",
+                      "actualNameText": "n1neteenn",
+                      "actualValues": {
+                        "assists": 4,
+                        "damage": 1025,
+                        "deaths": 11,
+                        "hsPercent": null,
+                        "kills": 10,
+                        "money": 1400
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "n1neteenn",
+                      "hsPercent": false,
+                      "identityOk": true,
+                      "index": 2,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": [
+                        "only 6/7 fields parsed"
+                      ]
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000003",
+                      "actualNameText": "[MBAPPEEEK] Ex3rcice",
+                      "actualValues": {
+                        "assists": 3,
+                        "damage": 547,
+                        "deaths": 12,
+                        "hsPercent": 66.0,
+                        "kills": 3,
+                        "money": 1800
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[MBAPPEEEK] Ex3rcice",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 3,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    },
+                    {
+                      "actualIdentityKey": "76561198000000004",
+                      "actualNameText": "[PICIKEAKES] bambu5-",
+                      "actualValues": {
+                        "assists": 0,
+                        "damage": 439,
+                        "deaths": 10,
+                        "hsPercent": 50.0,
+                        "kills": 4,
+                        "money": 1400
+                      },
+                      "assists": true,
+                      "damage": true,
+                      "deaths": true,
+                      "expectedName": "[PICIKLAKES] bambu5-",
+                      "hsPercent": true,
+                      "identityOk": true,
+                      "index": 4,
+                      "kills": true,
+                      "looseNameOk": true,
+                      "money": true,
+                      "rowWarnings": []
+                    }
+                  ],
+                  "score": 6,
+                  "scoreWarnings": [],
+                  "side": "T",
+                  "teamChecks": {
+                    "alive": true,
+                    "name": true,
+                    "score": true,
+                    "side": true
+                  }
+                }
+              ],
+              "warnings": [
+                "row v=0.54: skipped (no player name token)",
+                "row v=0.63: skipped (no player name token)",
+                "row v=0.80: only 6/7 fields parsed"
+              ]
+            }
+          },
+          "totals": {
+            "checks": 18,
+            "fields": {
+              "assists": {
+                "ok": 20,
+                "total": 20
+              },
+              "damage": {
+                "ok": 20,
+                "total": 20
+              },
+              "deaths": {
+                "ok": 20,
+                "total": 20
+              },
+              "halfWins": {
+                "ok": 1,
+                "total": 2
+              },
+              "hsPercent": {
+                "ok": 19,
+                "total": 20
+              },
+              "kills": {
+                "ok": 20,
+                "total": 20
+              },
+              "lossBonus": {
+                "ok": 2,
+                "total": 2
+              },
+              "map": {
+                "ok": 2,
+                "total": 2
+              },
+              "mode": {
+                "ok": 2,
+                "total": 2
+              },
+              "money": {
+                "ok": 20,
+                "total": 20
+              },
+              "rosterNameIdentity": {
+                "ok": 20,
+                "total": 20
+              },
+              "rosterNameLoose": {
+                "ok": 15,
+                "total": 20
+              },
+              "rowOrder": {
+                "ok": 2,
+                "total": 2
+              },
+              "teamAlive": {
+                "ok": 4,
+                "total": 4
+              },
+              "teamName": {
+                "ok": 4,
+                "total": 4
+              },
+              "teamScore": {
+                "ok": 4,
+                "total": 4
+              },
+              "teamSide": {
+                "ok": 4,
+                "total": 4
+              },
+              "timer": {
+                "ok": 2,
+                "total": 2
+              }
+            }
+          }
+        },
+        "images": 2,
+        "parsedRows": 20
+      },
+      "targetSize": [
+        2560,
+        1440
+      ]
+    }
+  }
+}

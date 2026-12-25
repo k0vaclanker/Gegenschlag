@@ -71,22 +71,26 @@ fn usage() -> ! {
         "usage: ocr-probe <det.mnn> <rec.mnn> <charset.txt> <image> [options]\n\
 options: --mode engine|stages --threads N --preset normal|fast --min-conf F\n\
          --max-side N --box-thresh F --score-thresh F --warmup N --runs N\n\
-         --json-out PATH"
+         --roi X,Y,W,H --resize W,H --json-out PATH\n\
+notes: --roi crops the source frame before OCR; --resize scales the working\n\
+       crop to a target full-frame size (e.g. 1920,1080 or 2560,1440); output\n\
+       bboxes are reported in target full-frame pixel coordinates (use --width/\n\
+       --height with gegenschlag-vision if metadata is not read)."
     );
     std::process::exit(2);
 }
 
-fn to_result_json(r: &ocr_rs::OcrResult_) -> ResultJson {
+fn to_result_json(r: &ocr_rs::OcrResult_, off_x: i32, off_y: i32) -> ResultJson {
     let pts = r
         .bbox
         .points
-        .map(|p| [0, 1, 2, 3].map(|k| [p[k].x, p[k].y]));
+        .map(|p| [0, 1, 2, 3].map(|k| [p[k].x + off_x as f32, p[k].y + off_y as f32]));
     ResultJson {
         text: r.text.clone(),
         confidence: r.confidence,
         bbox: BoxJson {
-            x: r.bbox.rect.left(),
-            y: r.bbox.rect.top(),
+            x: r.bbox.rect.left() + off_x,
+            y: r.bbox.rect.top() + off_y,
             w: r.bbox.rect.width(),
             h: r.bbox.rect.height(),
             score: r.bbox.score,
@@ -114,6 +118,8 @@ fn main() {
     let mut warmup: usize = 1;
     let mut runs: usize = 3;
     let mut json_out: Option<String> = None;
+    let mut roi: Option<(u32, u32, u32, u32)> = None;
+    let mut resize: Option<(u32, u32)> = None;
     let mut i = 5;
     while i < args.len() {
         let need = |i: usize| -> &str {
@@ -159,6 +165,38 @@ fn main() {
                 runs = need(i).parse().unwrap();
                 i += 2;
             }
+            "--roi" => {
+                let parts: Vec<&str> = need(i).split(',').collect();
+                if parts.len() != 4 {
+                    eprintln!("--roi expects X,Y,W,H");
+                    usage();
+                }
+                let nums: Vec<u32> = parts
+                    .iter()
+                    .map(|p| p.parse::<u32>().unwrap_or_else(|_| {
+                        eprintln!("invalid --roi number: {p}");
+                        usage();
+                    }))
+                    .collect();
+                roi = Some((nums[0], nums[1], nums[2], nums[3]));
+                i += 2;
+            }
+            "--resize" => {
+                let parts: Vec<&str> = need(i).split(',').collect();
+                if parts.len() != 2 {
+                    eprintln!("--resize expects W,H");
+                    usage();
+                }
+                let nums: Vec<u32> = parts
+                    .iter()
+                    .map(|p| p.parse::<u32>().unwrap_or_else(|_| {
+                        eprintln!("invalid --resize number: {p}");
+                        usage();
+                    }))
+                    .collect();
+                resize = Some((nums[0], nums[1]));
+                i += 2;
+            }
             "--json-out" => {
                 json_out = Some(need(i).to_string());
                 i += 2;
@@ -178,7 +216,39 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let dims = (img.width(), img.height());
+    let source_w = img.width();
+    let source_h = img.height();
+    let target_dims = resize.unwrap_or((source_w, source_h));
+    if target_dims.0 == 0 || target_dims.1 == 0 {
+        eprintln!("--resize dimensions must be positive");
+        std::process::exit(2);
+    }
+    let (frame_w, frame_h) = target_dims;
+    let sx = frame_w as f32 / source_w.max(1) as f32;
+    let sy = frame_h as f32 / source_h.max(1) as f32;
+    let mut img = img;
+    let mut off_x = 0i32;
+    let mut off_y = 0i32;
+    if let Some((rx, ry, rw, rh)) = roi {
+        if rw == 0 || rh == 0 || rx.saturating_add(rw) > source_w || ry.saturating_add(rh) > source_h {
+            eprintln!(
+                "invalid --roi {rx},{ry},{rw},{rh} for source {source_w}x{source_h}"
+            );
+            std::process::exit(2);
+        }
+        img = img.crop_imm(rx, ry, rw, rh);
+        off_x = (rx as f32 * sx).round() as i32;
+        off_y = (ry as f32 * sy).round() as i32;
+        if resize.is_some() {
+            let crop_w = (rw as f32 * sx).round().max(1.0) as u32;
+            let crop_h = (rh as f32 * sy).round().max(1.0) as u32;
+            img = img.resize_exact(crop_w, crop_h, image::imageops::FilterType::Triangle);
+        }
+    } else if resize.is_some() {
+        img = img.resize_exact(frame_w, frame_h, image::imageops::FilterType::Triangle);
+    }
+    let dims = (frame_w, frame_h);
+    let input_dims = (img.width(), img.height());
     let stats_before = proc_stats();
     let t0 = Instant::now();
 
@@ -224,7 +294,7 @@ fn main() {
             times.push(s.elapsed().as_secs_f64() * 1000.0);
             if n == warmup + runs - 1 || results.is_empty() {
                 results.clear();
-                results.extend(res.iter().map(to_result_json));
+                results.extend(res.iter().map(|r| to_result_json(r, off_x, off_y)));
             }
         }
         let total_ms = t0.elapsed().as_secs_f64() * 1000.0;
@@ -255,6 +325,12 @@ fn main() {
             "image": image_path,
             "image_width": dims.0,
             "image_height": dims.1,
+            "source_width": source_w,
+            "source_height": source_h,
+            "input_width": input_dims.0,
+            "input_height": input_dims.1,
+            "roi": roi.map(|(x, y, w, h)| serde_json::json!({"x": x, "y": y, "w": w, "h": h})),
+            "resize": resize.map(|(w, h)| serde_json::json!({"width": w, "height": h})),
             "threads_requested": threads,
             "preset": preset,
             "min_conf": min_conf,
@@ -332,17 +408,19 @@ fn main() {
                 if r.confidence < min_conf {
                     continue;
                 }
-                let pts = b.points.map(|p| [0, 1, 2, 3].map(|k| [p[k].x, p[k].y]));
+                let pts = b
+                    .points
+                    .map(|p| [0, 1, 2, 3].map(|k| [p[k].x + off_x as f32, p[k].y + off_y as f32]));
                 results.push(ResultJson {
                     text: r.text.clone(),
                     confidence: r.confidence,
                     bbox: BoxJson {
-                        x: b.rect.left(),
-                        y: b.rect.top(),
+                        x: b.rect.left() + off_x,
+                        y: b.rect.top() + off_y,
                         w: b.rect.width(),
                         h: b.rect.height(),
                         score: b.score,
-                        points: pts,
+                        points: pts.map(|p| [0, 1, 2, 3].map(|k| [p[k][0], p[k][1]])),
                     },
                 });
             }
@@ -356,6 +434,12 @@ fn main() {
             "image": image_path,
             "image_width": dims.0,
             "image_height": dims.1,
+            "source_width": source_w,
+            "source_height": source_h,
+            "input_width": input_dims.0,
+            "input_height": input_dims.1,
+            "roi": roi.map(|(x, y, w, h)| serde_json::json!({"x": x, "y": y, "w": w, "h": h})),
+            "resize": resize.map(|(w, h)| serde_json::json!({"width": w, "height": h})),
             "threads_requested": threads,
             "preset": preset,
             "min_conf": min_conf,

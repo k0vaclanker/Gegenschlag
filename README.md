@@ -22,17 +22,20 @@ newline-delimited JSON over stdio (`protocol: 0`, unstable).
 ```text
 crates/
   gegenschlag-gsi/     # adapted cs2-gsi model/listener/cfg/steam (MIT OR Apache-2.0 attribution)
-  gegenschlag-core/    # pure versioned rules/prices/calibration/parity, ledger, loadout, overrides, suggestions, vision stubs, frame/correlation types
+  gegenschlag-core/    # pure versioned rules/prices/calibration/parity, ledger, loadout, overrides, suggestions, vision/identity/evidence/timing/icon contracts, frame/correlation types
   gegenschlag-capture/ # clean OBS Studio display-capture controller/provider (obs-websocket v5), frame store, HLAE preflight guard, mock server
+  gegenschlag-vision-cli/ # model-free headless CLI `gegenschlag-vision`: OCR JSON -> killfeed/scoreboard/identity extraction, ROI/icon manifest checks
   gegenschlag-engine/  # binary `gegenschlag-engine`: CLI, session store, derivation/replay, capture worker, NDJSON protocol
 docs/
   protocol.md          # NDJSON stdio protocol v0 contract + snapshot/override/replay/calibration/capture schemas
   rules.md             # versioned ruleset, prices, templates, parity fixture and calibration notes
   obs-capture.md       # OBS 33.0.3 display capture architecture/runbook/research/validation checklist
+  vision-extraction-validation.md # killfeed/scoreboard OCR extraction pipeline, fixtures, metrics, failure modes, icon blocker
 fixtures/
   gsi/                 # synthetic GSI payloads/sequences (no real players/tokens)
   parity/              # anonymized compact demo-corpus parity fixture (no raw demos/player data)
-  protocol/            # protocol fixture JSONL (slice1 checkpoint + slice2 transcript)
+  protocol/            # protocol fixture JSONL (slice1 checkpoint + slice2 transcript + slice3 capture)
+  vision/              # synthetic vision/identity/evidence/token/icon fixtures + validation artifacts
 ```
 
 ## Build and test
@@ -82,13 +85,31 @@ messages only and logs go to stderr.
 The local PP-OCRv6 small/medium OCR inference baseline is validated and
 documented in this repository: [`docs/ocr-inference-validation.md`](docs/ocr-inference-validation.md)
 plus `scripts/ocr/` (`MODEL_PINS.json`, validation scripts, Rust probe,
-deterministic fixtures/golden outputs and 3 committed static CS2 HUD reference
-screenshots for quick OCR/vision smoke checks). It uses the clean-room `ocr-rs`
-fork + published `mnn-runtime` 0.1.0 with the pinned prebuilt MNN 3.6.1 archive
+deterministic fixtures/golden outputs and committed CS2 HUD/killfeed/scoreboard
+screenshots for OCR/vision checks). It uses the clean-room `ocr-rs` fork +
+published `mnn-runtime` 0.1.0 with the pinned prebuilt MNN 3.6.1 archive
 (build-time only; runtime local/offline). Model binaries stay in the
 `k0vaclanker/ocr-rs` fork/Hugging Face source repos and are not committed here.
 Run `scripts/ocr/validate-ocr.sh --quick --with-screenshots` for the quick
 baseline + reference-screenshot smoke check.
+
+### Vision/OCR extraction validation (model-free core + headless CLI)
+
+Pure segmentation/entity/evidence/identity/timing/icon contracts live in
+`gegenschlag-core::vision` (+ `identity`, `evidence`) and are unit-tested
+without models. The workspace CLI `gegenschlag-vision` consumes external probe
+OCR JSON and emits structured killfeed/scoreboard extraction with warnings,
+identity resolution, observations and ROI scaling. Local validation against the
+8 captured killfeed frames and 2 scoreboard screenshots (plus upscaled geometry
+variants) is documented with metrics/failure modes in
+[`docs/vision-extraction-validation.md`](docs/vision-extraction-validation.md);
+scripts are `scripts/ocr/vision-validation.py` and
+`scripts/vision/probe-weapon-icons.py` (weapon icon extraction is blocked by the
+missing `csgo/pak01_dir.vpk` index locally; synthetic placeholder manifest
+fixtures + pure scorer/seam are in place). Model-dependent runs stay local
+under gitignored `eval/vision/`; no OCR models/capture deps were added to the
+default engine binary, and the reserved `vision.observation` protocol remains
+additive/stub-only.
 
 ## OBS capture validation
 

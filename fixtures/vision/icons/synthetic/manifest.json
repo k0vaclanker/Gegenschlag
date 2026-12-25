@@ -1,0 +1,29 @@
+{
+  "format": 0,
+  "game": "synthetic-placeholder",
+  "extractor": "hand-written-test-pattern",
+  "sourceVpkHash": null,
+  "extractedAtMs": null,
+  "licenseNote": "Synthetic test patterns only; real Valve-derived killfeed icons remain local/gitignored pending a complete CS2 install (pak01_dir.vpk) and pinned extraction.",
+  "templates": [
+    {
+      "weapon": "ak47",
+      "file": "ak47.pgm",
+      "sha256": "d7cac478303b538a0cb6e6140638eac3b24f547196f9c44957e5852dd8a29549",
+      "width": 16,
+      "height": 16,
+      "source": "synthetic placeholder pattern (not Valve assets)"
+    },
+    {
+      "weapon": "knife",
+      "file": "knife.pgm",
+      "sha256": "e8acde7536cfa24cb416909f3cbcd6bb89534221585184f43c883e86e2a279d7",
+      "width": 16,
+      "height": 16,
+      "source": "synthetic placeholder pattern (not Valve assets)"
+    }
+  ],
+  "notes": [
+    "Placeholder for IconTemplateProvider/manifest validation; not real CS2 weapon icons."
+  ]
+}

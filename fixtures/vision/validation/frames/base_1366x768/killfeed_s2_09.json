@@ -1,0 +1,259 @@
+{
+  "comparison": {
+    "actualRows": 2,
+    "expectedRows": 2,
+    "rows": [
+      {
+        "actual": {
+          "assistKeys": [],
+          "assistsText": [],
+          "killerKey": "76561198000000009",
+          "killerText": "[aopok] Shten1k",
+          "victimKey": "76561198000000004",
+          "victimText": "bambu5-",
+          "warnings": [
+            "roster mention split of merged OCR text"
+          ]
+        },
+        "assists_loose_text": true,
+        "assists_ok": true,
+        "expected": {
+          "assists": [],
+          "killer": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+          "victim": "[PICIKLAKES] bambu5-"
+        },
+        "index": 0,
+        "killer_loose_text": false,
+        "killer_ok": true,
+        "strict": true,
+        "victim_loose_text": true,
+        "victim_ok": true
+      },
+      {
+        "actual": {
+          "assistKeys": [
+            "76561198000000006"
+          ],
+          "assistsText": [
+            "[.] donk666"
+          ],
+          "killerKey": "76561198000000009",
+          "killerText": "[k] Shten1k",
+          "victimKey": "76561198000000003",
+          "victimText": "[MBAPPEEEK] Ex3rcice",
+          "warnings": [
+            "roster mention split of merged OCR text"
+          ]
+        },
+        "assists_loose_text": true,
+        "assists_ok": true,
+        "expected": {
+          "assists": [
+            "[..\u2665] donk666"
+          ],
+          "killer": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+          "victim": "[MBAPPEEEK] Ex3rcice"
+        },
+        "index": 1,
+        "killer_loose_text": false,
+        "killer_ok": true,
+        "strict": true,
+        "victim_loose_text": true,
+        "victim_ok": true
+      }
+    ],
+    "warnings": []
+  },
+  "extraction": {
+    "frameHeight": 768,
+    "frameWidth": 1366,
+    "inputTokens": 4,
+    "killfeed": {
+      "frameHeight": 768,
+      "frameWidth": 1366,
+      "layoutProfile": "cs2-16x9-normalized-v1",
+      "rows": [
+        {
+          "assistIdentities": [],
+          "assistsText": [],
+          "confidence": 0.8196879625320435,
+          "killerColor": "unknown",
+          "killerIdentity": {
+            "candidates": [
+              {
+                "canonicalName": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+                "confidence": 1.0,
+                "key": "76561198000000009",
+                "steamId": "76561198000000009",
+                "tier": "exact",
+                "weightedCost": 0.0
+              }
+            ],
+            "canonicalName": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+            "confidence": 1.0,
+            "key": "76561198000000009",
+            "status": "resolved",
+            "steamId": "76561198000000009",
+            "text": "[aopok] Shten1k",
+            "tier": "exact"
+          },
+          "killerText": "[aopok] Shten1k",
+          "markers": {},
+          "rawText": "[aopok] Shten1k [PICIKLAKES| bambu5-",
+          "rowIndex": 0,
+          "tokenIndices": [
+            0,
+            1
+          ],
+          "victimColor": "unknown",
+          "victimIdentity": {
+            "candidates": [
+              {
+                "canonicalName": "[PICIKLAKES] bambu5-",
+                "confidence": 1.0,
+                "key": "76561198000000004",
+                "steamId": "76561198000000004",
+                "tier": "exact",
+                "weightedCost": 0.0
+              }
+            ],
+            "canonicalName": "[PICIKLAKES] bambu5-",
+            "confidence": 1.0,
+            "key": "76561198000000004",
+            "status": "resolved",
+            "steamId": "76561198000000004",
+            "text": "bambu5-",
+            "tier": "exact"
+          },
+          "victimText": "bambu5-",
+          "warnings": [
+            "roster mention split of merged OCR text"
+          ],
+          "yCenter": 63.5,
+          "yNormalized": 0.0826822891831398
+        },
+        {
+          "assistIdentities": [
+            {
+              "candidates": [
+                {
+                  "canonicalName": "[..\u2665] donk666",
+                  "confidence": 1.0,
+                  "key": "76561198000000006",
+                  "steamId": "76561198000000006",
+                  "tier": "exact",
+                  "weightedCost": 0.0
+                }
+              ],
+              "canonicalName": "[..\u2665] donk666",
+              "confidence": 1.0,
+              "key": "76561198000000006",
+              "status": "resolved",
+              "steamId": "76561198000000006",
+              "text": "[.] donk666",
+              "tier": "exact"
+            }
+          ],
+          "assistsText": [
+            "[.] donk666"
+          ],
+          "confidence": 0.9153392314910889,
+          "killerColor": "unknown",
+          "killerIdentity": {
+            "candidates": [
+              {
+                "canonicalName": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+                "confidence": 1.0,
+                "key": "76561198000000009",
+                "steamId": "76561198000000009",
+                "tier": "exact",
+                "weightedCost": 0.0
+              }
+            ],
+            "canonicalName": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+            "confidence": 1.0,
+            "key": "76561198000000009",
+            "status": "resolved",
+            "steamId": "76561198000000009",
+            "text": "[k] Shten1k",
+            "tier": "exact"
+          },
+          "killerText": "[k] Shten1k",
+          "markers": {},
+          "rawText": "[k] Shten1k + [.] donk666 [MBAPPEEEK] Ex3rcice",
+          "rowIndex": 1,
+          "tokenIndices": [
+            2,
+            3
+          ],
+          "victimColor": "unknown",
+          "victimIdentity": {
+            "candidates": [
+              {
+                "canonicalName": "[MBAPPEEEK] Ex3rcice",
+                "confidence": 1.0,
+                "key": "76561198000000003",
+                "steamId": "76561198000000003",
+                "tier": "exact",
+                "weightedCost": 0.0
+              }
+            ],
+            "canonicalName": "[MBAPPEEEK] Ex3rcice",
+            "confidence": 1.0,
+            "key": "76561198000000003",
+            "status": "resolved",
+            "steamId": "76561198000000003",
+            "text": "[MBAPPEEEK] Ex3rcice",
+            "tier": "exact"
+          },
+          "victimText": "[MBAPPEEEK] Ex3rcice",
+          "warnings": [
+            "roster mention split of merged OCR text"
+          ],
+          "yCenter": 88.5,
+          "yNormalized": 0.115234375
+        }
+      ],
+      "warnings": []
+    },
+    "killfeedTokens": 4,
+    "layoutProfile": "cs2-16x9-normalized-v1",
+    "observations": [
+      {
+        "killfeedKill": {
+          "confidence": 0.8196879625320435,
+          "headshot": null,
+          "killer": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+          "killerIdentityKey": "76561198000000009",
+          "rawText": "[aopok] Shten1k [PICIKLAKES| bambu5-",
+          "victim": "[PICIKLAKES] bambu5-",
+          "victimIdentityKey": "76561198000000004",
+          "weapon": null
+        }
+      },
+      {
+        "killfeedKill": {
+          "assistIdentityKeys": [
+            "76561198000000006"
+          ],
+          "assists": [
+            "[..\u2665] donk666"
+          ],
+          "confidence": 0.9153392314910889,
+          "headshot": null,
+          "killer": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+          "killerIdentityKey": "76561198000000009",
+          "rawText": "[k] Shten1k + [.] donk666 [MBAPPEEEK] Ex3rcice",
+          "victim": "[MBAPPEEEK] Ex3rcice",
+          "victimIdentityKey": "76561198000000003",
+          "weapon": null
+        }
+      }
+    ],
+    "source": "ocr-json"
+  },
+  "fixture": "obs_capture_s2_09_live_smoke_killfeed3.jpg",
+  "kind": "killfeed",
+  "mirrorOf": "scripts/ocr/baselines/screenshots/obs-firefox-cs2/obs_capture_s2_09_live_smoke_killfeed3.jpg",
+  "variant": "base_1366x768"
+}

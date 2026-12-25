@@ -10,3 +10,6 @@
 /prior-art/
 /.ai-jail/
 *.dem
+
+__pycache__/
+*.pyc

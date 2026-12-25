@@ -1,0 +1,227 @@
+{
+  "comparison": {
+    "actualRows": 2,
+    "expectedRows": 2,
+    "rows": [
+      {
+        "actual": {
+          "assistKeys": [],
+          "assistsText": [],
+          "killerKey": "76561198000000001",
+          "killerText": "c\u00fcrtaln",
+          "victimKey": "76561198000000010",
+          "victimText": "[PL] ant3k--",
+          "warnings": [
+            "roster mention split of merged OCR text"
+          ]
+        },
+        "assists_loose_text": true,
+        "assists_ok": true,
+        "expected": {
+          "assists": [],
+          "killer": "certa1n",
+          "victim": "[PL] ant3k--"
+        },
+        "index": 0,
+        "killer_loose_text": false,
+        "killer_ok": true,
+        "strict": true,
+        "victim_loose_text": true,
+        "victim_ok": true
+      },
+      {
+        "actual": {
+          "assistKeys": [],
+          "assistsText": [],
+          "killerKey": "76561198000000003",
+          "killerText": "Ex3rcice",
+          "victimKey": "76561198000000009",
+          "victimText": "opok Shten1k",
+          "warnings": [
+            "roster mention split of merged OCR text"
+          ]
+        },
+        "assists_loose_text": false,
+        "assists_ok": false,
+        "expected": {
+          "assists": [
+            "[MBAPPEEEK] Ex3rcice"
+          ],
+          "killer": "certa1n",
+          "victim": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k"
+        },
+        "index": 1,
+        "killer_loose_text": false,
+        "killer_ok": false,
+        "strict": false,
+        "victim_loose_text": true,
+        "victim_ok": true
+      }
+    ],
+    "warnings": []
+  },
+  "extraction": {
+    "frameHeight": 768,
+    "frameWidth": 1366,
+    "inputTokens": 6,
+    "killfeed": {
+      "frameHeight": 768,
+      "frameWidth": 1366,
+      "layoutProfile": "cs2-16x9-normalized-v1",
+      "rows": [
+        {
+          "assistIdentities": [],
+          "assistsText": [],
+          "confidence": 0.9014148116111755,
+          "killerColor": "unknown",
+          "killerIdentity": {
+            "candidates": [
+              {
+                "canonicalName": "certa1n",
+                "confidence": 0.8600000143051147,
+                "key": "76561198000000001",
+                "steamId": "76561198000000001",
+                "tier": "confusable",
+                "weightedCost": 1.0
+              }
+            ],
+            "canonicalName": "certa1n",
+            "confidence": 0.8600000143051147,
+            "key": "76561198000000001",
+            "status": "resolved",
+            "steamId": "76561198000000001",
+            "text": "c\u00fcrtaln",
+            "tier": "confusable"
+          },
+          "killerText": "c\u00fcrtaln",
+          "markers": {},
+          "rawText": "c\u00fcrtaln [PL] ant3k--",
+          "rowIndex": 0,
+          "tokenIndices": [
+            1,
+            0
+          ],
+          "victimColor": "unknown",
+          "victimIdentity": {
+            "candidates": [
+              {
+                "canonicalName": "[PL] ant3k--",
+                "confidence": 1.0,
+                "key": "76561198000000010",
+                "steamId": "76561198000000010",
+                "tier": "exact",
+                "weightedCost": 0.0
+              }
+            ],
+            "canonicalName": "[PL] ant3k--",
+            "confidence": 1.0,
+            "key": "76561198000000010",
+            "status": "resolved",
+            "steamId": "76561198000000010",
+            "text": "[PL] ant3k--",
+            "tier": "exact"
+          },
+          "victimText": "[PL] ant3k--",
+          "warnings": [
+            "roster mention split of merged OCR text"
+          ],
+          "yCenter": 64.25,
+          "yNormalized": 0.0836588516831398
+        },
+        {
+          "assistIdentities": [],
+          "assistsText": [],
+          "confidence": 0.8567373752593994,
+          "killerColor": "unknown",
+          "killerIdentity": {
+            "candidates": [
+              {
+                "canonicalName": "[MBAPPEEEK] Ex3rcice",
+                "confidence": 1.0,
+                "key": "76561198000000003",
+                "steamId": "76561198000000003",
+                "tier": "exact",
+                "weightedCost": 0.0
+              }
+            ],
+            "canonicalName": "[MBAPPEEEK] Ex3rcice",
+            "confidence": 1.0,
+            "key": "76561198000000003",
+            "status": "resolved",
+            "steamId": "76561198000000003",
+            "text": "Ex3rcice",
+            "tier": "exact"
+          },
+          "killerText": "Ex3rcice",
+          "markers": {},
+          "rawText": "Ex3rcice opok Shten1k",
+          "rowIndex": 1,
+          "tokenIndices": [
+            2,
+            3
+          ],
+          "victimColor": "unknown",
+          "victimIdentity": {
+            "candidates": [
+              {
+                "canonicalName": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+                "confidence": 1.0,
+                "key": "76561198000000009",
+                "steamId": "76561198000000009",
+                "tier": "exact",
+                "weightedCost": 0.0
+              }
+            ],
+            "canonicalName": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+            "confidence": 1.0,
+            "key": "76561198000000009",
+            "status": "resolved",
+            "steamId": "76561198000000009",
+            "text": "opok Shten1k",
+            "tier": "exact"
+          },
+          "victimText": "opok Shten1k",
+          "warnings": [
+            "roster mention split of merged OCR text"
+          ],
+          "yCenter": 88.75,
+          "yNormalized": 0.1155598983168602
+        }
+      ],
+      "warnings": []
+    },
+    "killfeedTokens": 6,
+    "layoutProfile": "cs2-16x9-normalized-v1",
+    "observations": [
+      {
+        "killfeedKill": {
+          "confidence": 0.9014148116111755,
+          "headshot": null,
+          "killer": "certa1n",
+          "killerIdentityKey": "76561198000000001",
+          "rawText": "c\u00fcrtaln [PL] ant3k--",
+          "victim": "[PL] ant3k--",
+          "victimIdentityKey": "76561198000000010",
+          "weapon": null
+        }
+      },
+      {
+        "killfeedKill": {
+          "confidence": 0.8567373752593994,
+          "headshot": null,
+          "killer": "[MBAPPEEEK] Ex3rcice",
+          "killerIdentityKey": "76561198000000003",
+          "rawText": "Ex3rcice opok Shten1k",
+          "victim": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+          "victimIdentityKey": "76561198000000009",
+          "weapon": null
+        }
+      }
+    ],
+    "source": "ocr-json"
+  },
+  "fixture": "obs_capture_s1_19_live_firefight_killfeed2.jpg",
+  "kind": "killfeed",
+  "mirrorOf": "scripts/ocr/baselines/screenshots/obs-firefox-cs2/obs_capture_s1_19_live_firefight_killfeed2.jpg",
+  "variant": "base_1366x768"
+}

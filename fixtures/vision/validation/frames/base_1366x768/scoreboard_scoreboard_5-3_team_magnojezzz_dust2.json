@@ -1,0 +1,899 @@
+{
+  "comparison": {
+    "assumptions": [
+      "team sides inferred from CS2 scoreboard layout convention (top block=CT, bottom block=T); verify/override with manual roster or colour cues"
+    ],
+    "header": {
+      "halfWins": {
+        "bottom": [
+          5,
+          0
+        ],
+        "labels": [
+          "1st",
+          "2nd"
+        ],
+        "top": [
+          3,
+          0
+        ]
+      },
+      "lossBonus": "Loss Bonus",
+      "map": "Dust II",
+      "mode": "Competitive",
+      "timer": "13:04"
+    },
+    "headerChecks": {
+      "halfWins": true,
+      "lossBonus": true,
+      "map": true,
+      "mode": true,
+      "timer": true
+    },
+    "teams": [
+      {
+        "alive": 0,
+        "aliveTotal": 5,
+        "name": "team_-R3ZLO0",
+        "rows": [
+          {
+            "actualIdentityKey": "76561198000000005",
+            "actualNameText": "[nespal5let] -R3ZLOO",
+            "actualValues": {
+              "assists": 3,
+              "damage": 858,
+              "deaths": 6,
+              "hsPercent": 60.0,
+              "kills": 10,
+              "money": 2500
+            },
+            "assists": true,
+            "damage": true,
+            "deaths": true,
+            "expectedName": "[nespal5let] -R3ZLOO",
+            "hsPercent": true,
+            "identityOk": true,
+            "index": 0,
+            "kills": true,
+            "looseNameOk": true,
+            "money": true,
+            "rowWarnings": []
+          },
+          {
+            "actualIdentityKey": "76561198000000001",
+            "actualNameText": "certa1n",
+            "actualValues": {
+              "assists": 1,
+              "damage": 754,
+              "deaths": 8,
+              "hsPercent": 11.0,
+              "kills": 9,
+              "money": 2050
+            },
+            "assists": true,
+            "damage": true,
+            "deaths": true,
+            "expectedName": "certa1n",
+            "hsPercent": true,
+            "identityOk": true,
+            "index": 1,
+            "kills": true,
+            "looseNameOk": true,
+            "money": true,
+            "rowWarnings": []
+          },
+          {
+            "actualIdentityKey": "76561198000000002",
+            "actualNameText": "n1neteenn",
+            "actualValues": {
+              "assists": 2,
+              "damage": 560,
+              "deaths": 7,
+              "hsPercent": 50.0,
+              "kills": 6,
+              "money": 1900
+            },
+            "assists": true,
+            "damage": true,
+            "deaths": true,
+            "expectedName": "n1neteenn",
+            "hsPercent": true,
+            "identityOk": true,
+            "index": 2,
+            "kills": true,
+            "looseNameOk": true,
+            "money": true,
+            "rowWarnings": []
+          },
+          {
+            "actualIdentityKey": "76561198000000003",
+            "actualNameText": "[MBAPPEEEK] Ex3rcice",
+            "actualValues": {
+              "assists": 3,
+              "damage": 345,
+              "deaths": 7,
+              "hsPercent": 0.0,
+              "kills": 1,
+              "money": 2050
+            },
+            "assists": true,
+            "damage": true,
+            "deaths": true,
+            "expectedName": "[MBAPPEEEK] Ex3rcice",
+            "hsPercent": true,
+            "identityOk": true,
+            "index": 3,
+            "kills": true,
+            "looseNameOk": true,
+            "money": true,
+            "rowWarnings": []
+          },
+          {
+            "actualIdentityKey": "76561198000000004",
+            "actualNameText": "[PICIKLAKES] bambu5-",
+            "actualValues": {
+              "assists": 0,
+              "damage": 135,
+              "deaths": 6,
+              "hsPercent": 100.0,
+              "kills": 1,
+              "money": 2050
+            },
+            "assists": true,
+            "damage": true,
+            "deaths": true,
+            "expectedName": "[PICIKLAKES] bambu5-",
+            "hsPercent": true,
+            "identityOk": true,
+            "index": 4,
+            "kills": true,
+            "looseNameOk": true,
+            "money": true,
+            "rowWarnings": []
+          }
+        ],
+        "score": 3,
+        "scoreWarnings": [],
+        "side": "CT",
+        "teamChecks": {
+          "alive": true,
+          "name": true,
+          "score": true,
+          "side": true
+        }
+      },
+      {
+        "alive": 2,
+        "aliveTotal": 5,
+        "name": "team_Magnojezzz",
+        "rows": [
+          {
+            "actualIdentityKey": "76561198000000006",
+            "actualNameText": "[.]donk666",
+            "actualValues": {
+              "assists": 5,
+              "damage": 875,
+              "deaths": 5,
+              "hsPercent": 75.0,
+              "kills": 12,
+              "money": 5650
+            },
+            "assists": true,
+            "damage": true,
+            "deaths": true,
+            "expectedName": "[..\u2665] donk666",
+            "hsPercent": true,
+            "identityOk": true,
+            "index": 0,
+            "kills": true,
+            "looseNameOk": true,
+            "money": true,
+            "rowWarnings": []
+          },
+          {
+            "actualIdentityKey": "76561198000000007",
+            "actualNameText": "Kazior1",
+            "actualValues": {
+              "assists": 3,
+              "damage": 788,
+              "deaths": 4,
+              "hsPercent": 42.0,
+              "kills": 7,
+              "money": 3600
+            },
+            "assists": true,
+            "damage": true,
+            "deaths": true,
+            "expectedName": "Kazior1",
+            "hsPercent": true,
+            "identityOk": true,
+            "index": 1,
+            "kills": true,
+            "looseNameOk": true,
+            "money": true,
+            "rowWarnings": []
+          },
+          {
+            "actualIdentityKey": "76561198000000008",
+            "actualNameText": "[1but0C] Magnojezzz",
+            "actualValues": {
+              "assists": 2,
+              "damage": 482,
+              "deaths": 6,
+              "hsPercent": 66.0,
+              "kills": 6,
+              "money": 4650
+            },
+            "assists": true,
+            "damage": true,
+            "deaths": true,
+            "expectedName": "[butOC] Magnojezzz",
+            "hsPercent": true,
+            "identityOk": true,
+            "index": 2,
+            "kills": true,
+            "looseNameOk": true,
+            "money": true,
+            "rowWarnings": []
+          },
+          {
+            "actualIdentityKey": "76561198000000009",
+            "actualNameText": "[aopuok] Shten1k",
+            "actualValues": {
+              "assists": 1,
+              "damage": 446,
+              "deaths": 6,
+              "hsPercent": 33.0,
+              "kills": 6,
+              "money": 6800
+            },
+            "assists": true,
+            "damage": true,
+            "deaths": true,
+            "expectedName": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+            "hsPercent": true,
+            "identityOk": true,
+            "index": 3,
+            "kills": true,
+            "looseNameOk": false,
+            "money": true,
+            "rowWarnings": []
+          },
+          {
+            "actualIdentityKey": "76561198000000010",
+            "actualNameText": "[PL] ant3k--",
+            "actualValues": {
+              "assists": 1,
+              "damage": 332,
+              "deaths": 6,
+              "hsPercent": 66.0,
+              "kills": 3,
+              "money": 4300
+            },
+            "assists": true,
+            "damage": true,
+            "deaths": true,
+            "expectedName": "[PL] ant3k--",
+            "hsPercent": true,
+            "identityOk": true,
+            "index": 4,
+            "kills": true,
+            "looseNameOk": true,
+            "money": true,
+            "rowWarnings": []
+          }
+        ],
+        "score": 5,
+        "scoreWarnings": [
+          "team score derived from round-history half wins (big score OCR missing)"
+        ],
+        "side": "T",
+        "teamChecks": {
+          "alive": true,
+          "name": true,
+          "score": true,
+          "side": true
+        }
+      }
+    ],
+    "warnings": [
+      "row v=0.63: skipped (no player name token)"
+    ]
+  },
+  "extraction": {
+    "frameHeight": 768,
+    "frameWidth": 1366,
+    "inputTokens": 111,
+    "layoutProfile": "cs2-16x9-normalized-v1",
+    "observations": [
+      {
+        "scoreboardRow": {
+          "alive": false,
+          "assists": 3,
+          "canonicalName": "[nespal5let] -R3ZLOO",
+          "confidence": 0.9904441237449646,
+          "damage": 858,
+          "deaths": 6,
+          "equipmentValue": null,
+          "hsPercent": 60.0,
+          "identityKey": "76561198000000005",
+          "kills": 10,
+          "money": 2500,
+          "side": "CT",
+          "steamidOrName": "76561198000000005"
+        }
+      },
+      {
+        "scoreboardRow": {
+          "alive": false,
+          "assists": 1,
+          "canonicalName": "certa1n",
+          "confidence": 0.9903546571731567,
+          "damage": 754,
+          "deaths": 8,
+          "equipmentValue": null,
+          "hsPercent": 11.0,
+          "identityKey": "76561198000000001",
+          "kills": 9,
+          "money": 2050,
+          "side": "CT",
+          "steamidOrName": "76561198000000001"
+        }
+      },
+      {
+        "scoreboardRow": {
+          "alive": false,
+          "assists": 2,
+          "canonicalName": "n1neteenn",
+          "confidence": 0.9957102537155151,
+          "damage": 560,
+          "deaths": 7,
+          "equipmentValue": null,
+          "hsPercent": 50.0,
+          "identityKey": "76561198000000002",
+          "kills": 6,
+          "money": 1900,
+          "side": "CT",
+          "steamidOrName": "76561198000000002"
+        }
+      },
+      {
+        "scoreboardRow": {
+          "alive": false,
+          "assists": 3,
+          "canonicalName": "[MBAPPEEEK] Ex3rcice",
+          "confidence": 0.9837656021118164,
+          "damage": 345,
+          "deaths": 7,
+          "equipmentValue": null,
+          "hsPercent": 0.0,
+          "identityKey": "76561198000000003",
+          "kills": 1,
+          "money": 2050,
+          "side": "CT",
+          "steamidOrName": "76561198000000003"
+        }
+      },
+      {
+        "scoreboardRow": {
+          "alive": false,
+          "assists": 0,
+          "canonicalName": "[PICIKLAKES] bambu5-",
+          "confidence": 0.9878841042518616,
+          "damage": 135,
+          "deaths": 6,
+          "equipmentValue": null,
+          "hsPercent": 100.0,
+          "identityKey": "76561198000000004",
+          "kills": 1,
+          "money": 2050,
+          "side": "CT",
+          "steamidOrName": "76561198000000004"
+        }
+      },
+      {
+        "scoreboardRow": {
+          "alive": true,
+          "assists": 5,
+          "canonicalName": "[..\u2665] donk666",
+          "confidence": 0.9407166242599487,
+          "damage": 875,
+          "deaths": 5,
+          "equipmentValue": null,
+          "hsPercent": 75.0,
+          "identityKey": "76561198000000006",
+          "kills": 12,
+          "money": 5650,
+          "side": "T",
+          "steamidOrName": "76561198000000006"
+        }
+      },
+      {
+        "scoreboardRow": {
+          "alive": true,
+          "assists": 3,
+          "canonicalName": "Kazior1",
+          "confidence": 0.9978679418563843,
+          "damage": 788,
+          "deaths": 4,
+          "equipmentValue": null,
+          "hsPercent": 42.0,
+          "identityKey": "76561198000000007",
+          "kills": 7,
+          "money": 3600,
+          "side": "T",
+          "steamidOrName": "76561198000000007"
+        }
+      },
+      {
+        "scoreboardRow": {
+          "alive": true,
+          "assists": 2,
+          "canonicalName": "[butOC] Magnojezzz",
+          "confidence": 0.9340112209320068,
+          "damage": 482,
+          "deaths": 6,
+          "equipmentValue": null,
+          "hsPercent": 66.0,
+          "identityKey": "76561198000000008",
+          "kills": 6,
+          "money": 4650,
+          "side": "T",
+          "steamidOrName": "76561198000000008"
+        }
+      },
+      {
+        "scoreboardRow": {
+          "alive": true,
+          "assists": 1,
+          "canonicalName": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+          "confidence": 0.929520308971405,
+          "damage": 446,
+          "deaths": 6,
+          "equipmentValue": null,
+          "hsPercent": 33.0,
+          "identityKey": "76561198000000009",
+          "kills": 6,
+          "money": 6800,
+          "side": "T",
+          "steamidOrName": "76561198000000009"
+        }
+      },
+      {
+        "scoreboardRow": {
+          "alive": true,
+          "assists": 1,
+          "canonicalName": "[PL] ant3k--",
+          "confidence": 0.9585625529289246,
+          "damage": 332,
+          "deaths": 6,
+          "equipmentValue": null,
+          "hsPercent": 66.0,
+          "identityKey": "76561198000000010",
+          "kills": 3,
+          "money": 4300,
+          "side": "T",
+          "steamidOrName": "76561198000000010"
+        }
+      }
+    ],
+    "scoreboard": {
+      "assumptions": [
+        "team sides inferred from CS2 scoreboard layout convention (top block=CT, bottom block=T); verify/override with manual roster or colour cues"
+      ],
+      "columns": {
+        "assists": 0.7645161151885986,
+        "deaths": 0.7139784693717957,
+        "dmg": 0.8811827898025513,
+        "hsPercent": 0.8225806355476379,
+        "kills": 0.6449999809265137,
+        "money": 0.602150559425354
+      },
+      "detection": {
+        "confidence": 1.0,
+        "detected": true,
+        "evidence": [
+          "competitive",
+          "money",
+          "hs%",
+          "dmg",
+          "deaths",
+          "assists",
+          "money-values",
+          "alive",
+          "loss bonus"
+        ],
+        "score": 18
+      },
+      "frameHeight": 768,
+      "frameWidth": 1366,
+      "header": {
+        "auxTokens": [
+          "Loss Bonus"
+        ],
+        "columns": [
+          "Assists",
+          "Deaths",
+          "HS%",
+          "Money",
+          "OMG"
+        ],
+        "halfWins": {
+          "bottom": [
+            5,
+            0
+          ],
+          "labels": [
+            "1st",
+            "2nd"
+          ],
+          "top": [
+            3,
+            0
+          ]
+        },
+        "lossBonus": "Loss Bonus",
+        "map": "Dust II",
+        "mode": "Competitive",
+        "roundHistoryLabels": [
+          "lst",
+          "2nd"
+        ],
+        "timer": "13:04"
+      },
+      "layoutProfile": "cs2-16x9-normalized-v1",
+      "teams": [
+        {
+          "alive": 0,
+          "aliveTotal": 5,
+          "name": "team_-R3ZLO0",
+          "players": [
+            {
+              "assists": 3,
+              "confidence": 0.9904441237449646,
+              "damage": 858,
+              "deaths": 6,
+              "fieldsFound": 7,
+              "hsPercent": 60.0,
+              "identity": {
+                "candidates": [
+                  {
+                    "canonicalName": "[nespal5let] -R3ZLOO",
+                    "confidence": 1.0,
+                    "key": "76561198000000005",
+                    "steamId": "76561198000000005",
+                    "tier": "exact",
+                    "weightedCost": 0.0
+                  }
+                ],
+                "canonicalName": "[nespal5let] -R3ZLOO",
+                "confidence": 1.0,
+                "key": "76561198000000005",
+                "status": "resolved",
+                "steamId": "76561198000000005",
+                "text": "[nespal5let] -R3ZLOO",
+                "tier": "exact"
+              },
+              "kills": 10,
+              "money": 2500,
+              "nameText": "[nespal5let] -R3ZLOO",
+              "rowV": 0.27996793389320374,
+              "warnings": []
+            },
+            {
+              "assists": 1,
+              "confidence": 0.9903546571731567,
+              "damage": 754,
+              "deaths": 8,
+              "fieldsFound": 7,
+              "hsPercent": 11.0,
+              "identity": {
+                "candidates": [
+                  {
+                    "canonicalName": "certa1n",
+                    "confidence": 1.0,
+                    "key": "76561198000000001",
+                    "steamId": "76561198000000001",
+                    "tier": "exact",
+                    "weightedCost": 0.0
+                  }
+                ],
+                "canonicalName": "certa1n",
+                "confidence": 1.0,
+                "key": "76561198000000001",
+                "status": "resolved",
+                "steamId": "76561198000000001",
+                "text": "certa1n",
+                "tier": "exact"
+              },
+              "kills": 9,
+              "money": 2050,
+              "nameText": "certa1n",
+              "rowV": 0.32564103603363037,
+              "warnings": []
+            },
+            {
+              "assists": 2,
+              "confidence": 0.9957102537155151,
+              "damage": 560,
+              "deaths": 7,
+              "fieldsFound": 7,
+              "hsPercent": 50.0,
+              "identity": {
+                "candidates": [
+                  {
+                    "canonicalName": "n1neteenn",
+                    "confidence": 1.0,
+                    "key": "76561198000000002",
+                    "steamId": "76561198000000002",
+                    "tier": "exact",
+                    "weightedCost": 0.0
+                  }
+                ],
+                "canonicalName": "n1neteenn",
+                "confidence": 1.0,
+                "key": "76561198000000002",
+                "status": "resolved",
+                "steamId": "76561198000000002",
+                "text": "n1neteenn",
+                "tier": "exact"
+              },
+              "kills": 6,
+              "money": 1900,
+              "nameText": "n1neteenn",
+              "rowV": 0.3722756505012512,
+              "warnings": []
+            },
+            {
+              "assists": 3,
+              "confidence": 0.9837656021118164,
+              "damage": 345,
+              "deaths": 7,
+              "fieldsFound": 7,
+              "hsPercent": 0.0,
+              "identity": {
+                "candidates": [
+                  {
+                    "canonicalName": "[MBAPPEEEK] Ex3rcice",
+                    "confidence": 1.0,
+                    "key": "76561198000000003",
+                    "steamId": "76561198000000003",
+                    "tier": "exact",
+                    "weightedCost": 0.0
+                  }
+                ],
+                "canonicalName": "[MBAPPEEEK] Ex3rcice",
+                "confidence": 1.0,
+                "key": "76561198000000003",
+                "status": "resolved",
+                "steamId": "76561198000000003",
+                "text": "[MBAPPEEEK] Ex3rcice",
+                "tier": "exact"
+              },
+              "kills": 1,
+              "money": 2050,
+              "nameText": "[MBAPPEEEK] Ex3rcice",
+              "rowV": 0.41923075914382935,
+              "warnings": []
+            },
+            {
+              "assists": 0,
+              "confidence": 0.9878841042518616,
+              "damage": 135,
+              "deaths": 6,
+              "fieldsFound": 7,
+              "hsPercent": 100.0,
+              "identity": {
+                "candidates": [
+                  {
+                    "canonicalName": "[PICIKLAKES] bambu5-",
+                    "confidence": 1.0,
+                    "key": "76561198000000004",
+                    "steamId": "76561198000000004",
+                    "tier": "exact",
+                    "weightedCost": 0.0
+                  }
+                ],
+                "canonicalName": "[PICIKLAKES] bambu5-",
+                "confidence": 1.0,
+                "key": "76561198000000004",
+                "status": "resolved",
+                "steamId": "76561198000000004",
+                "text": "[PICIKLAKES] bambu5-",
+                "tier": "exact"
+              },
+              "kills": 1,
+              "money": 2050,
+              "nameText": "[PICIKLAKES] bambu5-",
+              "rowV": 0.4652421474456787,
+              "warnings": []
+            }
+          ],
+          "score": 3,
+          "side": "CT",
+          "warnings": []
+        },
+        {
+          "alive": 2,
+          "aliveTotal": 5,
+          "name": "team_Magnojezzz",
+          "players": [
+            {
+              "assists": 5,
+              "confidence": 0.9407166242599487,
+              "damage": 875,
+              "deaths": 5,
+              "fieldsFound": 7,
+              "hsPercent": 75.0,
+              "identity": {
+                "candidates": [
+                  {
+                    "canonicalName": "[..\u2665] donk666",
+                    "confidence": 1.0,
+                    "key": "76561198000000006",
+                    "steamId": "76561198000000006",
+                    "tier": "exact",
+                    "weightedCost": 0.0
+                  }
+                ],
+                "canonicalName": "[..\u2665] donk666",
+                "confidence": 1.0,
+                "key": "76561198000000006",
+                "status": "resolved",
+                "steamId": "76561198000000006",
+                "text": "[.]donk666",
+                "tier": "exact"
+              },
+              "kills": 12,
+              "money": 5650,
+              "nameText": "[.]donk666",
+              "rowV": 0.7129629254341125,
+              "warnings": []
+            },
+            {
+              "assists": 3,
+              "confidence": 0.9978679418563843,
+              "damage": 788,
+              "deaths": 4,
+              "fieldsFound": 7,
+              "hsPercent": 42.0,
+              "identity": {
+                "candidates": [
+                  {
+                    "canonicalName": "Kazior1",
+                    "confidence": 1.0,
+                    "key": "76561198000000007",
+                    "steamId": "76561198000000007",
+                    "tier": "exact",
+                    "weightedCost": 0.0
+                  }
+                ],
+                "canonicalName": "Kazior1",
+                "confidence": 1.0,
+                "key": "76561198000000007",
+                "status": "resolved",
+                "steamId": "76561198000000007",
+                "text": "Kazior1",
+                "tier": "exact"
+              },
+              "kills": 7,
+              "money": 3600,
+              "nameText": "Kazior1",
+              "rowV": 0.7580128312110901,
+              "warnings": []
+            },
+            {
+              "assists": 2,
+              "confidence": 0.9340112209320068,
+              "damage": 482,
+              "deaths": 6,
+              "fieldsFound": 7,
+              "hsPercent": 66.0,
+              "identity": {
+                "candidates": [
+                  {
+                    "canonicalName": "[butOC] Magnojezzz",
+                    "confidence": 1.0,
+                    "key": "76561198000000008",
+                    "steamId": "76561198000000008",
+                    "tier": "exact",
+                    "weightedCost": 0.0
+                  }
+                ],
+                "canonicalName": "[butOC] Magnojezzz",
+                "confidence": 1.0,
+                "key": "76561198000000008",
+                "status": "resolved",
+                "steamId": "76561198000000008",
+                "text": "[1but0C] Magnojezzz",
+                "tier": "exact"
+              },
+              "kills": 6,
+              "money": 4650,
+              "nameText": "[1but0C] Magnojezzz",
+              "rowV": 0.804985761642456,
+              "warnings": []
+            },
+            {
+              "assists": 1,
+              "confidence": 0.929520308971405,
+              "damage": 446,
+              "deaths": 6,
+              "fieldsFound": 7,
+              "hsPercent": 33.0,
+              "identity": {
+                "candidates": [
+                  {
+                    "canonicalName": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+                    "confidence": 1.0,
+                    "key": "76561198000000009",
+                    "steamId": "76561198000000009",
+                    "tier": "exact",
+                    "weightedCost": 0.0
+                  }
+                ],
+                "canonicalName": "[\u0434\u043e\u0431\u0440\u044f\u0447\u043e\u043a] Shten1k",
+                "confidence": 1.0,
+                "key": "76561198000000009",
+                "status": "resolved",
+                "steamId": "76561198000000009",
+                "text": "[aopuok] Shten1k",
+                "tier": "exact"
+              },
+              "kills": 6,
+              "money": 6800,
+              "nameText": "[aopuok] Shten1k",
+              "rowV": 0.8521795272827148,
+              "warnings": []
+            },
+            {
+              "assists": 1,
+              "confidence": 0.9585625529289246,
+              "damage": 332,
+              "deaths": 6,
+              "fieldsFound": 7,
+              "hsPercent": 66.0,
+              "identity": {
+                "candidates": [
+                  {
+                    "canonicalName": "[PL] ant3k--",
+                    "confidence": 1.0,
+                    "key": "76561198000000010",
+                    "steamId": "76561198000000010",
+                    "tier": "exact",
+                    "weightedCost": 0.0
+                  }
+                ],
+                "canonicalName": "[PL] ant3k--",
+                "confidence": 1.0,
+                "key": "76561198000000010",
+                "status": "resolved",
+                "steamId": "76561198000000010",
+                "text": "[PL] ant3k--",
+                "tier": "exact"
+              },
+              "kills": 3,
+              "money": 4300,
+              "nameText": "[PL] ant3k--",
+              "rowV": 0.8975640535354614,
+              "warnings": []
+            }
+          ],
+          "score": 5,
+          "side": "T",
+          "warnings": [
+            "team score derived from round-history half wins (big score OCR missing)"
+          ]
+        }
+      ],
+      "warnings": [
+        "row v=0.63: skipped (no player name token)"
+      ]
+    },
+    "source": "ocr-json"
+  },
+  "fixture": "scoreboard_5-3_team_magnojezzz_dust2.png",
+  "kind": "scoreboard",
+  "mirrorOf": "scripts/ocr/baselines/screenshots/cs2-video-scoreboards/scoreboard_5-3_team_magnojezzz_dust2.png",
+  "variant": "base_1366x768"
+}

@@ -1,0 +1,95 @@
+{
+  "description": "Human-transcribed scoreboard overlay contents from the 2 committed cs2-video-scoreboards PNGs. Sides follow the CS2 top=CT/bottom=T layout convention (explicit assumption in extraction). Player names are canonical roster display names.",
+  "images": [
+    {
+      "key": "scoreboard_5-3_team_magnojezzz_dust2",
+      "filename": "scoreboard_5-3_team_magnojezzz_dust2.png",
+      "header": {
+        "mode": "Competitive",
+        "map": "Dust II",
+        "timer": "13:04",
+        "lossBonus": true,
+        "halfWins": {
+          "labels": ["1st", "2nd"],
+          "top": [3, 0],
+          "bottom": [5, 0]
+        }
+      },
+      "teams": [
+        {
+          "side": "CT",
+          "name": "team_-R3ZLOO",
+          "score": 3,
+          "alive": 0,
+          "aliveTotal": 5,
+          "players": [
+            {"name": "[nespal5let] -R3ZLOO", "money": 2500, "kills": 10, "deaths": 6, "assists": 3, "hsPercent": 60.0, "damage": 858},
+            {"name": "certa1n", "money": 2050, "kills": 9, "deaths": 8, "assists": 1, "hsPercent": 11.0, "damage": 754},
+            {"name": "n1neteenn", "money": 1900, "kills": 6, "deaths": 7, "assists": 2, "hsPercent": 50.0, "damage": 560},
+            {"name": "[MBAPPEEEK] Ex3rcice", "money": 2050, "kills": 1, "deaths": 7, "assists": 3, "hsPercent": 0.0, "damage": 345},
+            {"name": "[PICIKLAKES] bambu5-", "money": 2050, "kills": 1, "deaths": 6, "assists": 0, "hsPercent": 100.0, "damage": 135}
+          ]
+        },
+        {
+          "side": "T",
+          "name": "team_Magnojezzz",
+          "score": 5,
+          "alive": 2,
+          "aliveTotal": 5,
+          "players": [
+            {"name": "[..♥] donk666", "money": 5650, "kills": 12, "deaths": 5, "assists": 5, "hsPercent": 75.0, "damage": 875},
+            {"name": "Kazior1", "money": 3600, "kills": 7, "deaths": 4, "assists": 3, "hsPercent": 42.0, "damage": 788},
+            {"name": "[butOC] Magnojezzz", "money": 4650, "kills": 6, "deaths": 6, "assists": 2, "hsPercent": 66.0, "damage": 482},
+            {"name": "[добрячок] Shten1k", "money": 6800, "kills": 6, "deaths": 6, "assists": 1, "hsPercent": 33.0, "damage": 446},
+            {"name": "[PL] ant3k--", "money": 4300, "kills": 3, "deaths": 6, "assists": 1, "hsPercent": 66.0, "damage": 332}
+          ]
+        }
+      ]
+    },
+    {
+      "key": "scoreboard_8-6_team_magnojezzz_dust2",
+      "filename": "scoreboard_8-6_team_magnojezzz_dust2.png",
+      "header": {
+        "mode": "Competitive",
+        "map": "Dust II",
+        "timer": "21:34",
+        "lossBonus": true,
+        "halfWins": {
+          "labels": ["1st", "2nd"],
+          "top": [7, 1],
+          "bottom": [5, 1]
+        }
+      },
+      "teams": [
+        {
+          "side": "CT",
+          "name": "team_Magnojezzz",
+          "score": 8,
+          "alive": 1,
+          "aliveTotal": 5,
+          "players": [
+            {"name": "[..♥] donk666", "money": 3650, "kills": 15, "deaths": 10, "assists": 6, "hsPercent": 73.0, "damage": 1392},
+            {"name": "[butOC] Magnojezzz", "money": 4300, "kills": 14, "deaths": 10, "assists": 2, "hsPercent": 64.0, "damage": 1324},
+            {"name": "Kazior1", "money": 3300, "kills": 8, "deaths": 8, "assists": 5, "hsPercent": 50.0, "damage": 1148},
+            {"name": "[добрячок] Shten1k", "money": 3400, "kills": 8, "deaths": 10, "assists": 1, "hsPercent": 37.0, "damage": 744},
+            {"name": "[PL] ant3k--", "money": 4150, "kills": 8, "deaths": 11, "assists": 5, "hsPercent": 62.0, "damage": 563}
+          ]
+        },
+        {
+          "side": "T",
+          "name": "team_-R3ZLOO",
+          "score": 6,
+          "alive": 0,
+          "aliveTotal": 5,
+          "players": [
+            {"name": "[nespal5let] -R3ZLOO", "money": 2050, "kills": 18, "deaths": 9, "assists": 4, "hsPercent": 55.0, "damage": 1793},
+            {"name": "certa1n", "money": 1700, "kills": 14, "deaths": 11, "assists": 3, "hsPercent": 42.0, "damage": 1212},
+            {"name": "n1neteenn", "money": 1400, "kills": 10, "deaths": 11, "assists": 4, "hsPercent": 70.0, "damage": 1025},
+            {"name": "[MBAPPEEEK] Ex3rcice", "money": 1800, "kills": 3, "deaths": 12, "assists": 3, "hsPercent": 66.0, "damage": 547},
+            {"name": "[PICIKLAKES] bambu5-", "money": 1400, "kills": 4, "deaths": 10, "assists": 0, "hsPercent": 50.0, "damage": 439}
+          ]
+        }
+      ]
+    }
+  ]
+}
