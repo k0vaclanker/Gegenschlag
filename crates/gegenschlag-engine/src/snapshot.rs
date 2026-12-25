@@ -13,7 +13,7 @@ use gegenschlag_core::loadout::{
     classify_individual, classify_team, observed_loadout_tag, owned_items, summarize_weapons,
     BuyTag, WeaponSummary,
 };
-use gegenschlag_core::overrides::{ManualOverrides, PlayerOverride};
+use gegenschlag_core::overrides::{normalize_buy_tag_string, ManualOverrides, PlayerOverride};
 use gegenschlag_core::provenance::{
     merge_gsi_manual, Confidence, Source, Tracked, TrackedConflict,
 };
@@ -155,6 +155,11 @@ pub struct SnapshotLocalPlayer {
     pub match_stats: Tracked<Option<MatchStatsValue>>,
     /// Weapons.
     pub weapons: Tracked<Option<Vec<WeaponSummary>>>,
+    /// Effective local buy tag hint.
+    pub buy_tag: Tracked<Option<String>>,
+    /// Manual local notes if provided.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
 }
 
 /// Team player entry.
@@ -179,6 +184,9 @@ pub struct TeamPlayerSnapshot {
     pub buy_tag: Tracked<Option<String>>,
     /// Weapons.
     pub weapons: Tracked<Option<Vec<WeaponSummary>>>,
+    /// Free-form notes supplied with the manual override.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
 }
 
 /// Team snapshot.
@@ -199,6 +207,24 @@ pub struct SnapshotTeam {
     pub equipment_value: Tracked<Option<i32>>,
     /// Team buy tag.
     pub buy_tag: Tracked<Option<String>>,
+    /// Team label supplied by manual override.
+    pub label: Tracked<Option<String>>,
+    /// Team-level weapons supplied by manual override.
+    pub weapons: Tracked<Option<Vec<String>>>,
+    /// Team-level armor supplied by manual override.
+    pub armor: Tracked<Option<i32>>,
+    /// Team-level helmet supplied by manual override.
+    pub helmet: Tracked<Option<bool>>,
+    /// Team-level defuse kit supplied by manual override.
+    pub defuse_kit: Tracked<Option<bool>>,
+    /// Team-level alive flag supplied by manual override.
+    pub alive: Tracked<Option<bool>>,
+    /// Team-level notes supplied by manual override.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+    /// Assumptions attached to manual inputs.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub assumptions: Vec<String>,
 }
 
 /// Enemy team snapshot.
@@ -213,6 +239,26 @@ pub struct SnapshotEnemyTeam {
     pub estimated_equipment_value: Tracked<Option<i32>>,
     /// Estimated buy tag.
     pub buy_tag: Tracked<Option<String>>,
+    /// Enemy side supplied by manual override (if any).
+    pub side: Tracked<Option<Side>>,
+    /// Enemy label supplied by manual override (if any).
+    pub label: Tracked<Option<String>>,
+    /// Enemy-level weapons supplied by manual override.
+    pub weapons: Tracked<Option<Vec<String>>>,
+    /// Enemy-level armor supplied by manual override.
+    pub armor: Tracked<Option<i32>>,
+    /// Enemy-level helmet supplied by manual override.
+    pub helmet: Tracked<Option<bool>>,
+    /// Enemy-level defuse kit supplied by manual override.
+    pub defuse_kit: Tracked<Option<bool>>,
+    /// Enemy-level alive flag supplied by manual override.
+    pub alive: Tracked<Option<bool>>,
+    /// Enemy-level notes supplied by manual override.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+    /// Enemy estimate assumptions.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub assumptions: Vec<String>,
     /// Optional manual enemy player entries.
     pub players: Vec<TeamPlayerSnapshot>,
 }
@@ -347,6 +393,19 @@ where
     merge_field(observed, manual, path, conflicts)
 }
 
+fn optional_notes(value: Option<&String>) -> Option<String> {
+    value
+        .map(|text| text.trim().to_string())
+        .filter(|text| !text.is_empty())
+}
+
+fn manual_or_unknown<T>(value: Option<T>, assumption: &str) -> Tracked<Option<T>> {
+    match value {
+        Some(value) => Tracked::manual(value).with_assumption(assumption.to_string()),
+        None => Tracked::unknown(),
+    }
+}
+
 fn manual_buy_tag_from_money(
     side: Option<Side>,
     money: Option<i32>,
@@ -398,10 +457,8 @@ fn manual_player_snapshot(key: &str, player: &PlayerOverride) -> TeamPlayerSnaps
         Some(weapons) => Tracked::manual(weapons.clone()),
         None => Tracked::unknown(),
     };
-    let buy_tag = match player.buy_tag {
-        Some(tag) => {
-            Tracked::manual(tag.as_str().to_string()).with_assumption("manual buy tag override")
-        }
+    let buy_tag = match normalize_buy_tag_string(player.buy_tag.as_deref()) {
+        Some(tag) => Tracked::manual(tag).with_assumption("manual buy tag override"),
         None => manual_buy_tag_from_money(
             player.side,
             player.money,
@@ -412,6 +469,7 @@ fn manual_player_snapshot(key: &str, player: &PlayerOverride) -> TeamPlayerSnaps
             player.defuse_kit,
         ),
     };
+    let notes = optional_notes(player.notes.as_ref());
     TeamPlayerSnapshot {
         steam_id: if key.chars().all(|c| c.is_ascii_digit()) {
             Some(key.to_string())
@@ -426,6 +484,7 @@ fn manual_player_snapshot(key: &str, player: &PlayerOverride) -> TeamPlayerSnaps
         equipment_value,
         buy_tag,
         weapons: map_weapons_tracked(weapons),
+        notes,
     }
 }
 
@@ -559,6 +618,25 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
         &mut conflicts,
     );
     let weapons = map_weapons_tracked(weapons_raw);
+    let effective_weapon_names: Vec<String> = weapons
+        .value
+        .as_ref()
+        .map(|list| list.iter().map(|w| w.name.clone()).collect())
+        .unwrap_or_default();
+    let local_buy_tag =
+        match normalize_buy_tag_string(local_manual.and_then(|m| m.buy_tag.as_deref())) {
+            Some(tag) => Tracked::manual(tag).with_assumption("manual local buy tag override"),
+            None => manual_buy_tag_from_money(
+                side.value,
+                money.value,
+                equipment_value.value,
+                &effective_weapon_names,
+                armor.value,
+                helmet.value,
+                defuse_kit.value,
+            ),
+        };
+    let local_notes = optional_notes(local_manual.and_then(|m| m.notes.as_ref()));
 
     let local_player = SnapshotLocalPlayer {
         steam_id: local_steam_id.clone(),
@@ -576,6 +654,8 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
         round_headshot_kills,
         match_stats,
         weapons: weapons.clone(),
+        buy_tag: local_buy_tag.clone(),
+        notes: local_notes.clone(),
     };
 
     // ---------------- Match context ----------------
@@ -656,24 +736,6 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
     // Local entry first (using effective local values, with buy tag resolution).
     let local_has_identity = local_steam_id.value.is_some() || name.value.is_some();
     if local_has_identity {
-        let effective_weapon_names: Vec<String> = weapons
-            .value
-            .as_ref()
-            .map(|list| list.iter().map(|w| w.name.clone()).collect())
-            .unwrap_or_default();
-        let local_buy_tag = match local_manual.and_then(|m| m.buy_tag) {
-            Some(tag) => Tracked::manual(tag.as_str().to_string())
-                .with_assumption("manual local buy tag override"),
-            None => manual_buy_tag_from_money(
-                effective_side,
-                money.value,
-                equipment_value.value,
-                &effective_weapon_names,
-                armor.value,
-                helmet.value,
-                defuse_kit.value,
-            ),
-        };
         team_players.push(TeamPlayerSnapshot {
             steam_id: local_steam_id.value.clone(),
             name: name.clone(),
@@ -686,8 +748,9 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
             alive: alive.clone(),
             money: money.clone(),
             equipment_value: equipment_value.clone(),
-            buy_tag: local_buy_tag,
+            buy_tag: local_buy_tag.clone(),
             weapons: weapons.clone(),
+            notes: local_notes.clone(),
         });
     }
 
@@ -750,12 +813,15 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
                     &format!("{path}.equipmentValue"),
                     &mut team_conflicts,
                 );
-                if let Some(tag) = manual.buy_tag {
-                    entry.buy_tag = Tracked::manual(tag.as_str().to_string())
-                        .with_assumption("manual teammate buy tag override");
+                if let Some(tag) = normalize_buy_tag_string(manual.buy_tag.as_deref()) {
+                    entry.buy_tag =
+                        Tracked::manual(tag).with_assumption("manual teammate buy tag override");
                 }
                 if let Some(weapons) = manual.weapons.clone() {
                     entry.weapons = Tracked::manual(summarize_weapons(&weapons));
+                }
+                if let Some(notes) = optional_notes(manual.notes.as_ref()) {
+                    entry.notes = Some(notes);
                 }
             } else {
                 team_players.push(manual_player_snapshot(key, manual));
@@ -790,7 +856,24 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
     };
 
     let team_manual = overrides.team.as_ref();
-    let average_money = if let Some(value) = team_manual.and_then(|t| t.average_money) {
+    let mut team_side = side.clone();
+    if let Some(manual_side) = team_manual.and_then(|t| t.side()) {
+        match side.value {
+            Some(gsi_side) if gsi_side != manual_side => {
+                let mut conflict = TrackedConflict::new("team.side", gsi_side, manual_side);
+                conflict.message =
+                    "GSI local side takes precedence; manual team side is ignored for this field"
+                        .to_string();
+                conflicts.push(conflict);
+            }
+            Some(_) => {}
+            None => {
+                team_side =
+                    Tracked::manual(manual_side).with_assumption("manual team side estimate");
+            }
+        }
+    }
+    let average_money = if let Some(value) = team_manual.and_then(|t| t.average_money()) {
         Tracked::manual(value).with_assumption("manual team average money estimate")
     } else if team_players.len() >= 5 {
         let moneys: Vec<i32> = team_players.iter().filter_map(|p| p.money.value).collect();
@@ -804,7 +887,7 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
     } else {
         Tracked::unknown()
     };
-    let team_equipment_value = if let Some(value) = team_manual.and_then(|t| t.equipment_value) {
+    let team_equipment_value = if let Some(value) = team_manual.and_then(|t| t.equipment_value()) {
         Tracked::manual(value).with_assumption("manual team equipment value estimate")
     } else if team_players.len() >= 5 {
         let values: Vec<i32> = team_players
@@ -824,8 +907,10 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
     } else {
         Tracked::unknown()
     };
-    let team_buy_tag = if let Some(tag) = team_manual.and_then(|t| t.buy_tag) {
-        Tracked::manual(tag.as_str().to_string()).with_assumption("manual team buy tag estimate")
+    let team_buy_tag = if let Some(tag) =
+        normalize_buy_tag_string(team_manual.and_then(|t| t.buy_tag()))
+    {
+        Tracked::manual(tag).with_assumption("manual team buy tag estimate")
     } else {
         let tags: Vec<BuyTag> = team_players
             .iter()
@@ -864,27 +949,69 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
         }
     };
 
+    let team_label = manual_or_unknown(
+        team_manual.and_then(|t| t.label().map(str::to_string)),
+        "manual team label",
+    );
+    let team_weapons = manual_or_unknown(
+        team_manual.and_then(|t| t.weapons().cloned()),
+        "manual team weapons",
+    );
+    let team_armor = manual_or_unknown(
+        team_manual.and_then(|t| t.aggregate.armor),
+        "manual team armor estimate",
+    );
+    let team_helmet = manual_or_unknown(
+        team_manual.and_then(|t| t.aggregate.helmet),
+        "manual team helmet estimate",
+    );
+    let team_defuse_kit = manual_or_unknown(
+        team_manual.and_then(|t| t.aggregate.defuse_kit),
+        "manual team defuse kit estimate",
+    );
+    let team_alive = manual_or_unknown(
+        team_manual.and_then(|t| t.aggregate.alive),
+        "manual team alive estimate",
+    );
+    let team_notes = optional_notes(team_manual.and_then(|t| t.aggregate.notes.as_ref()));
+    let team_assumptions = overrides.assumptions.clone();
+
     let unknown_slots_for_unknowns = unknown_slots.value;
     let team = SnapshotTeam {
-        side: side.clone(),
+        side: team_side,
         players: team_players,
         known_players,
         unknown_slots,
         average_money,
         equipment_value: team_equipment_value,
         buy_tag: team_buy_tag,
+        label: team_label,
+        weapons: team_weapons,
+        armor: team_armor,
+        helmet: team_helmet,
+        defuse_kit: team_defuse_kit,
+        alive: team_alive,
+        notes: team_notes,
+        assumptions: team_assumptions,
     };
 
     // ---------------- Enemy estimates / enemy team ----------------
-    let enemy_estimates = estimate_enemy(overrides.enemy_team.as_ref(), &overrides.assumptions);
-    let has_manual_enemy = overrides
-        .enemy_team
-        .as_ref()
+    let enemy_manual = overrides.enemy_team.as_ref();
+    let enemy_estimates = estimate_enemy(enemy_manual, &overrides.assumptions);
+    let has_manual_enemy = enemy_manual
         .map(|e| {
-            e.average_money.is_some()
-                || e.equipment_value.is_some()
-                || e.buy_tag.is_some()
+            e.aggregate.average_money.is_some()
+                || e.aggregate.equipment_value.is_some()
+                || normalize_buy_tag_string(e.buy_tag()).is_some()
                 || e.players.as_ref().map(|p| !p.is_empty()).unwrap_or(false)
+                || e.label().is_some()
+                || e.side().is_some()
+                || e.aggregate.weapons.is_some()
+                || e.aggregate.armor.is_some()
+                || e.aggregate.helmet.is_some()
+                || e.aggregate.defuse_kit.is_some()
+                || e.aggregate.alive.is_some()
+                || optional_notes(e.aggregate.notes.as_ref()).is_some()
         })
         .unwrap_or(false);
     let enemy_known = if has_manual_enemy {
@@ -903,11 +1030,49 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
                 .collect()
         })
         .unwrap_or_default();
+    let enemy_side = manual_or_unknown(
+        enemy_manual.and_then(|e| e.side()),
+        "manual enemy side estimate",
+    );
+    let enemy_label = manual_or_unknown(
+        enemy_manual.and_then(|e| e.label().map(str::to_string)),
+        "manual enemy label",
+    );
+    let enemy_weapons = manual_or_unknown(
+        enemy_manual.and_then(|e| e.aggregate.weapons.clone()),
+        "manual enemy weapons",
+    );
+    let enemy_armor = manual_or_unknown(
+        enemy_manual.and_then(|e| e.aggregate.armor),
+        "manual enemy armor estimate",
+    );
+    let enemy_helmet = manual_or_unknown(
+        enemy_manual.and_then(|e| e.aggregate.helmet),
+        "manual enemy helmet estimate",
+    );
+    let enemy_defuse_kit = manual_or_unknown(
+        enemy_manual.and_then(|e| e.aggregate.defuse_kit),
+        "manual enemy defuse kit estimate",
+    );
+    let enemy_alive = manual_or_unknown(
+        enemy_manual.and_then(|e| e.aggregate.alive),
+        "manual enemy alive estimate",
+    );
+    let enemy_notes = optional_notes(enemy_manual.and_then(|e| e.aggregate.notes.as_ref()));
     let enemy_team = SnapshotEnemyTeam {
         known: enemy_known,
         estimated_average_money: enemy_estimates.average_money.clone(),
         estimated_equipment_value: enemy_estimates.equipment_value.clone(),
         buy_tag: enemy_estimates.buy_tag.clone(),
+        side: enemy_side,
+        label: enemy_label,
+        weapons: enemy_weapons,
+        armor: enemy_armor,
+        helmet: enemy_helmet,
+        defuse_kit: enemy_defuse_kit,
+        alive: enemy_alive,
+        notes: enemy_notes,
+        assumptions: enemy_estimates.assumptions.clone(),
         players: enemy_players,
     };
 
@@ -964,13 +1129,8 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
     };
 
     // ---------------- Suggestions ----------------
-    let effective_weapon_names_for_suggestions: Vec<String> = weapons
-        .value
-        .as_ref()
-        .map(|list| list.iter().map(|w| w.name.clone()).collect())
-        .unwrap_or_default();
     let owned = owned_items(
-        &effective_weapon_names_for_suggestions,
+        &effective_weapon_names,
         armor.value,
         helmet.value,
         defuse_kit.value,
@@ -990,6 +1150,7 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
     let suggestions = vec![buy_suggestion, drop_suggestion];
 
     // ---------------- Overrides summary ----------------
+    conflicts.extend(team_conflicts);
     let overrides_active = input
         .overrides_raw
         .as_object()
@@ -1116,9 +1277,8 @@ fn merge_observed_player(
         &format!("{path}.weapons"),
         conflicts,
     );
-    let buy_tag = match manual.and_then(|m| m.buy_tag) {
-        Some(tag) => Tracked::manual(tag.as_str().to_string())
-            .with_assumption("manual teammate buy tag override"),
+    let buy_tag = match normalize_buy_tag_string(manual.and_then(|m| m.buy_tag.as_deref())) {
+        Some(tag) => Tracked::manual(tag).with_assumption("manual teammate buy tag override"),
         None => {
             let tag = observed_loadout_tag(
                 observed.equipment_value,
@@ -1130,6 +1290,7 @@ fn merge_observed_player(
                 .with_assumption("heuristic from observed equipmentValue/loadout")
         }
     };
+    let notes = optional_notes(manual.and_then(|m| m.notes.as_ref()));
     TeamPlayerSnapshot {
         steam_id: Some(sid.to_string()),
         name,
@@ -1140,6 +1301,7 @@ fn merge_observed_player(
         equipment_value,
         buy_tag,
         weapons: map_weapons_tracked(weapons_raw),
+        notes,
     }
 }
 
@@ -1253,10 +1415,7 @@ mod tests {
             "assumptions": ["enemy guessed"]
         });
         let parsed = parse_overrides(&overrides).unwrap();
-        assert_eq!(
-            parsed.enemy_team.as_ref().unwrap().buy_tag,
-            Some(BuyTag::Full)
-        );
+        assert_eq!(parsed.enemy_team.as_ref().unwrap().buy_tag(), Some("full"));
         assert!(matches!(
             parsed.local_player.as_ref().unwrap(),
             LocalPlayerOverride {

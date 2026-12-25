@@ -6,7 +6,7 @@
 
 use crate::loadout::remaining_cost;
 use crate::loadout::{classify_individual, classify_team, BuyTag};
-use crate::overrides::EnemyTeamOverride;
+use crate::overrides::{normalize_buy_tag_string, EnemyTeamOverride};
 use crate::provenance::{Confidence, Source, Tracked};
 use crate::rules::Side;
 use serde::{Deserialize, Serialize};
@@ -112,7 +112,7 @@ pub fn estimate_enemy(
         }
     };
 
-    let average_money = match manual.average_money {
+    let average_money = match manual.average_money() {
         Some(value) => {
             Tracked::manual(value).with_assumption("manual enemy average money estimate")
         }
@@ -123,7 +123,7 @@ pub fn estimate_enemy(
         },
     };
 
-    let equipment_value = match manual.equipment_value {
+    let equipment_value = match manual.equipment_value() {
         Some(value) => {
             Tracked::manual(value).with_assumption("manual enemy equipment value estimate")
         }
@@ -134,12 +134,17 @@ pub fn estimate_enemy(
         },
     };
 
-    let buy_tag = match manual.buy_tag {
-        Some(tag) => Tracked::manual(tag.as_str().to_string())
-            .with_assumption("manual enemy buy tag estimate"),
+    let manual_tag = normalize_buy_tag_string(manual.buy_tag());
+    let buy_tag = match manual_tag {
+        Some(tag) => Tracked::manual(tag).with_assumption("manual enemy buy tag estimate"),
         None => {
             let tags: Vec<BuyTag> = players
-                .map(|map| map.values().filter_map(|p| p.buy_tag).collect())
+                .map(|map| {
+                    map.values()
+                        .filter_map(|p| p.buy_tag.as_deref())
+                        .filter_map(BuyTag::parse)
+                        .collect()
+                })
                 .unwrap_or_default();
             if !tags.is_empty() {
                 let tag = classify_team(&tags);
@@ -289,7 +294,7 @@ pub fn suggest_drop_placeholder(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::overrides::EnemyTeamOverride;
+    use crate::overrides::{EnemyTeamOverride, TeamAggregateOverride};
     use crate::provenance::Source;
 
     #[test]
@@ -305,11 +310,13 @@ mod tests {
     #[test]
     fn enemy_estimate_from_manual_inputs_is_marked_manual() {
         let manual = EnemyTeamOverride {
-            average_money: Some(4500),
-            equipment_value: Some(5100),
-            buy_tag: Some(BuyTag::Full),
+            aggregate: TeamAggregateOverride {
+                average_money: Some(4500),
+                equipment_value: Some(5100),
+                buy_tag: Some("full".to_string()),
+                ..Default::default()
+            },
             players: None,
-            extra: Default::default(),
         };
         let estimates = estimate_enemy(Some(&manual), &["guessed".to_string()]);
         assert_eq!(estimates.average_money.value, Some(4500));
@@ -324,20 +331,20 @@ mod tests {
         let mut players = std::collections::BTreeMap::new();
         let p1 = PlayerOverride {
             money: Some(4000),
-            buy_tag: Some(BuyTag::Full),
+            buy_tag: Some("full".to_string()),
             ..Default::default()
         };
         let p2 = PlayerOverride {
             money: Some(5000),
-            buy_tag: Some(BuyTag::Full),
+            buy_tag: Some("full".to_string()),
             ..Default::default()
         };
         let p3 = PlayerOverride {
-            buy_tag: Some(BuyTag::Full),
+            buy_tag: Some("full".to_string()),
             ..Default::default()
         };
         let p4 = PlayerOverride {
-            buy_tag: Some(BuyTag::Full),
+            buy_tag: Some("full".to_string()),
             ..Default::default()
         };
         players.insert("a".into(), p1);
@@ -345,11 +352,8 @@ mod tests {
         players.insert("c".into(), p3);
         players.insert("d".into(), p4);
         let manual = EnemyTeamOverride {
-            average_money: None,
-            equipment_value: None,
-            buy_tag: None,
+            aggregate: TeamAggregateOverride::default(),
             players: Some(players),
-            extra: Default::default(),
         };
         let estimates = estimate_enemy(Some(&manual), &[]);
         assert_eq!(estimates.average_money.value, Some(4500));

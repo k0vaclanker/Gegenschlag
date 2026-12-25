@@ -234,6 +234,8 @@ pub struct GsiStatus {
     pub cfg_matches_current: bool,
     /// CS2 restart required to load cfg changes.
     pub requires_cs2_restart: bool,
+    /// Persisted observer/heavy-section profile flag.
+    pub observer_mode: bool,
     /// Local anchor SteamID.
     pub local_player_steam_id: Option<String>,
     /// Last accepted payload epoch ms.

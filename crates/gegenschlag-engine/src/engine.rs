@@ -326,6 +326,7 @@ impl Engine {
             cfg_installed,
             cfg_matches_current,
             requires_cs2_restart: self.settings.requires_cs2_restart,
+            observer_mode: self.settings.observer_mode,
             local_player_steam_id: self
                 .session
                 .as_ref()

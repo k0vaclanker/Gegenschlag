@@ -122,6 +122,7 @@ Params `{}`. Result:
   "cfgInstalled": true,
   "cfgMatchesCurrent": true,
   "requiresCs2Restart": false,
+  "observerMode": false,
   "localPlayerSteamId": "76561198000000001",
   "lastPayloadAtMs": 1766657699500,
   "payloadCount": 12,
@@ -144,6 +145,8 @@ Params `{}`. Result:
   not already set? It remains true for the current engine/config generation
   once any cfg mutation occurred; a clean engine start with a matching cfg
   reports false. Documented for UI guidance.
+- `observerMode`: persisted observer/heavy-section profile flag (additive
+  slice-1 alignment field).
 - `localPlayerSteamId`: local anchor from `provider.steamid` (or last known),
   `null` before the first payload.
 - `lastPayloadAtMs`: epoch ms of last accepted payload, `null` before first.
@@ -502,6 +505,22 @@ Notes:
 - `overrides.conflicts` entries: `{"path": "localPlayer.money", "gsi": 3500, "manual": 4000, "message": "GSI direct fact takes precedence; manual value is ignored for this field"}`.
 - `projection.nextRound` always contains `ifWin` and `ifLoss` branches; `expected` is populated when the current round `phase == "over"` and `win_team` is known (selected branch with source `rules`/`inferred`). Half-start rounds report `startMoney` from rules and reset projection totals to start money.
 - `projection.ledger` is a basic observed history in slice 1; slice 2 deepens per-player/per-round income recomputation.
+- Additive alignment fields emitted in slice 1 (all `TrackedValue` unless
+  noted): `localPlayer.buyTag` (manual or inferred loadout/affordability hint)
+  and plain `localPlayer.notes` when supplied; `team.label`, `team.weapons`,
+  `team.armor`, `team.helmet`, `team.defuseKit`, `team.alive` (manual or
+  explicit unknown), plain `team.notes`, and `team.assumptions` array;
+  `enemyTeam.side`, `enemyTeam.label`, `enemyTeam.weapons`, `enemyTeam.armor`,
+  `enemyTeam.helmet`, `enemyTeam.defuseKit`, `enemyTeam.alive` (manual or
+  explicit unknown), plain `enemyTeam.notes`, and `enemyTeam.assumptions`
+  array; player/teammate entries carry plain `notes` when supplied. Manual
+  team/enemy aggregate fields are surfaced with `source: "manual"`; GSI
+  local/observed facts still take precedence and conflicts are listed in
+  `overrides.conflicts` (including teammate/observed-player conflicts).
+- `manual.set`/`manual.clear` return the **effective updated snapshot** with
+  applied overrides, provenance and conflicts (the published fixture
+  `slice1.jsonl` manual.set response now shows this consistently), and emit
+  `economy.snapshot`.
 - Enemy estimates from manual overrides are marked `manual`/`inferred` and referenced in `suggestions[].inputs`/`projection` inputs; they never overwrite direct GSI facts.
 - Unknowns list must be shown explicitly by the UI; do not render `null` as `$0`.
 
@@ -510,11 +529,23 @@ Notes:
 `overrides` is an open JSON object; recognized fields below are applied by
 the engine, unknown keys are preserved and returned by `manual.get`.
 
+- `assumptions` accepts either a single string or an array of strings.
+- `buyTag` accepts arbitrary lowercase tag strings (e.g. `full`, `half`,
+  `force`, `eco`, `pistol`); common tags are classified internally where
+  useful, and manual tags are surfaced as `manual` values.
+- `team` and `enemyTeam` accept aggregate `label`, `side`, `weapons`,
+  `armor`, `helmet`, `defuseKit`, `alive`, `notes` in addition to
+  `averageMoney`/`equipmentValue`/`buyTag` (and `enemyTeam.players`), and they
+  are surfaced in the effective snapshot; `localPlayer`/players accept
+  `notes`.
+
 ```json
 {
   "localPlayer": {
     "name": "alice",
     "side": "CT",
+    "buyTag": "pistol",
+    "notes": "local override note",
     "alive": true,
     "health": 100,
     "armor": 100,
@@ -540,14 +571,30 @@ the engine, unknown keys are preserved and returned by `manual.get`.
     }
   },
   "team": {
+    "label": "Stack",
+    "side": "CT",
     "averageMoney": 4200,
     "equipmentValue": 5000,
-    "buyTag": "full"
+    "buyTag": "full",
+    "weapons": ["weapon_m4a1"],
+    "armor": 100,
+    "helmet": true,
+    "defuseKit": true,
+    "alive": true,
+    "notes": "team estimate"
   },
   "enemyTeam": {
+    "label": "Enemy",
+    "side": "T",
     "averageMoney": 4500,
     "equipmentValue": 5100,
     "buyTag": "full",
+    "weapons": ["weapon_ak47"],
+    "armor": 100,
+    "helmet": true,
+    "defuseKit": false,
+    "alive": true,
+    "notes": "estimated from buy pattern",
     "players": {
       "enemy-1": {"name": "enemy-1", "money": 4500, "equipmentValue": 5100, "buyTag": "full"}
     }
@@ -639,3 +686,14 @@ the unique cfg is only written by `gsi.configure` (or when `--config`/`--cs2-dir
   GSI `auth` block is stripped from persisted raw payloads/session files;
   `sessionId` on `manual.set` must be the active session (historical sessions
   are read-only in slice 1).
+- 2026-12-25: DemoLab live-economy alignment pass (non-breaking, additive):
+  fixed fixture `slice1.jsonl` so the `manual.set` response (and replay
+  snapshot) shows the effective overridden snapshot with
+  `overrides.active: true`, manual provenance and `localPlayer.money`
+  conflict; engine now accepts `assumptions` as string or array and arbitrary
+  lowered `buyTag` strings; team/enemy aggregate manual fields
+  (`label`, `side`, `weapons`, `armor`, `helmet`, `defuseKit`, `alive`,
+  `notes`) and local/player `notes` are surfaced additively with tracked
+  provenance; teammate/observed-player conflicts are merged into
+  `overrides.conflicts`; `GsiStatus.observerMode` added; `UNKNOWN_METHOD`
+  message is `Unknown method: <name>`. No methods/events renamed.

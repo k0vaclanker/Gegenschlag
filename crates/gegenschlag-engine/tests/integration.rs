@@ -783,3 +783,165 @@ fn cli_help_version_and_selftest_modes() {
     let bad = Command::new(ENGINE_BIN).arg("--bogus").output().unwrap();
     assert_eq!(bad.status.code(), Some(2));
 }
+
+#[test]
+fn manual_override_alignment_with_demolab_schema_and_effective_snapshot() {
+    let tmp = TempDir::new().unwrap();
+    let cfg_dir = tmp.path().join("cfg");
+    let mut engine = EngineProcess::spawn(&data_args(&tmp, true));
+    let (_configured, port, _bound) = configure_cfg(&mut engine, &cfg_dir);
+    assert_eq!(post_json(port, &fixture_value("live_player")), 200);
+    let _initial =
+        engine.wait_for_event_where("economy.snapshot", Duration::from_secs(5), |event| {
+            event["params"]["localPlayer"]["name"]["value"] == "alice"
+        });
+
+    let overrides = json!({
+        "localPlayer": {"money": 3000, "name": "Me (manual)", "buyTag": "pistol", "notes": "local manual note"},
+        "teammates": {
+            "76561198000000002": {
+                "name": "bob", "side": "CT", "money": 4000, "equipmentValue": 4800,
+                "buyTag": "full", "armor": 100, "helmet": true, "defuseKit": false,
+                "alive": true, "notes": "teammate note"
+            }
+        },
+        "team": {
+            "label": "Stack", "side": "CT", "averageMoney": 1800, "equipmentValue": 1900,
+            "buyTag": "eco", "weapons": ["weapon_m4a1"], "armor": 100, "helmet": true,
+            "defuseKit": true, "alive": true, "notes": "team note"
+        },
+        "enemyTeam": {
+            "label": "Enemy team", "side": "T", "averageMoney": 3200, "equipmentValue": 2100,
+            "buyTag": "force", "weapons": ["ak47", "flashbang"], "armor": 100, "helmet": true,
+            "defuseKit": false, "alive": true, "notes": "estimated from buy pattern",
+            "players": {
+                "enemy-1": {
+                    "name": "e1", "money": 3500, "equipmentValue": 3600,
+                    "buyTag": "force", "notes": "enemy player note"
+                }
+            }
+        },
+        "notes": "estimated after eco",
+        "assumptions": "keep assumption"
+    });
+    let response = engine.send_request("manual.set", json!({"overrides": overrides}));
+    assert_eq!(response["ok"], true, "manual.set failed: {response}");
+    let snapshot = &response["result"];
+
+    // GSI stays authoritative for local direct facts with conflicts recorded.
+    assert_eq!(snapshot["localPlayer"]["money"]["value"], 3500);
+    assert_eq!(snapshot["localPlayer"]["money"]["source"], "gsi");
+    assert_eq!(snapshot["localPlayer"]["name"]["value"], "alice");
+    assert!(snapshot["overrides"]["conflicts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|c| c["path"] == "localPlayer.money" && c["gsi"] == 3500 && c["manual"] == 3000));
+    assert!(snapshot["overrides"]["conflicts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|c| c["path"] == "localPlayer.name" && c["gsi"] == "alice"));
+
+    // Manual-only local fields and arbitrary buy tags are accepted and surfaced.
+    assert_eq!(snapshot["localPlayer"]["buyTag"]["value"], "pistol");
+    assert_eq!(snapshot["localPlayer"]["buyTag"]["source"], "manual");
+    assert_eq!(snapshot["localPlayer"]["notes"], "local manual note");
+
+    // Team aggregate manual fields are surfaced with manual provenance.
+    let team = &snapshot["team"];
+    assert_eq!(team["label"]["value"], "Stack");
+    assert_eq!(team["label"]["source"], "manual");
+    assert_eq!(team["side"]["value"], "CT");
+    assert_eq!(team["averageMoney"]["value"], 1800);
+    assert_eq!(team["averageMoney"]["source"], "manual");
+    assert_eq!(team["equipmentValue"]["value"], 1900);
+    assert_eq!(team["equipmentValue"]["source"], "manual");
+    assert_eq!(team["buyTag"]["value"], "eco");
+    assert_eq!(team["buyTag"]["source"], "manual");
+    assert_eq!(team["weapons"]["value"], json!(["weapon_m4a1"]));
+    assert_eq!(team["weapons"]["source"], "manual");
+    assert_eq!(team["armor"]["value"], 100);
+    assert_eq!(team["armor"]["source"], "manual");
+    assert_eq!(team["helmet"]["value"], true);
+    assert_eq!(team["defuseKit"]["value"], true);
+    assert_eq!(team["alive"]["value"], true);
+    assert_eq!(team["notes"], "team note");
+    assert_eq!(team["assumptions"], json!(["keep assumption"]));
+
+    let bob = team["players"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["name"]["value"] == "bob")
+        .unwrap();
+    assert_eq!(bob["money"]["value"], 4000);
+    assert_eq!(bob["money"]["source"], "manual");
+    assert_eq!(bob["buyTag"]["value"], "full");
+    assert_eq!(bob["buyTag"]["source"], "manual");
+    assert_eq!(bob["notes"], "teammate note");
+
+    // Enemy manual fields/estimates are surfaced separately from GSI facts.
+    let enemy = &snapshot["enemyTeam"];
+    assert_eq!(enemy["known"]["value"], true);
+    assert_eq!(enemy["known"]["source"], "manual");
+    assert_eq!(enemy["label"]["value"], "Enemy team");
+    assert_eq!(enemy["side"]["value"], "T");
+    assert_eq!(enemy["side"]["source"], "manual");
+    assert_eq!(enemy["estimatedAverageMoney"]["value"], 3200);
+    assert_eq!(enemy["estimatedAverageMoney"]["source"], "manual");
+    assert_eq!(enemy["estimatedEquipmentValue"]["value"], 2100);
+    assert_eq!(enemy["estimatedEquipmentValue"]["source"], "manual");
+    assert_eq!(enemy["buyTag"]["value"], "force");
+    assert_eq!(enemy["buyTag"]["source"], "manual");
+    assert_eq!(enemy["weapons"]["value"], json!(["ak47", "flashbang"]));
+    assert_eq!(enemy["armor"]["value"], 100);
+    assert_eq!(enemy["helmet"]["value"], true);
+    assert_eq!(enemy["defuseKit"]["value"], false);
+    assert_eq!(enemy["alive"]["value"], true);
+    assert_eq!(enemy["notes"], "estimated from buy pattern");
+    assert!(enemy["assumptions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|a| a == "keep assumption"));
+    let enemy_player = &enemy["players"][0];
+    assert_eq!(enemy_player["name"]["value"], "e1");
+    assert_eq!(enemy_player["money"]["value"], 3500);
+    assert_eq!(enemy_player["buyTag"]["value"], "force");
+    assert_eq!(enemy_player["notes"], "enemy player note");
+    assert_eq!(snapshot["enemyEstimates"]["averageMoney"]["value"], 3200);
+    assert_eq!(
+        snapshot["enemyEstimates"]["averageMoney"]["source"],
+        "manual"
+    );
+    assert_eq!(snapshot["enemyEstimates"]["buyTag"]["value"], "force");
+    assert_eq!(
+        snapshot["suggestions"][0]["inputs"]["enemyBuyTag"]["value"],
+        "force"
+    );
+    assert_eq!(snapshot["overrides"]["active"], true);
+    assert!(snapshot["overrides"]["updatedAtMs"].is_u64());
+
+    // Stored overrides preserve the raw document (string assumptions kept).
+    let got = engine.send_request("manual.get", json!({}));
+    assert_eq!(got["result"]["overrides"]["assumptions"], "keep assumption");
+    assert_eq!(got["result"]["overrides"]["team"]["label"], "Stack");
+    assert_eq!(
+        got["result"]["overrides"]["enemyTeam"]["label"],
+        "Enemy team"
+    );
+    assert_eq!(
+        got["result"]["overrides"]["localPlayer"]["buyTag"],
+        "pistol"
+    );
+
+    let cleared = engine.send_request("manual.clear", json!({}));
+    assert_eq!(cleared["ok"], true);
+    assert_eq!(cleared["result"]["overrides"]["active"], false);
+    assert_eq!(cleared["result"]["enemyTeam"]["known"]["value"], false);
+    assert_eq!(cleared["result"]["team"]["label"]["value"], Value::Null);
+
+    let (code, stderr, _history) = engine.finish();
+    assert_eq!(code, 0, "stderr: {stderr}");
+}

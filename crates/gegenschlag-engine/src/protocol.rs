@@ -217,7 +217,7 @@ async fn handle_line(engine: &mut Engine, line: &str) -> bool {
         }
         other => Err(ProtocolError::new(
             "UNKNOWN_METHOD",
-            format!("unknown method: {other}"),
+            format!("Unknown method: {other}"),
             None,
         )),
     };
@@ -426,5 +426,85 @@ mod tests {
         assert!(parse_id(&json!("")).is_none());
         assert!(parse_id(&json!(null)).is_none());
         assert!(parse_id(&json!(true)).is_none());
+    }
+    #[test]
+    fn protocol_fixture_manual_set_response_is_effective_overridden_snapshot() {
+        let path = format!(
+            "{}/../../fixtures/protocol/slice1.jsonl",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let text = std::fs::read_to_string(path).unwrap();
+        let messages: Vec<Value> = text
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .map(|line| serde_json::from_str::<Value>(line).unwrap())
+            .collect();
+        let request = messages
+            .iter()
+            .find(|line| line["dir"] == "c2s" && line["msg"]["method"] == "manual.set")
+            .expect("manual.set request in fixture");
+        assert_eq!(
+            request["msg"]["params"]["overrides"]["assumptions"],
+            "estimated enemy force"
+        );
+        let response = messages
+            .iter()
+            .find(|line| line["dir"] == "s2c" && line["msg"]["id"] == 6)
+            .expect("manual.set response in fixture");
+        assert_eq!(response["msg"]["ok"], true);
+        let snapshot = &response["msg"]["result"];
+        assert_eq!(snapshot["overrides"]["active"], true);
+        assert_eq!(
+            snapshot["overrides"]["conflicts"][0]["path"],
+            "localPlayer.money"
+        );
+        assert_eq!(snapshot["localPlayer"]["money"]["value"], 3500);
+        assert_eq!(snapshot["localPlayer"]["money"]["source"], "gsi");
+        assert_eq!(snapshot["localPlayer"]["notes"], "local guess");
+        assert_eq!(snapshot["team"]["label"]["value"], "Stack");
+        assert_eq!(snapshot["team"]["averageMoney"]["value"], 3000);
+        assert_eq!(snapshot["team"]["averageMoney"]["source"], "manual");
+        assert_eq!(snapshot["enemyTeam"]["known"]["value"], true);
+        assert_eq!(snapshot["enemyTeam"]["label"]["value"], "Enemy");
+        assert_eq!(snapshot["enemyTeam"]["side"]["value"], "T");
+        assert_eq!(
+            snapshot["enemyTeam"]["estimatedAverageMoney"]["value"],
+            4500
+        );
+        assert_eq!(
+            snapshot["enemyTeam"]["estimatedAverageMoney"]["source"],
+            "manual"
+        );
+        assert_eq!(
+            snapshot["enemyTeam"]["estimatedEquipmentValue"]["value"],
+            5100
+        );
+        assert_eq!(snapshot["enemyTeam"]["buyTag"]["value"], "full");
+        assert_eq!(
+            snapshot["enemyTeam"]["weapons"]["value"],
+            json!(["weapon_ak47"])
+        );
+        assert_eq!(snapshot["enemyTeam"]["armor"]["value"], 100);
+        assert_eq!(snapshot["enemyTeam"]["helmet"]["value"], true);
+        assert_eq!(snapshot["enemyTeam"]["defuseKit"]["value"], false);
+        assert_eq!(snapshot["enemyTeam"]["alive"]["value"], true);
+        assert_eq!(snapshot["enemyTeam"]["notes"], "estimated from buy pattern");
+        assert_eq!(
+            snapshot["enemyTeam"]["assumptions"][0],
+            "estimated enemy force"
+        );
+        assert_eq!(snapshot["enemyEstimates"]["averageMoney"]["value"], 4500);
+        assert_eq!(
+            snapshot["enemyEstimates"]["averageMoney"]["source"],
+            "manual"
+        );
+        assert_eq!(
+            snapshot["suggestions"][0]["inputs"]["enemyBuyTag"]["value"],
+            "full"
+        );
+        assert_eq!(
+            snapshot["overrides"]["summary"]["localPlayer"]["money"],
+            4200
+        );
     }
 }
