@@ -1,5 +1,9 @@
 //! Engine state, GSI listener lifecycle, session persistence and request handlers.
 
+use crate::capture_runtime::{
+    capture_error_to_protocol, preflight_result, CaptureConfigureParams, CaptureEvent,
+    CaptureHandle,
+};
 use crate::cli::{Cli, ENGINE_NAME, ENGINE_VERSION, PROTOCOL_VERSION};
 use crate::derive::{self, LiveTracker};
 use crate::gsi_runtime::{
@@ -12,7 +16,12 @@ use crate::store::{
     generate_session_id, now_ms, redact_raw_payload, resolve_data_dir, validate_session_id,
     PayloadLogEntry, SessionMeta, SessionStore,
 };
+use gegenschlag_capture::config::CaptureConfig;
+use gegenschlag_capture::obs::ProvisionRequest;
+use gegenschlag_capture::store::encode_data_uri;
+use gegenschlag_capture::CaptureStore;
 use gegenschlag_core::calibration::EconomyModel;
+use gegenschlag_core::capture::GsiFrameSample;
 use gegenschlag_core::loadout::{template_slots, TemplateTier};
 use gegenschlag_core::overrides::{parse_overrides, validate_overrides_value, ManualOverrides};
 use gegenschlag_core::rules::{Side, RULESET_VERSION};
@@ -97,6 +106,12 @@ pub struct Engine {
     pub model_warning: Option<WarningItem>,
     /// Optional retention cap for stored sessions (env seam).
     pub max_sessions: Option<usize>,
+    /// Persisted capture configuration (`<dataDir>/capture.json`).
+    pub capture_config: CaptureConfig,
+    /// Optional nonfatal capture config load warning.
+    pub capture_config_warning: Option<WarningItem>,
+    /// Capture worker handle (OBS display capture provider seam).
+    pub capture: CaptureHandle,
 }
 
 impl Engine {
@@ -168,6 +183,11 @@ impl Engine {
             .ok()
             .and_then(|value| value.trim().parse::<usize>().ok())
             .filter(|value| *value > 0);
+        let (capture_config, capture_config_warning_text) =
+            CaptureConfig::load_or_create(&data_dir);
+        let capture_config_warning = capture_config_warning_text
+            .map(|message| WarningItem::new("CAPTURE_CONFIG_INVALID", message));
+        let capture = CaptureHandle::spawn(data_dir.clone(), capture_config.clone());
 
         let mut engine = Self {
             data_dir,
@@ -190,6 +210,9 @@ impl Engine {
             model,
             model_warning,
             max_sessions,
+            capture_config,
+            capture_config_warning,
+            capture,
         };
         engine.start_initial_listener().await;
         Ok(engine)
@@ -389,7 +412,7 @@ impl Engine {
             "engineVersion": ENGINE_VERSION,
             "protocol": PROTOCOL_VERSION,
             "rulesetVersion": RULESET_VERSION,
-            "features": ["gsi", "sessions", "economy-ledger", "suggestions", "manual-overrides", "vision-stub", "rules-parity", "replay-frames", "enemy-priors", "calibration"],
+            "features": ["gsi", "sessions", "economy-ledger", "suggestions", "manual-overrides", "vision-stub", "rules-parity", "replay-frames", "enemy-priors", "calibration", "obs-capture"],
             "modes": ["live"]
         })
     }
@@ -404,7 +427,11 @@ impl Engine {
         if let Some(warning) = &self.model_warning {
             warnings.push(warning.clone());
         }
+        if let Some(warning) = &self.capture_config_warning {
+            warnings.push(warning.clone());
+        }
         let session = self.session.as_ref().map(|s| s.meta.session_id.clone());
+        let capture_status = serde_json::to_value(self.capture.status()).unwrap_or(Value::Null);
         json!({
             "engineVersion": ENGINE_VERSION,
             "protocol": PROTOCOL_VERSION,
@@ -420,6 +447,7 @@ impl Engine {
                 "maxSessions": self.max_sessions,
             },
             "gsi": gsi_value,
+            "capture": capture_status,
             "session": {
                 "currentSessionId": session,
                 "sessionCount": self.store.list_sessions().len(),
@@ -700,6 +728,8 @@ impl Engine {
 
         let mut deferred_warnings: Vec<WarningItem> = Vec::new();
         let mut session_id_for_latest: Option<String> = None;
+        let mut capture_sample: Option<(String, GsiFrameSample)> = None;
+        let mut capture_transition = false;
         if let Some(session) = self.session.as_mut() {
             let seq = session.meta.payload_count + 1;
             let entry = PayloadLogEntry {
@@ -720,6 +750,18 @@ impl Engine {
                 .tracker
                 .apply_with_rules(&payload.state, &cleaned_raw, &model_rules);
             let transitions = session.tracker.last_events().to_vec();
+            capture_transition = transitions.iter().any(|event| {
+                matches!(
+                    event.code.as_str(),
+                    "round.started"
+                        | "round.phase"
+                        | "round.over"
+                        | "round.recorded"
+                        | "bomb.planted"
+                        | "bomb.defused"
+                        | "half.start"
+                )
+            });
             let now = now_ms();
             session.meta.payload_count = seq;
             session.meta.updated_at_ms = now;
@@ -737,6 +779,17 @@ impl Engine {
                 session.meta.side = Some(side.as_str().to_string());
             }
             session.meta.rounds_seen = session.tracker.rounds_seen.len() as u32;
+            capture_sample = Some((
+                session.meta.session_id.clone(),
+                GsiFrameSample {
+                    seq,
+                    received_at_ms: payload.received_at_ms,
+                    map: session.tracker.map_name.clone(),
+                    round: session.tracker.round_number,
+                    round_phase: session.tracker.round_phase.clone(),
+                    map_phase: session.tracker.map_phase.clone(),
+                },
+            ));
             let meta_clone = session.meta.clone();
             if let Err(err) = self.store.write_meta(&meta_clone) {
                 deferred_warnings.push(WarningItem::new(
@@ -753,6 +806,12 @@ impl Engine {
         }
         for warning in deferred_warnings {
             self.queue_warning(warning);
+        }
+        if let Some((session_id, sample)) = capture_sample {
+            self.capture.update_gsi_sample(&session_id, sample);
+            if capture_transition {
+                self.capture.notify_transition();
+            }
         }
 
         // Rebuild snapshot (coalesced emission happens on throttle tick).
@@ -1010,6 +1069,17 @@ impl Engine {
         if let Some(warning) = &self.model_warning {
             warnings.push(warning.clone());
         }
+        let capture_store = CaptureStore::new(self.data_dir.clone());
+        let capture_frames = match capture_store.list_frames(session_id) {
+            Ok(frames) => frames,
+            Err(err) => {
+                warnings.push(WarningItem::new(
+                    "CAPTURE_MANIFEST_INVALID",
+                    format!("capture frames unavailable for replay: {err}"),
+                ));
+                Vec::new()
+            }
+        };
         let at_ms = meta.last_payload_at_ms.unwrap_or(meta.updated_at_ms);
         let snapshot = build_snapshot(SnapshotInput {
             session_id: &meta.session_id,
@@ -1061,6 +1131,7 @@ impl Engine {
             "frames": derivation.frames,
             "events": derivation.events,
             "rounds": rounds,
+            "captureFrames": capture_frames,
         }))
     }
 
@@ -1211,6 +1282,208 @@ impl Engine {
         }
     }
 
+    /// Take the capture event receiver (once) for forwarding into the protocol loop.
+    pub fn take_capture_event_rx(&mut self) -> Option<tokio::sync::mpsc::Receiver<CaptureEvent>> {
+        self.capture.take_event_rx()
+    }
+
+    /// Process one capture worker event into pending protocol events.
+    pub fn handle_capture_event(&mut self, event: CaptureEvent) {
+        match event {
+            CaptureEvent::Status(status) => {
+                let value = serde_json::to_value(status.as_ref()).unwrap_or(Value::Null);
+                self.push_event("capture.status", value);
+            }
+            CaptureEvent::Frame(frame) => {
+                let value = serde_json::to_value(frame.as_ref()).unwrap_or(Value::Null);
+                self.push_event("capture.frame", value);
+            }
+            CaptureEvent::Warning { code, message } => {
+                self.queue_warning(WarningItem::new(code, message));
+            }
+        }
+    }
+
+    /// Handle `capture.status`.
+    pub fn capture_status_result(&self) -> Value {
+        serde_json::to_value(self.capture.status()).unwrap_or(Value::Null)
+    }
+
+    /// Handle `capture.preflight` (best-effort guard + launch plan info).
+    pub fn capture_preflight_result(&self) -> Value {
+        preflight_result(&self.capture_config, &self.data_dir)
+    }
+
+    /// Handle `capture.configure` (requires stopped capture).
+    pub async fn capture_configure(&mut self, params: Value) -> Result<Value, ProtocolError> {
+        let status = self.capture.status();
+        if status.running || status.connected {
+            return Err(ProtocolError::new(
+                "CAPTURE_ALREADY_RUNNING",
+                "stop capture before changing configuration",
+                None,
+            ));
+        }
+        let parsed: CaptureConfigureParams = serde_json::from_value(params).map_err(|err| {
+            ProtocolError::invalid_request(format!("invalid capture.configure params: {err}"))
+        })?;
+        let candidate = parsed
+            .apply(self.capture_config.clone())
+            .map_err(|err| capture_error_to_protocol(&err))?;
+        candidate
+            .validate()
+            .map_err(|err| capture_error_to_protocol(&err))?;
+        candidate
+            .save(&self.data_dir)
+            .map_err(|err| capture_error_to_protocol(&err))?;
+        let changed = candidate != self.capture_config;
+        let status = self
+            .capture
+            .configure(candidate.clone())
+            .await
+            .map_err(|err| capture_error_to_protocol(&err))?;
+        self.capture_config = candidate;
+        let mut result = serde_json::to_value(&status).unwrap_or(Value::Null);
+        if let Some(obj) = result.as_object_mut() {
+            obj.insert("changed".to_string(), Value::Bool(changed));
+        }
+        Ok(result)
+    }
+
+    /// Handle `capture.start`.
+    pub async fn capture_start(&mut self) -> Result<Value, ProtocolError> {
+        let status = self.capture.status();
+        if status.running || status.connected {
+            return Err(ProtocolError::new(
+                "CAPTURE_ALREADY_RUNNING",
+                "capture is already running; stop capture before starting again",
+                None,
+            ));
+        }
+        let request = ProvisionRequest {
+            config: self.capture_config.clone(),
+            data_dir: self.data_dir.clone(),
+        };
+        let status = self
+            .capture
+            .start(request)
+            .await
+            .map_err(|err| capture_error_to_protocol(&err))?;
+        serde_json::to_value(&status).map_err(|err| ProtocolError::internal(err.to_string()))
+    }
+
+    /// Handle `capture.stop`.
+    pub async fn capture_stop(&mut self) -> Result<Value, ProtocolError> {
+        let status = self
+            .capture
+            .stop()
+            .await
+            .map_err(|err| capture_error_to_protocol(&err))?;
+        serde_json::to_value(&status).map_err(|err| ProtocolError::internal(err.to_string()))
+    }
+
+    /// Handle `capture.screenshot` (on-demand frame).
+    pub async fn capture_screenshot(&mut self) -> Result<Value, ProtocolError> {
+        let frame = self
+            .capture
+            .screenshot()
+            .await
+            .map_err(|err| capture_error_to_protocol(&err))?;
+        serde_json::to_value(&frame).map_err(|err| ProtocolError::internal(err.to_string()))
+    }
+
+    fn resolve_capture_session(&self, session_id: Option<&str>) -> Result<String, ProtocolError> {
+        match session_id {
+            Some(id) => {
+                if !validate_session_id(id) {
+                    return Err(ProtocolError::new(
+                        "SESSION_ID_INVALID",
+                        format!("invalid session id: {id}"),
+                        None,
+                    ));
+                }
+                match self.store.read_meta(id) {
+                    Ok(_) => Ok(id.to_string()),
+                    Err(crate::store::StoreError::SessionNotFound(_)) => Err(ProtocolError::new(
+                        "SESSION_NOT_FOUND",
+                        format!("session not found: {id}"),
+                        None,
+                    )),
+                    Err(err) => Err(ProtocolError::internal(err.to_string())),
+                }
+            }
+            None => self.current_session_id().ok_or_else(|| {
+                ProtocolError::new(
+                    "NO_ACTIVE_SESSION",
+                    "no active GSI session; wait for a GSI payload first",
+                    None,
+                )
+            }),
+        }
+    }
+
+    /// Handle `capture.frames`.
+    pub fn capture_frames(&self, session_id: Option<&str>) -> Result<Value, ProtocolError> {
+        let sid = self.resolve_capture_session(session_id)?;
+        let store = CaptureStore::new(self.data_dir.clone());
+        let frames = store
+            .list_frames(&sid)
+            .map_err(|err| capture_error_to_protocol(&err))?;
+        Ok(json!({
+            "sessionId": sid,
+            "count": frames.len(),
+            "frames": frames,
+        }))
+    }
+
+    /// Handle `capture.frame.get`.
+    pub fn capture_frame_get(&self, params: &Value) -> Result<Value, ProtocolError> {
+        let frame_id = match params.get("frameId") {
+            Some(Value::Number(n)) => n.as_u64().ok_or_else(|| {
+                ProtocolError::invalid_request("frameId must be a non-negative integer")
+            })?,
+            Some(Value::String(s)) => s.parse::<u64>().map_err(|_| {
+                ProtocolError::invalid_request("frameId must be a non-negative integer")
+            })?,
+            _ => return Err(ProtocolError::invalid_request("frameId is required")),
+        };
+        let session_id = match params.get("sessionId") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(s)) => Some(s.as_str()),
+            Some(_) => return Err(ProtocolError::invalid_request("sessionId must be a string")),
+        };
+        let include_image = match params.get("includeImage") {
+            None | Some(Value::Null) => false,
+            Some(Value::Bool(b)) => *b,
+            Some(_) => {
+                return Err(ProtocolError::invalid_request(
+                    "includeImage must be a boolean",
+                ))
+            }
+        };
+        let sid = self.resolve_capture_session(session_id)?;
+        let store = CaptureStore::new(self.data_dir.clone());
+        let (record, bytes_opt) = if include_image {
+            let (record, bytes) = store
+                .get_frame_with_bytes(&sid, frame_id)
+                .map_err(|err| capture_error_to_protocol(&err))?;
+            (record, Some(bytes))
+        } else {
+            let record = store
+                .get_frame(&sid, frame_id)
+                .map_err(|err| capture_error_to_protocol(&err))?;
+            (record, None)
+        };
+        let mut value = serde_json::to_value(&record).unwrap_or(Value::Null);
+        if let (Some(bytes), Some(obj)) = (bytes_opt, value.as_object_mut()) {
+            obj.insert(
+                "imageData".to_string(),
+                Value::String(encode_data_uri(&record.format, &bytes)),
+            );
+        }
+        Ok(value)
+    }
+
     /// Stop listener cleanly.
     pub async fn shutdown(&mut self) {
         if let Some(listener) = self.listener.take() {
@@ -1218,6 +1491,7 @@ impl Engine {
                 let _ = listener.stop().await;
             }
         }
+        self.capture.shutdown().await;
     }
 
     /// Snapshot throttle tick interval.

@@ -5,7 +5,8 @@ See [`NOTICE`](NOTICE) for full provenance and attribution.
 | Component | Source | License | Usage |
 | --- | --- | --- | --- |
 | `gegenschlag-gsi` | adapted from `ccc007ccc/cs2-gsi` / `k0vaclanker/cs2-gsi` @ `e8dc5b3` | MIT OR Apache-2.0 | GSI model, listener, cfg writer, Steam discovery |
-| Rust crates | crates.io, exact pins in `Cargo.lock` | per-crate | see `Cargo.lock` |
+| OBS Studio 33.0.3 + obs-websocket 5.7.6 | `obsproject/obs-studio` (external program, not bundled/linked) | GPL-2.0 | local display-capture service over obs-websocket v5; user-installed |
+| Rust crates | crates.io, exact pins in `Cargo.lock` | per-crate | see `Cargo.lock` (adds `base64 =0.22.1`, `sha1 =0.10.7`, `sha2 =0.10.9` for local WebSocket/auth) |
 
 Upstream license texts for `gegenschlag-gsi` are kept alongside the crate:
 `crates/gegenschlag-gsi/LICENSE-MIT` and

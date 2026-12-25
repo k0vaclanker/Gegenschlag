@@ -1,5 +1,6 @@
 //! NDJSON stdio protocol v0 server and transport framing.
 
+use crate::capture_runtime::CaptureEvent;
 use crate::engine::{Engine, PendingEvent};
 use gegenschlag_gsi::RawGsiPayload;
 use serde_json::{json, Value};
@@ -58,6 +59,7 @@ impl ProtocolError {
 enum LoopMsg {
     Line(String),
     Payload(Box<RawGsiPayload>),
+    Capture(Box<CaptureEvent>),
     Eof,
     Signal,
 }
@@ -211,6 +213,17 @@ async fn handle_line(engine: &mut Engine, line: &str) -> bool {
         },
         "rules.get" => Ok(engine.rules_get_result()),
         "vision.status" => Ok(Engine::vision_status_result()),
+        "capture.status" => Ok(engine.capture_status_result()),
+        "capture.preflight" => Ok(engine.capture_preflight_result()),
+        "capture.configure" => engine.capture_configure(params).await,
+        "capture.start" => engine.capture_start().await,
+        "capture.stop" => engine.capture_stop().await,
+        "capture.screenshot" => engine.capture_screenshot().await,
+        "capture.frames" => match optional_session_id(&params) {
+            Ok(session) => engine.capture_frames(session),
+            Err(err) => Err(err),
+        },
+        "capture.frame.get" => engine.capture_frame_get(&params),
         "shutdown" => {
             shutdown = true;
             Ok(json!({"shuttingDown": true}))
@@ -275,6 +288,18 @@ pub async fn run_stdio(engine: &mut Engine) -> i32 {
         });
     }
 
+    // Forward capture worker events into the common loop channel.
+    if let Some(mut capture_rx) = engine.take_capture_event_rx() {
+        let capture_tx = tx.clone();
+        tokio::spawn(async move {
+            while let Some(event) = capture_rx.recv().await {
+                if capture_tx.send(LoopMsg::Capture(Box::new(event))).is_err() {
+                    break;
+                }
+            }
+        });
+    }
+
     // Stdin line reader.
     let stdin_tx = tx.clone();
     tokio::spawn(async move {
@@ -324,6 +349,10 @@ pub async fn run_stdio(engine: &mut Engine) -> i32 {
                     }
                     Some(LoopMsg::Payload(payload)) => {
                         engine.process_payload(*payload);
+                        drain_events(engine);
+                    }
+                    Some(LoopMsg::Capture(event)) => {
+                        engine.handle_capture_event(*event);
                         drain_events(engine);
                     }
                     Some(LoopMsg::Signal) | Some(LoopMsg::Eof) | None => {
@@ -402,6 +431,11 @@ pub fn validate_protocol_fixture() -> Result<usize, String> {
 /// Validate the published slice-2 protocol fixture JSONL.
 pub fn validate_protocol_fixture_slice2() -> Result<usize, String> {
     validate_protocol_fixture_file("slice2.jsonl")
+}
+
+/// Validate the published slice-3 (OBS capture) protocol fixture JSONL.
+pub fn validate_protocol_fixture_slice3() -> Result<usize, String> {
+    validate_protocol_fixture_file("slice3.jsonl")
 }
 
 #[cfg(test)]
@@ -530,6 +564,76 @@ mod tests {
                 "slice2 missing event {required}"
             );
         }
+    }
+
+    #[test]
+    fn protocol_fixture_slice3_covers_capture_contract() {
+        let count = validate_protocol_fixture_slice3().unwrap();
+        assert!(
+            count >= 10,
+            "slice3 fixture should include capture transcript"
+        );
+        let path = format!(
+            "{}/../../fixtures/protocol/slice3.jsonl",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let text = std::fs::read_to_string(path).unwrap();
+        let messages: Vec<Value> = text
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .map(|line| serde_json::from_str::<Value>(line).unwrap())
+            .collect();
+        let hello = messages
+            .iter()
+            .find(|line| line["dir"] == "s2c" && line["msg"]["id"] == 1)
+            .unwrap();
+        let features = hello["msg"]["result"]["features"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>();
+        assert!(features.contains(&"obs-capture"));
+        let mut methods = Vec::new();
+        let mut events = Vec::new();
+        for line in &messages {
+            if line["dir"] == "c2s" {
+                if let Some(method) = line["msg"]["method"].as_str() {
+                    methods.push(method.to_string());
+                }
+            } else if let Some(event) = line["msg"]["event"].as_str() {
+                events.push(event.to_string());
+            }
+        }
+        for required in [
+            "capture.status",
+            "capture.preflight",
+            "capture.configure",
+            "capture.start",
+            "capture.screenshot",
+            "capture.frames",
+            "capture.frame.get",
+            "capture.stop",
+        ] {
+            assert!(
+                methods.iter().any(|m| m == required),
+                "slice3 missing method {required}"
+            );
+        }
+        assert!(events.iter().any(|e| e == "capture.status"));
+        assert!(events.iter().any(|e| e == "capture.frame"));
+        let frame = messages
+            .iter()
+            .find(|line| line["dir"] == "s2c" && line["msg"]["id"] == 6)
+            .unwrap();
+        assert_eq!(frame["msg"]["result"]["frameId"], 1);
+        assert!(frame["msg"]["result"]["correlation"]["deltaMs"].is_i64());
+        assert_eq!(
+            frame["msg"]["result"]["correlation"]["matchQuality"],
+            "within_tolerance"
+        );
+        assert_eq!(frame["msg"]["result"]["sourceKind"], "xshm_input");
+        assert_eq!(frame["msg"]["result"]["roi"]["width"], 1920);
     }
 
     #[test]

@@ -9,23 +9,26 @@ HTTP listener, persists raw sessions under a local data directory, derives
 transparent live economy state with explicit provenance/unknowns, and speaks
 newline-delimited JSON over stdio (`protocol: 0`, unstable).
 
-> Status: slice 2 economy depth (full versioned rules/prices + parity fixture
-> and calibration overlay seam, per-round/player ledger/history, deterministic
-> replay frames/events, actual-vs-affordability loadout metrics, real
-> buy/force/drop suggestions and calibrated enemy priors, hardened `gsi.json`
-> permissions). The protocol is intentionally malleable; there is no
-> backwards-compatibility promise yet.
+> Status: slice 3 OBS display-capture baseline (slice 2 economy depth plus an
+> additive clean OBS Studio display-capture subsystem: obs-websocket v5
+> controller/provider, timed/on-demand/transition screenshots, per-session
+> atomic frame manifest/correlation with GSI payloads, best-effort
+> clean-game/HLAE preflight, protocol methods/events and mock validation; see
+> [`docs/obs-capture.md`](docs/obs-capture.md)). The protocol is intentionally
+> malleable; there is no backwards-compatibility promise yet.
 
 ## Workspace
 
 ```text
 crates/
   gegenschlag-gsi/     # adapted cs2-gsi model/listener/cfg/steam (MIT OR Apache-2.0 attribution)
-  gegenschlag-core/    # pure versioned rules/prices/calibration/parity, ledger, loadout, overrides, suggestions, vision stubs
-  gegenschlag-engine/  # binary `gegenschlag-engine`: CLI, session store, derivation/replay, NDJSON protocol
+  gegenschlag-core/    # pure versioned rules/prices/calibration/parity, ledger, loadout, overrides, suggestions, vision stubs, frame/correlation types
+  gegenschlag-capture/ # clean OBS Studio display-capture controller/provider (obs-websocket v5), frame store, HLAE preflight guard, mock server
+  gegenschlag-engine/  # binary `gegenschlag-engine`: CLI, session store, derivation/replay, capture worker, NDJSON protocol
 docs/
-  protocol.md          # NDJSON stdio protocol v0 contract + snapshot/override/replay/calibration schemas
+  protocol.md          # NDJSON stdio protocol v0 contract + snapshot/override/replay/calibration/capture schemas
   rules.md             # versioned ruleset, prices, templates, parity fixture and calibration notes
+  obs-capture.md       # OBS 33.0.3 display capture architecture/runbook/research/validation checklist
 fixtures/
   gsi/                 # synthetic GSI payloads/sequences (no real players/tokens)
   parity/              # anonymized compact demo-corpus parity fixture (no raw demos/player data)
@@ -60,7 +63,13 @@ messages only and logs go to stderr.
   constant-time comparison. Tokens are never logged, returned over the
   protocol or persisted in session payload logs.
 - No hidden network access, no control port, no game memory/hooks/input
-  simulation.
+  simulation. Capture uses OBS Studio (external GPL-2.0 process, not linked or
+  bundled) display capture over a loopback-only obs-websocket v5 client; OBS
+  Game Capture/Window Capture and HLAE/injection are never used. The clean-game
+  HLAE preflight is best-effort only (not an anti-cheat/VAC guarantee). Capture
+  config (`capture.json`, OBS WebSocket password) is hardened `0600` on Unix;
+  the password is never logged/returned/placed in OBS argv. Captured frames are
+  local-only under session dirs, capped by `maxFrames`.
 - Raw GSI payloads, sessions, manual overrides and snapshots are persisted
   locally under the selected data directory; `<dataDir>/gsi.json` is hardened
   to owner-only `0600` on Unix.
@@ -80,6 +89,18 @@ fork + published `mnn-runtime` 0.1.0 with the pinned prebuilt MNN 3.6.1 archive
 `k0vaclanker/ocr-rs` fork/Hugging Face source repos and are not committed here.
 Run `scripts/ocr/validate-ocr.sh --quick --with-screenshots` for the quick
 baseline + reference-screenshot smoke check.
+
+## OBS capture validation
+
+OBS Studio is not bundled/downloaded. Target pin is OBS Studio **33.0.3** with
+bundled **obs-websocket 5.7.6**; Linux managed mode isolates config via
+`<dataDir>/obs/config`, Windows managed mode expects a writable portable OBS
+root (`--portable`). Local validation runs end-to-end against the in-process
+mock obs-websocket v5 server (`gegenschlag_capture::mock::MockObsServer`) in
+unit/integration tests; the official OBS 33.0.3 Ubuntu 26.04 `.deb` binary
+requires x86-64-v3 (AVX2) and could not execute on the local Ivy Bridge dev
+host, so real OBS/CS2/Windows-VAC validation remains a documented checklist in
+[`docs/obs-capture.md`](docs/obs-capture.md).
 
 ## License
 

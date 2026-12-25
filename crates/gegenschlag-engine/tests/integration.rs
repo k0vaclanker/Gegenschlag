@@ -1321,3 +1321,355 @@ fn slice2_calibration_overlay_and_manual_override_feedthrough() {
     let (code2, stderr2, _history2) = engine2.finish();
     assert_eq!(code2, 0, "stderr2: {stderr2}");
 }
+
+#[test]
+fn capture_obs_mock_end_to_end_correlation_retention_replay_and_timed_capture() {
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+        .unwrap();
+    let password = "capture-test-pw";
+    let mock = rt
+        .block_on(gegenschlag_capture::mock::MockObsServer::start(password))
+        .unwrap();
+    let mock_port = mock.port();
+    let expected_kind = if cfg!(windows) {
+        "monitor_capture"
+    } else {
+        "xshm_input"
+    };
+
+    let tmp = TempDir::new().unwrap();
+    let cfg_dir = tmp.path().join("cfg");
+    let mut engine = EngineProcess::spawn(&data_args(&tmp, true));
+    let (_configured, port, _bound) = configure_cfg(&mut engine, &cfg_dir);
+
+    let status = engine.send_request("engine.status", json!({}));
+    assert_eq!(status["result"]["capture"]["provider"], "obs-websocket-v5");
+    assert_eq!(status["result"]["capture"]["running"], false);
+
+    let preflight = engine.send_request("capture.preflight", json!({}));
+    assert_eq!(preflight["ok"], true, "{preflight}");
+    assert_eq!(preflight["result"]["bestEffort"], true);
+    assert!(!preflight["result"]["limitations"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+    assert_eq!(preflight["result"]["launchMode"], "managed");
+    assert_eq!(
+        preflight["result"]["webSocketEndpoint"],
+        json!("ws://127.0.0.1:4460")
+    );
+
+    let configured = engine.send_request(
+        "capture.configure",
+        json!({
+            "launchMode": "existing",
+            "obsWebSocketPort": mock_port,
+            "webSocketPassword": password,
+            "intervalMs": 60000,
+            "captureOnTransitions": false,
+            "imageFormat": "png",
+            "imageWidth": 64,
+            "imageCompressionQuality": 80,
+            "skewToleranceMs": 5000,
+            "maxFrames": 2,
+            "requireCleanGame": true
+        }),
+    );
+    assert_eq!(configured["ok"], true, "configure: {configured}");
+    assert_eq!(configured["result"]["changed"], true);
+    assert_eq!(configured["result"]["running"], false);
+    assert_eq!(configured["result"]["launchMode"], "existing");
+    assert_eq!(configured["result"]["sourceKind"], expected_kind);
+    assert_eq!(
+        configured["result"]["obsWebSocketEndpoint"],
+        json!(format!("ws://127.0.0.1:{mock_port}"))
+    );
+    assert_eq!(configured["result"]["captureMethod"], "obs-display-capture");
+    assert_eq!(configured["result"]["safety"]["displayCaptureOnly"], true);
+    assert_eq!(configured["result"]["safety"]["gameInjection"], false);
+    assert_eq!(configured["result"]["safety"]["hlaeIntegration"], false);
+    assert!(
+        !configured.to_string().contains(password),
+        "password leaked in configure response"
+    );
+    let capture_json = tmp.path().join("data/capture.json");
+    let capture_json_text = std::fs::read_to_string(&capture_json).unwrap();
+    assert!(
+        capture_json_text.contains(password),
+        "local capture.json keeps password"
+    );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(&capture_json)
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(mode, 0o600);
+    }
+
+    let started = engine.send_request("capture.start", json!({}));
+    assert_eq!(started["ok"], true, "start: {started}");
+    assert_eq!(started["result"]["state"], "running");
+    assert_eq!(started["result"]["running"], true);
+    assert_eq!(started["result"]["connected"], true);
+    assert_eq!(started["result"]["obsRunning"], true);
+    assert_eq!(started["result"]["obsVersion"], "33.0.3");
+    assert_eq!(started["result"]["obsWebSocketVersion"], "5.7.6");
+    assert_eq!(started["result"]["sourceKind"], expected_kind);
+    assert_eq!(started["result"]["sceneName"], "GegenschlagCapture");
+    assert_eq!(started["result"]["sourceName"], "GegenschlagDisplay");
+    assert_eq!(started["result"]["profileName"], "GegenschlagCapture");
+    assert_eq!(started["result"]["collectionName"], "GegenschlagCapture");
+    assert_eq!(started["result"]["guard"]["bestEffort"], true);
+    assert!(!started.to_string().contains(password));
+    let start_event = engine.wait_for_event_where("capture.status", Duration::from_secs(3), |e| {
+        e["params"]["running"] == true
+    });
+    assert_eq!(start_event["params"]["connected"], true);
+
+    // Manual screenshot before any GSI payload/session is explicit.
+    let no_session = engine.send_request("capture.screenshot", json!({}));
+    assert_eq!(no_session["ok"], false);
+    assert_eq!(no_session["error"]["code"], "NO_ACTIVE_SESSION");
+
+    // Feed a GSI fixture to create the active session and context sample.
+    assert_eq!(post_json(port, &fixture_value("live_player")), 200);
+    let snapshot = wait_for_snapshot(&mut engine, |snap| {
+        snap["localPlayer"]["name"]["value"] == "alice"
+    });
+    let session_id = snapshot["sessionId"].as_str().unwrap().to_string();
+
+    let shot = engine.send_request("capture.screenshot", json!({}));
+    assert_eq!(shot["ok"], true, "screenshot: {shot}");
+    let frame = &shot["result"];
+    assert_eq!(frame["frameId"], 1);
+    assert_eq!(frame["sessionId"], session_id);
+    assert_eq!(frame["trigger"], "manual");
+    assert_eq!(frame["sourceName"], "GegenschlagDisplay");
+    assert_eq!(frame["sourceKind"], expected_kind);
+    assert_eq!(frame["width"], 1);
+    assert_eq!(frame["height"], 1);
+    assert_eq!(frame["format"], "png");
+    assert_eq!(frame["roi"]["width"], 1);
+    assert_eq!(frame["roi"]["height"], 1);
+    assert_eq!(frame["filePath"], "capture/frames/frame-00000001.png");
+    assert_eq!(frame["correlation"]["sessionId"], session_id);
+    assert_eq!(frame["correlation"]["payloadSeq"], 1);
+    assert_eq!(frame["correlation"]["map"], "de_dust2");
+    assert_eq!(frame["correlation"]["round"], 5);
+    assert_eq!(frame["correlation"]["skewToleranceMs"], 5000);
+    assert_eq!(frame["correlation"]["withinTolerance"], true);
+    assert_eq!(frame["correlation"]["matchQuality"], "within_tolerance");
+    assert!(frame["correlation"]["deltaMs"].is_i64());
+    assert!(frame["capturedAtMs"].is_u64());
+    assert!(frame["requestedAtMs"].is_u64());
+    assert!(frame["responseAtMs"].is_u64());
+    assert!(!frame.to_string().contains(password));
+
+    let frame_event = engine.wait_for_event_where("capture.frame", Duration::from_secs(3), |e| {
+        e["params"]["frameId"] == 1
+    });
+    assert_eq!(frame_event["params"]["trigger"], "manual");
+    assert_eq!(frame_event["params"]["correlation"]["payloadSeq"], 1);
+
+    let session_dir = tmp.path().join("data/sessions").join(&session_id);
+    assert!(session_dir
+        .join("capture/frames/frame-00000001.png")
+        .is_file());
+    let manifest_path = session_dir.join("capture/manifest.json");
+    let manifest: Value =
+        serde_json::from_str(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap();
+    assert_eq!(manifest["format"], 0);
+    assert_eq!(manifest["sessionId"], session_id);
+    assert_eq!(manifest["frames"].as_array().unwrap().len(), 1);
+    assert_eq!(manifest["frames"][0]["frameId"], 1);
+
+    let frames = engine.send_request("capture.frames", json!({}));
+    assert_eq!(frames["ok"], true, "{frames}");
+    assert_eq!(frames["result"]["sessionId"], session_id);
+    assert_eq!(frames["result"]["count"], 1);
+    assert_eq!(frames["result"]["frames"][0]["frameId"], 1);
+    let frames_explicit = engine.send_request("capture.frames", json!({"sessionId": session_id}));
+    assert_eq!(frames_explicit["result"]["count"], 1);
+
+    let frame_get = engine.send_request(
+        "capture.frame.get",
+        json!({"sessionId": session_id, "frameId": 1, "includeImage": true}),
+    );
+    assert_eq!(frame_get["ok"], true, "{frame_get}");
+    assert_eq!(frame_get["result"]["frameId"], 1);
+    let image_data = frame_get["result"]["imageData"].as_str().unwrap();
+    assert!(image_data.starts_with("data:image/png;base64,"));
+    assert!(!frame_get.to_string().contains(password));
+    let frame_meta = engine.send_request(
+        "capture.frame.get",
+        json!({"frameId": 1, "includeImage": false}),
+    );
+    assert_eq!(frame_meta["ok"], true);
+    assert!(frame_meta["result"].get("imageData").is_none());
+
+    let replay = engine.send_request("session.replay", json!({"sessionId": session_id}));
+    assert_eq!(replay["ok"], true, "{replay}");
+    assert_eq!(
+        replay["result"]["captureFrames"].as_array().unwrap().len(),
+        1
+    );
+    assert_eq!(replay["result"]["captureFrames"][0]["frameId"], 1);
+
+    // Configure while running is rejected explicitly.
+    let busy = engine.send_request("capture.configure", json!({"intervalMs": 1000}));
+    assert_eq!(busy["ok"], false);
+    assert_eq!(busy["error"]["code"], "CAPTURE_ALREADY_RUNNING");
+
+    // Retention cap maxFrames=2 evicts the oldest frame/file.
+    let shot2 = engine.send_request("capture.screenshot", json!({}));
+    assert_eq!(shot2["ok"], true, "{shot2}");
+    assert_eq!(shot2["result"]["frameId"], 2);
+    let shot3 = engine.send_request("capture.screenshot", json!({}));
+    assert_eq!(shot3["ok"], true, "{shot3}");
+    assert_eq!(shot3["result"]["frameId"], 3);
+    assert!(!session_dir
+        .join("capture/frames/frame-00000001.png")
+        .exists());
+    assert!(session_dir
+        .join("capture/frames/frame-00000003.png")
+        .is_file());
+    let frames_after = engine.send_request("capture.frames", json!({}));
+    assert_eq!(frames_after["result"]["count"], 2);
+    let ids: Vec<u64> = frames_after["result"]["frames"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["frameId"].as_u64().unwrap())
+        .collect();
+    assert_eq!(ids, vec![2, 3]);
+    let missing = engine.send_request("capture.frame.get", json!({"frameId": 1}));
+    assert_eq!(missing["ok"], false);
+    assert_eq!(missing["error"]["code"], "FRAME_NOT_FOUND");
+    let status = engine.send_request("capture.status", json!({}));
+    assert_eq!(status["result"]["framesCaptured"], 3);
+    assert_eq!(status["result"]["framesEvicted"], 1);
+    assert_eq!(status["result"]["lastFrame"]["frameId"], 3);
+
+    let stopped = engine.send_request("capture.stop", json!({}));
+    assert_eq!(stopped["ok"], true, "{stopped}");
+    assert_eq!(stopped["result"]["state"], "stopped");
+    assert_eq!(stopped["result"]["running"], false);
+    assert_eq!(stopped["result"]["connected"], false);
+    let _ = engine.wait_for_event_where("capture.status", Duration::from_secs(3), |e| {
+        e["params"]["running"] == false
+    });
+    let not_running = engine.send_request("capture.screenshot", json!({}));
+    assert_eq!(not_running["ok"], false);
+    assert_eq!(not_running["error"]["code"], "CAPTURE_NOT_RUNNING");
+
+    // Timed low-rate capture end-to-end (250 ms interval).
+    let reconfigured = engine.send_request(
+        "capture.configure",
+        json!({
+            "intervalMs": 250,
+            "captureOnTransitions": false,
+            "maxFrames": 5
+        }),
+    );
+    assert_eq!(reconfigured["ok"], true, "{reconfigured}");
+    let restarted = engine.send_request("capture.start", json!({}));
+    assert_eq!(restarted["ok"], true, "restart: {restarted}");
+    let timed_event = engine.wait_for_event_where("capture.frame", Duration::from_secs(4), |e| {
+        e["params"]["trigger"] == "timed"
+    });
+    assert_eq!(timed_event["params"]["correlation"]["payloadSeq"], 1);
+    assert_eq!(
+        timed_event["params"]["correlation"]["withinTolerance"],
+        true
+    );
+    let stopped2 = engine.send_request("capture.stop", json!({}));
+    assert_eq!(stopped2["ok"], true);
+    let _ = engine.wait_for_event_where("capture.status", Duration::from_secs(3), |e| {
+        e["params"]["running"] == false
+    });
+
+    let (code, stderr, history) = engine.finish();
+    assert_eq!(code, 0, "stderr: {stderr}");
+    assert!(
+        !stderr.contains(password),
+        "capture password leaked to stderr"
+    );
+    let hist_text = serde_json::to_string(&history).unwrap();
+    assert!(
+        !hist_text.contains(password),
+        "capture password leaked to stdout protocol"
+    );
+    drop(mock);
+    rt.shutdown_background();
+}
+
+#[test]
+fn capture_auth_failure_is_coded_and_never_leaks_password() {
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+        .unwrap();
+    let right_password = "right-pw";
+    let wrong_password = "wrong-capture-pw";
+    let mock = rt
+        .block_on(gegenschlag_capture::mock::MockObsServer::start(
+            right_password,
+        ))
+        .unwrap();
+    let mock_port = mock.port();
+
+    let tmp = TempDir::new().unwrap();
+    let mut engine = EngineProcess::spawn(&data_args(&tmp, true));
+    let configured = engine.send_request(
+        "capture.configure",
+        json!({
+            "launchMode": "existing",
+            "obsWebSocketPort": mock_port,
+            "webSocketPassword": wrong_password,
+            "requestTimeoutMs": 1000,
+            "startTimeoutMs": 2000
+        }),
+    );
+    assert_eq!(configured["ok"], true, "{configured}");
+    let started = engine.send_request("capture.start", json!({}));
+    assert_eq!(started["ok"], false);
+    assert_eq!(started["error"]["code"], "CAPTURE_OBS_AUTH_FAILED");
+    assert!(!started.to_string().contains(wrong_password));
+    let status = engine.send_request("capture.status", json!({}));
+    assert_eq!(status["result"]["state"], "error");
+    assert_eq!(status["result"]["running"], false);
+    assert_eq!(status["result"]["connected"], false);
+    assert!(status["result"]["lastError"]
+        .as_str()
+        .unwrap()
+        .contains("authentication failed"));
+    assert!(!status.to_string().contains(wrong_password));
+    let warning = engine.wait_for_event_where("warning", Duration::from_secs(3), |e| {
+        e["params"]["code"] == "CAPTURE_OBS_AUTH_FAILED"
+    });
+    assert!(!warning.to_string().contains(wrong_password));
+    let screenshot = engine.send_request("capture.screenshot", json!({}));
+    assert_eq!(screenshot["ok"], false);
+    assert_eq!(screenshot["error"]["code"], "CAPTURE_NOT_RUNNING");
+
+    let (code, stderr, history) = engine.finish();
+    assert_eq!(code, 0, "stderr: {stderr}");
+    assert!(
+        !stderr.contains(wrong_password),
+        "password leaked to stderr"
+    );
+    let hist_text = serde_json::to_string(&history).unwrap();
+    assert!(
+        !hist_text.contains(wrong_password),
+        "password leaked to stdout protocol"
+    );
+    drop(mock);
+    rt.shutdown_background();
+}

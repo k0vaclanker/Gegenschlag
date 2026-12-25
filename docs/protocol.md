@@ -1,15 +1,17 @@
 # Gegenschlag engine NDJSON protocol v0 (unstable)
 
-Status: **slice 2 contract, protocol `0`, intentionally malleable.** No
-backwards compatibility is promised; engine and DemoLab update together at
-relay checkpoints. Keep field additions additive where practical and record
-breaking changes in this file/commit messages. Slice 2 extends the slice-1
-contract additively: full per-round/player ledger history, deterministic
-replay frames/events, loadout actual-vs-affordability classification, real
-buy/force/drop suggestions, calibrated enemy priors, data-driven calibration
-overlay and parity fixtures. Slice-1 fixture [`slice1.jsonl`](../fixtures/protocol/slice1.jsonl)
-remains as the historical checkpoint; slice-2 transcript lives in
-[`slice2.jsonl`](../fixtures/protocol/slice2.jsonl).
+Status: **slice 3 (OBS display capture) contract, protocol `0`, intentionally
+malleable.** No backwards compatibility is promised; engine and DemoLab update
+together at relay checkpoints. Keep field additions additive where practical
+and record breaking changes in this file/commit messages. Slice 3 extends the
+slice-2 contract additively with a clean OBS Studio display-capture subsystem
+(capture status/preflight/configure/start/stop/screenshot/frames/frame.get,
+capture status/frame events, `engine.status.capture`,
+`session.replay.captureFrames`); see [`obs-capture.md`](obs-capture.md) for
+architecture/runbook/research. Slice-1 fixture [`slice1.jsonl`](../fixtures/protocol/slice1.jsonl)
+remains the historical checkpoint; slice-2 transcript is
+[`slice2.jsonl`](../fixtures/protocol/slice2.jsonl); slice-3 capture transcript
+is [`slice3.jsonl`](../fixtures/protocol/slice3.jsonl).
 
 This document is the authoritative contract for `gegenschlag-engine`'s
 stdio protocol, the `EconomySnapshot` shape, manual override schema and the
@@ -64,6 +66,28 @@ Failure:
 | `SESSION_ID_INVALID` | `sessionId` failed safe-ID validation |
 | `INTERNAL_ERROR` | Unexpected engine failure |
 | `NOT_SUPPORTED` | Method/feature intentionally unavailable in this slice |
+| `CAPTURE_CONFIG_INVALID` | Invalid capture configuration/params |
+| `CAPTURE_ALREADY_RUNNING` | `capture.start`/`capture.configure` requested while capture is running/connected |
+| `CAPTURE_HLAE_DETECTED` | Clean-game preflight detected known HLAE markers and `requireCleanGame` is true |
+| `CAPTURE_OBS_NOT_FOUND` | Managed-mode OBS executable could not be resolved |
+| `CAPTURE_OBS_CONFIG_FAILED` | Isolated OBS config directory/files could not be prepared/written |
+| `CAPTURE_OBS_LAUNCH_FAILED` | Managed OBS process failed to spawn/exit during startup |
+| `CAPTURE_OBS_CONNECT_FAILED` | OBS WebSocket connect/Hello/Identified failed |
+| `CAPTURE_OBS_AUTH_FAILED` | OBS WebSocket authentication failed/missing password |
+| `CAPTURE_OBS_PROTOCOL_ERROR` | OBS WebSocket protocol/timeout error |
+| `CAPTURE_OBS_REQUEST_FAILED` | OBS rejected a WebSocket request (request status code/comment in details) |
+| `CAPTURE_UNSAFE_SOURCE` | Existing/configured OBS source kind is not an allowed display-capture kind (e.g. `game_capture`) |
+| `CAPTURE_DISPLAY_NOT_FOUND` | Configured `displayIndex` not available/enabled in OBS |
+| `CAPTURE_FORMAT_UNSUPPORTED` | Configured image format not supported by OBS |
+| `CAPTURE_PLATFORM_UNSUPPORTED` | Managed launch unsupported on this platform (macOS in this slice) |
+| `CAPTURE_NOT_RUNNING` | Capture not started/connected |
+| `NO_ACTIVE_SESSION` | On-demand/frame query needs an active GSI session (or explicit existing `sessionId`) |
+| `CAPTURE_SCREENSHOT_FAILED` | Screenshot request failed/malformed |
+| `CAPTURE_IMAGE_INVALID` | Returned screenshot bytes invalid/undecodable/dimension parse failed |
+| `CAPTURE_STORE_FAILED` | Frame file/manifest storage failure |
+| `FRAME_NOT_FOUND` | Requested capture `frameId` not in the session manifest |
+| `FRAME_FILE_MISSING` | Manifest entry exists but frame file unreadable/missing |
+| `CAPTURE_IO_FAILED` | Underlying capture I/O failure |
 
 ### Events
 
@@ -76,11 +100,16 @@ Asynchronous push messages have no `id`:
 - `seq` is a global monotonically increasing event counter (starts at 1).
 - `params` is the event payload.
 - Events emitted in slice 1: `gsi.status`, `economy.snapshot`, `warning`.
+- Slice 3 additive events: `capture.status` (params = `CaptureStatus`, emitted on
+  start/stop/configure/error state changes) and `capture.frame` (params =
+  `FrameRecord`, emitted for each persisted frame). Capture warnings/errors use
+  the existing `warning` event with `CAPTURE_*`/`OBS_*` codes; warning messages
+  never contain passwords/tokens.
 - `economy.snapshot` and `gsi.status` are coalesced/throttled (snapshots at
   most ~5 Hz / 200 ms window on payload activity; manual changes are applied
   immediately to pull state and emitted on the same throttled stream). UI
   should render the latest event and can also pull with `economy.getState`.
-- `warning` params: `{"code": "GSI_CFG_RESTART_NEEDED"|"GSI_AUTH_REJECTED"|"GSI_MALFORMED_PAYLOAD"|"GSI_BIND_FAILED"|"SESSION_STORE_DROPPED"|..., "message": "...", "details": {...}?}`. Nonfatal; never contains tokens/secrets.
+- `warning` params: `{"code": "GSI_CFG_RESTART_NEEDED"|"GSI_AUTH_REJECTED"|"GSI_MALFORMED_PAYLOAD"|"GSI_BIND_FAILED"|"SESSION_STORE_DROPPED"|"CAPTURE_HLAE_DETECTED"|"CAPTURE_OBS_AUTH_FAILED"|"CAPTURE_MANIFEST_RECOVERED"|"OBS_VERSION_UNEXPECTED"|..., "message": "...", "details": {...}?}`. Nonfatal; never contains tokens/secrets/passwords.
 
 ## 2. Handshake and methods
 
@@ -96,7 +125,7 @@ Result:
   "engineVersion": "0.1.0",
   "protocol": 0,
   "rulesetVersion": "cs2-2025.12",
-  "features": ["gsi", "sessions", "economy-ledger", "suggestions", "manual-overrides", "vision-stub", "rules-parity", "replay-frames", "enemy-priors", "calibration"],
+  "features": ["gsi", "sessions", "economy-ledger", "suggestions", "manual-overrides", "vision-stub", "rules-parity", "replay-frames", "enemy-priors", "calibration", "obs-capture"],
   "modes": ["live"]
 }
 ```
@@ -114,11 +143,13 @@ Params `{}`. Result:
   "calibration": {"version": "calibration-2025.12", "source": "builtin", "rulesetVersion": "cs2-2025.12", "priceTableVersion": "cs2-prices-2025.12"},
   "retention": {"maxSessions": null},
   "gsi": { "...": "GsiStatus, see below" },
+  "capture": { "...": "CaptureStatus, see capture.status below" },
   "session": {"currentSessionId": "20261225T101500000Z-ab12cd", "sessionCount": 3},
   "warnings": [{"code": "GSI_CFG_RESTART_NEEDED", "message": "Restart CS2 to load the GSI config"}]
 }
 ```
 
+`engine.status.capture` is the same object as `capture.status` (additive slice 3).
 `retention.maxSessions` is `null` unless the optional
 `GEGENSCHLAG_MAX_SESSIONS=<n>` environment seam is set (oldest ended stored
 sessions are pruned when a new session is created; a warning
@@ -357,13 +388,16 @@ derivation/economy pipeline deterministically, and returns:
     {"type": "payload.received", "seq": 1, "receivedAtMs": 1766657699500, "map": "de_dust2", "round": 5, "mapPhase": "live", "roundPhase": "live"},
     {"type": "round.recorded", "payloadSeq": 2, "receivedAtMs": 1766657700000, "round": 5, "detail": "CT", "winner": "CT", "bomb": "defused"}
   ],
-  "rounds": [ { "...": "same LedgerEntry array as snapshot.projection.ledger" } ]
+  "rounds": [ { "...": "same LedgerEntry array as snapshot.projection.ledger" } ],
+  "captureFrames": [ { "...": "FrameRecord array from capture/manifest.json (additive slice 3)" } ]
 }
 ```
 
 - `frames` has one deterministic frame per stored payload in `seq` order
   (malformed/corrupt stored entries are skipped with a
   `REPLAY_PAYLOAD_SKIPPED` warning, not fatal).
+- `captureFrames` is the session's capture manifest frames (empty when capture
+  was not used; corrupt manifest adds `CAPTURE_MANIFEST_INVALID` warning).
 - `events` is recomputable from the stored payloads and matches the live
   `events.ndjson` derivation (session.created, payload.received, transition
   events such as `round.started`/`half.start`/`round.over`/`bomb.planted`/
@@ -385,6 +419,231 @@ Params `{}`. Result (stub; no capture/OCR/models):
 ```
 
 Future `vision.observation` events are reserved but not emitted in slice 1.
+
+### Capture methods (additive slice 3; see [`obs-capture.md`](obs-capture.md))
+
+Clean local OBS Studio **display capture** control over obs-websocket v5. The
+sidecar never injects/hooks/reads game memory and never uses HLAE; OBS Game
+Capture/Window Capture source kinds are refused. OBS is an external GPL-2.0
+program (no linking). All frames are stored per GSI session. Password is
+write-only and never returned/logged.
+
+#### `capture.status`
+
+Params `{}`. Result: `CaptureStatus`:
+
+```json
+{
+  "provider": "obs-websocket-v5",
+  "state": "idle|starting|running|stopping|stopped|error|blocked",
+  "running": false,
+  "connected": false,
+  "launchMode": "managed|existing",
+  "captureMethod": "obs-display-capture",
+  "safety": {"displayCaptureOnly": true, "gameInjection": false, "hlaeIntegration": false, "hlaeGuardBestEffort": true},
+  "obsExecutable": null,
+  "obsRunning": false,
+  "obsVersion": null,
+  "obsWebSocketVersion": null,
+  "obsWebSocketEndpoint": "ws://127.0.0.1:4460",
+  "profileName": "GegenschlagCapture",
+  "collectionName": "GegenschlagCapture",
+  "sceneName": "GegenschlagCapture",
+  "sourceName": "GegenschlagDisplay",
+  "sourceKind": "monitor_capture|xshm_input|...",
+  "displayIndex": 0,
+  "displaySelected": null,
+  "intervalMs": 1000,
+  "imageFormat": "jpg",
+  "imageWidth": 1280,
+  "imageCompressionQuality": 80,
+  "maxFrames": 300,
+  "skewToleranceMs": 250,
+  "captureOnTransitions": true,
+  "requireCleanGame": true,
+  "guard": { "...": "GuardReport (see capture.preflight)" },
+  "sessionId": null,
+  "framesCaptured": 0,
+  "framesEvicted": 0,
+  "framesSkipped": 0,
+  "lastFrame": null,
+  "lastError": null,
+  "warnings": [{"code": "OBS_VERSION_UNEXPECTED", "message": "..."}]
+}
+```
+
+#### `capture.preflight`
+
+Params `{}`. Runs the best-effort clean-game/HLAE guard and launch-plan check
+without launching OBS. Result:
+
+```json
+{
+  "cleanGame": true,
+  "hlaeDetected": false,
+  "requireCleanGame": true,
+  "checkedAtMs": 1766658100000,
+  "method": "linux-proc|windows-toolhelp|unsupported",
+  "bestEffort": true,
+  "detected": [{"kind": "process|cmdline|module", "pid": 123, "processName": "HLAE.exe", "detail": "HLAE.exe"}],
+  "warnings": [],
+  "limitations": ["best-effort process/module/cmdline name match only; renamed or custom HLAE hooks may be missed", "..."],
+  "launchMode": "managed|existing",
+  "obsExecutable": null,
+  "obsConfigRoot": null,
+  "launchPlanError": null,
+  "webSocketEndpoint": "ws://127.0.0.1:4460",
+  "config": { "...": "sanitized CaptureConfig summary (no password)" }
+}
+```
+
+The guard is heuristic only, never a VAC/anti-cheat guarantee. `cleanGame`
+means no known HLAE marker was visible; `capture.start` refuses with
+`CAPTURE_HLAE_DETECTED` when `requireCleanGame` is true and `hlaeDetected` is
+true. `requireCleanGame: false` only skips refusal (the capture path still
+never injects/uses HLAE).
+
+#### `capture.configure`
+
+Params (all optional; omitted fields keep current values; requires capture
+stopped/not connected, otherwise `CAPTURE_ALREADY_RUNNING`):
+
+```json
+{
+  "launchMode": "managed|existing",
+  "obsExecutable": "/path/to/obs64.exe or empty-string-to-clear",
+  "obsWebSocketPort": 4460,
+  "webSocketPassword": "write-only new password (never returned/logged)",
+  "profileName": "GegenschlagCapture",
+  "collectionName": "GegenschlagCapture",
+  "sceneName": "GegenschlagCapture",
+  "sourceName": "GegenschlagDisplay",
+  "sourceKind": "monitor_capture|xshm_input|xshm_input_v2|display_capture|screen_capture|pipewire-screen-capture-source or empty-string-to-clear",
+  "displayIndex": 0,
+  "intervalMs": 1000,
+  "captureOnTransitions": true,
+  "imageFormat": "jpg|png|jpeg|bmp",
+  "imageWidth": 1280,
+  "imageCompressionQuality": 80,
+  "maxFrames": 300,
+  "skewToleranceMs": 250,
+  "requireCleanGame": true,
+  "requestTimeoutMs": 5000,
+  "startTimeoutMs": 45000
+}
+```
+
+- `imageWidth: 0` clears to full source resolution (`null`); valid explicit width
+  `8..=4096`. `intervalMs` `250..=60000`. `maxFrames` `1..=10000`.
+  `skewToleranceMs` `0..=60000`. `displayIndex` `0..=15`.
+- `sourceKind` must be in the display-capture allowlist; `game_capture` and
+  `window_capture` are rejected with `CAPTURE_CONFIG_INVALID`.
+- Persists `<dataDir>/capture.json` atomically (owner-only `0600` on Unix).
+- Result: `CaptureStatus` plus `"changed": true|false`. Errors:
+  `CAPTURE_CONFIG_INVALID`, `CAPTURE_ALREADY_RUNNING`, `INVALID_REQUEST`.
+
+#### `capture.start`
+
+Params `{}`. Runs clean-game guard (`CAPTURE_HLAE_DETECTED` refusal when
+required), then in `managed` mode prepares isolated OBS config, launches OBS,
+and waits for the loopback WebSocket server; in `existing` mode connects to the
+configured `127.0.0.1:<port>` server. Verifies OBS version, supported image
+format, selects/creates the private scene + display-capture source, ensures it
+is in the program scene, selects `displayIndex` via OBS properties and disables
+cursor capture. Result: `CaptureStatus` (`state:"running"`, `running:true`,
+`connected:true`, version/source fields). Errors: `CAPTURE_ALREADY_RUNNING`,
+`CAPTURE_HLAE_DETECTED`, `CAPTURE_OBS_NOT_FOUND`, `CAPTURE_OBS_CONFIG_FAILED`,
+`CAPTURE_OBS_LAUNCH_FAILED`, `CAPTURE_OBS_CONNECT_FAILED`,
+`CAPTURE_OBS_AUTH_FAILED`, `CAPTURE_OBS_PROTOCOL_ERROR`,
+`CAPTURE_OBS_REQUEST_FAILED`, `CAPTURE_UNSAFE_SOURCE`,
+`CAPTURE_DISPLAY_NOT_FOUND`, `CAPTURE_FORMAT_UNSUPPORTED`,
+`CAPTURE_PLATFORM_UNSUPPORTED`. Emits `capture.status` (and a `warning` event on
+start failure).
+
+#### `capture.stop`
+
+Params `{}`. Stops the timed loop, closes WebSocket, and terminates a managed
+OBS process (best-effort graceful signal/kill; forced fallback). Idempotent.
+Result: `CaptureStatus` (`state:"stopped"`). Emits `capture.status`.
+
+#### `capture.screenshot`
+
+Params `{}`. Requires capture running/connected and an active GSI session
+(`NO_ACTIVE_SESSION` otherwise; `CAPTURE_NOT_RUNNING` when stopped). Takes an
+immediate frame, correlates it with the nearest GSI payload sample, persists
+frame+manifest, emits `capture.frame`. Result: `FrameRecord` (same shape as
+manifest entry/event).
+
+#### `capture.frames`
+
+Params `{"sessionId": "..."}` (optional; defaults to the active GSI session;
+requires `NO_ACTIVE_SESSION`/`SESSION_NOT_FOUND`/`SESSION_ID_INVALID`
+otherwise). Result:
+
+```json
+{"sessionId": "20261225T101500000Z-ab12cd", "count": 1, "frames": [ { "...": "FrameRecord" } ]}
+```
+
+#### `capture.frame.get`
+
+Params `{"sessionId": "...", "frameId": 1, "includeImage": false}` (`sessionId`
+optional default current; `frameId` required; `includeImage` optional default
+`false`). Result: `FrameRecord`, plus `"imageData": "data:image/<mime>;base64,..."`
+when `includeImage` is true. Errors: `SESSION_*`, `NO_ACTIVE_SESSION`,
+`FRAME_NOT_FOUND`, `FRAME_FILE_MISSING`.
+
+#### `FrameRecord` and GSI correlation
+
+```json
+{
+  "frameId": 1,
+  "sessionId": "20261225T101500000Z-ab12cd",
+  "capturedAtMs": 1766658101000,
+  "requestedAtMs": 1766658100990,
+  "responseAtMs": 1766658101010,
+  "requestLatencyMs": 20,
+  "trigger": "timed|manual|transition",
+  "sourceName": "GegenschlagDisplay",
+  "sourceKind": "xshm_input|monitor_capture|...",
+  "displayIndex": 0,
+  "roi": {"x": 0, "y": 0, "width": 1920, "height": 1080},
+  "width": 1920,
+  "height": 1080,
+  "format": "jpg",
+  "quality": 80,
+  "filePath": "capture/frames/frame-00000001.jpg",
+  "bytes": 184320,
+  "correlation": {
+    "sessionId": "20261225T101500000Z-ab12cd",
+    "payloadSeq": 1,
+    "payloadReceivedAtMs": 1766658100990,
+    "deltaMs": 10,
+    "absDeltaMs": 10,
+    "skewToleranceMs": 250,
+    "withinTolerance": true,
+    "matchQuality": "within_tolerance|outside_tolerance|no_payload",
+    "round": 5,
+    "roundPhase": "live",
+    "map": "de_dust2",
+    "mapPhase": "live",
+    "assumptions": ["frame capturedAtMs is the midpoint of the OBS GetSourceScreenshot request/response timestamps", "..."]
+  }
+}
+```
+
+- `capturedAtMs` = midpoint `(requestedAtMs + responseAtMs) / 2`; true game
+  frame lies within the request/response window (`requestLatencyMs` is the
+  uncertainty). `deltaMs = capturedAtMs - payloadReceivedAtMs` signed (positive
+  = frame after payload receipt); `absDeltaMs <= skewToleranceMs` defines
+  `withinTolerance`. Tie-break prefers the payload already received at/before
+  frame time, then lower seq.
+- GSI `payloadReceivedAtMs` is local listener receipt time; CS2 GSI
+  `buffer`/`throttle` may lag game state. Correlation is temporal, never exact
+  game-event equality; consumers must surface delta/tolerance/assumptions and
+  treat `outside_tolerance`/`no_payload` as uncorrelated.
+- `capture.status`/`engine.status.capture`/`capture.frames` never include the
+  WebSocket password or frame bytes; `capture.frame.get` returns bytes only on
+  explicit `includeImage: true`.
 
 ### `rules.get` (debug/info, optional)
 
@@ -770,7 +1029,9 @@ Data dir resolution: `--data-dir <dir>` > `GEGENSCHLAG_DATA_DIR` env >
 
 ```text
 <dataDir>/
-  gsi.json                       # persisted listener/cfg settings + auth token (never logged/returned)
+  gsi.json                       # persisted listener/cfg settings + auth token (never logged/returned, 0600 Unix)
+  capture.json                   # persisted capture config + OBS WebSocket password (never returned/logged, 0600 Unix)
+  obs/config/obs-studio/...      # managed Linux isolated OBS config tree (XDG_CONFIG_HOME)
   sessions/
     <sessionId>/
       meta.json                  # format: 0, timestamps, map/mode/counts/summary
@@ -778,6 +1039,10 @@ Data dir resolution: `--data-dir <dir>` > `GEGENSCHLAG_DATA_DIR` env >
       overrides.json             # manual override document (atomic writes)
       events.ndjson              # optional derived event log
       latest.json                # optional derived resume snapshot
+      capture/
+        manifest.json            # atomic frame manifest {format:0, sessionId, frames:[FrameRecord]}
+        frames/
+          frame-00000001.jpg     # atomic captured frames (png/jpg/bmp), retention-capped
 ```
 
 - Session IDs: sortable local timestamp + random suffix, safe charset
@@ -798,6 +1063,11 @@ Data dir resolution: `--data-dir <dir>` > `GEGENSCHLAG_DATA_DIR` env >
 - Bounded raw queue: listener responds HTTP 2xx before disk I/O; if the
   bounded queue overflows, payloads are dropped/coalesced with a warning
   (never blocking CS2). No hidden retries or network calls.
+- Capture retention: `capture.json.maxFrames` (default 300 per session) evicts
+  oldest manifest entries/files after each new frame; corrupt manifests are
+  quarantined to `manifest.json.invalid.<ms>` and reset with a warning. Windows
+  managed mode uses `<OBS portable root>/config/obs-studio` instead of
+  `<dataDir>/obs/config` (see [`obs-capture.md`](obs-capture.md)).
 
 ## 6. Engine CLI
 
@@ -956,3 +1226,19 @@ session artifacts.
   `gsi.json` permissions `0600`; reserved `vision.observation` event shape
   documented. No slice-1 methods/fields removed or renamed; slice-1 fixture
   kept as historical transcript and new `fixtures/protocol/slice2.jsonl` added.
+
+- 2026-12-25: slice 3 additive contract — clean OBS Studio display-capture
+  subsystem (`obs-capture` feature): `capture.status`, `capture.preflight`,
+  `capture.configure`, `capture.start`, `capture.stop`, `capture.screenshot`,
+  `capture.frames`, `capture.frame.get`; events `capture.status` and
+  `capture.frame`; additive `engine.status.capture` and
+  `session.replay.captureFrames`; per-session `capture/manifest.json` +
+  `capture/frames/*` storage and `<dataDir>/capture.json` (0600 Unix, password
+  never returned/logged); pure core GSI<->frame correlation with explicit
+  signed `deltaMs`, configurable `skewToleranceMs`, `withinTolerance` and
+  `matchQuality`; best-effort clean-game/HLAE preflight guard
+  (`CAPTURE_HLAE_DETECTED` refusal when required); display-capture-only source
+  allowlist (game/window capture refused); all prior methods/fields preserved.
+  Real OBS 33.0.3 execution could not be validated on the local Ivy Bridge CPU
+  (official Ubuntu 26.04 binary requires x86-64-v3); mock obs-websocket v5
+  integration tests validate end-to-end behavior. Fixture `slice3.jsonl` added.

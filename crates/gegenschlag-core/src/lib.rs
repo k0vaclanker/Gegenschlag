@@ -7,6 +7,7 @@
 #![warn(rust_2018_idioms)]
 
 pub mod calibration;
+pub mod capture;
 pub mod economy;
 pub mod ledger;
 pub mod loadout;

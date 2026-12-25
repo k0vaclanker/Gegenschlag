@@ -25,6 +25,18 @@ experiment; that project was used only as an idea/requirements reference.
 Dependency versions are pinned exactly in `Cargo.toml`/`Cargo.lock`; each
 crate's own license applies. They are not vendored into this repository.
 
+## OBS Studio (external tool, not bundled/linked)
+
+- Target: OBS Studio 33.0.3 (`obsproject/obs-studio`, tag `33.0.3`, commit
+  `f2aa9ce`) with bundled obs-websocket 5.7.6 (submodule commit `e28f849`).
+- License: GPL-2.0 (OBS Studio and obs-websocket). Gegenschlag invokes a
+  user-installed OBS executable as a separate local process over its
+  obs-websocket v5 protocol; no OBS source code, binaries, assets or GPL
+  libraries are copied, bundled or linked into Gegenschlag. Protocol/RFC6455
+  implementation in `crates/gegenschlag-capture` is original code based on
+  public obs-websocket protocol documentation and RFC 6455. Users are
+  responsible for installing OBS Studio separately under its own license.
+
 ## Counter-Strike 2 game data
 
 No Valve game assets or real demo files are included. Rules/prices in

@@ -3,7 +3,9 @@
 `slice1.jsonl` is the historical slice-1 relay contract example transcript for
 protocol `0`; `slice2.jsonl` is the full slice-2 additive contract transcript
 (calibration/retention, full ledger/history, loadout actual vs affordability,
-enemy priors, real suggestions, replay frames/events).
+enemy priors, real suggestions, replay frames/events); `slice3.jsonl` is the
+slice-3 additive OBS display-capture transcript (`capture.*` methods,
+`capture.status`/`capture.frame` events, frame manifest/correlation shape).
 Each JSONL line is `{"dir":"c2s"|"s2c","msg":<protocol message>}`:
 
 - `c2s`: a request/line sent by the client to engine stdin;

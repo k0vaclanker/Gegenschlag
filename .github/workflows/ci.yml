@@ -50,6 +50,11 @@ jobs:
       - name: Test
         shell: bash
         run: cargo test --locked
+      - name: Capture tests (mock OBS WebSocket; Ubuntu + Windows)
+        shell: bash
+        run: |
+          cargo test --locked -p gegenschlag-capture --lib
+          cargo test --locked -p gegenschlag-engine --test integration capture_
       - name: Build
         shell: bash
         run: cargo build --locked --release

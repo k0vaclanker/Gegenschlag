@@ -14,6 +14,7 @@ path = "src/main.rs"
 
 [dependencies]
 gegenschlag-core = { path = "../gegenschlag-core" }
+gegenschlag-capture = { path = "../gegenschlag-capture" }
 gegenschlag-gsi = { path = "../gegenschlag-gsi" }
 getrandom.workspace = true
 hex.workspace = true
