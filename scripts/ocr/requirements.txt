@@ -1,0 +1,6 @@
+# Direct Python dependencies for optional OCR inspection/fixture tooling.
+# Validated Python 3.12 venv; install exact transitives via requirements.lock:
+#   uv venv --python 3.12 .venv
+#   uv pip install --python .venv/bin/python -r scripts/ocr/requirements.lock
+huggingface_hub==2.8.0
+pillow==12.1.1

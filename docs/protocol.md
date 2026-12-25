@@ -902,7 +902,9 @@ validated in CI (`calibration::run_parity`).
 
 Vision/OCR remains trait/type/stub only (`vision.status` returns
 `available:false, provider:"stub", capabilities:[]`; no capture/OCR/model
-dependencies). The reserved future event shape mirrors
+dependencies). The validated standalone PP-OCRv6 small/medium inference baseline
+is documented in [`ocr-inference-validation.md`](ocr-inference-validation.md)
+and `scripts/ocr/`. The reserved future event shape mirrors
 `gegenschlag-core::vision::ObservationBatch`:
 
 ```json

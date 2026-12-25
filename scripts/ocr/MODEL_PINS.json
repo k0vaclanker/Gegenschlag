@@ -1,0 +1,291 @@
+{
+  "schema_version": 1,
+  "name": "pp-ocrv6-small-medium-linux-x86_64-mnn-prebuilt",
+  "validated_at": "2026-12-25",
+  "ocr_rs": {
+    "repository": "https://github.com/k0vaclanker/ocr-rs.git",
+    "web_url": "https://github.com/k0vaclanker/ocr-rs",
+    "commit": "664a945953e46186b37203fa4902a20d60a32809",
+    "version_in_cargo_toml": "2.4.1",
+    "license": "Apache-2.0",
+    "checkout_dir": "prior-art/ocr-rs",
+    "models_added_in_commit": "de823d33a76eb2123038be27319da74168bdc069",
+    "sparse_checkout_patterns": [
+      "/Cargo.toml",
+      "/Cargo.lock",
+      "/build.rs",
+      "/build_support.rs",
+      "/src/",
+      "/examples/",
+      "/benches/",
+      "/LICENSE",
+      "/README.md",
+      "/CHANGELOG.md",
+      "/models/PP-OCRv6_small_det.mnn",
+      "/models/PP-OCRv6_small_rec.mnn",
+      "/models/PP-OCRv6_medium_det.mnn",
+      "/models/PP-OCRv6_medium_rec.mnn",
+      "/models/ppocr_keys_v6_small.txt",
+      "/models/ppocr_keys_v6_medium.txt"
+    ],
+    "source_files_sha256": {
+      "Cargo.toml": "25483fca8fe4a515f84f44c0661d59a4b4f67c03638a21d5651a581ab5080615",
+      "Cargo.lock": "d8c088307c7426d0e9975d59289704f91ca0e1ae57f81e3dbb5d65db42f1be9d",
+      "build.rs": "bcb6ba5fd8defe7ca47c39bf20c6741555e07ca318073d6914356b625d43e21c",
+      "build_support.rs": "59c9d1505e7aeca8e9da983886a52af9664d6ceaf9011209c39dba09b296149f",
+      "src/lib.rs": "94e7db92e1b591e74a8d820f124122d1a4886cd2c8e15cb4b55d0d1a818af36e",
+      "src/engine.rs": "fb7908f01316285b19d0e9993f61587ce3a0fa86806378b938a135994701985e",
+      "src/det.rs": "072fb906343eca9dd8b5265eb92b8a6fd24fc9279954b0f9e900cc657a72d12f",
+      "src/rec.rs": "d4a857dc677636532352c7e6dea4b434f9459b4f6064e4cdf25d3175ca89d367",
+      "src/preprocess.rs": "7da591e98ad6d6d62d8e1cfef9cfe1cb787f9d19989183154f6a1b080d6eea16",
+      "src/postprocess.rs": "aa8bed138d04dcf1be9ac7534b217b5e7172c0ca94ca8ef5b7f71f81cb98ef42",
+      "src/ori.rs": "a83b2e8227132f3e70b38c5834b69a7917f6d6abe472a407e46f3018c54e9ef3",
+      "src/error.rs": "3d7ae82fecbb02933f7785ab903a9dd68a5d3ff7e28f9bc6381c6aada8e4d432",
+      "src/mnn/mod.rs": "97c000dcc8d3f1f761437afc1a980fa866f2707996199ed607d6cdcfe93f65d3",
+      "src/mnn/gpu.rs": "ffc0bbb8673a670512b29610e222327e945483a81f2e248f84c8d32e3426bb93"
+    }
+  },
+  "crates": {
+    "mnn-runtime": {
+      "version": "0.1.0",
+      "sha256": "4f2710f326ac586e6e9ab7906c94c7ab36f85dcb9f66020d55ebb09843af1c7e",
+      "license": "Apache-2.0",
+      "repository": "https://github.com/zibo-chen/mnn-runtime-rs",
+      "features": [
+        "prebuilt",
+        "mnn-threadpool"
+      ]
+    },
+    "mnn-runtime-sys": {
+      "version": "0.1.0",
+      "sha256": "d46c397d53097d9b9aef77a61a285be2099351e91a5d73b4ac2798029eef0038",
+      "license": "Apache-2.0",
+      "repository": "https://github.com/zibo-chen/mnn-runtime-rs"
+    },
+    "note": "exact transitive pins are committed in scripts/ocr/probe/Cargo.lock"
+  },
+  "mnn_prebuilt": {
+    "release_repository": "zibo-chen/mnn-native-prebuilds",
+    "release_tag": "mnn-3.6.1-d407447e-r1",
+    "package": "mnn-3.6.1-d407447e-r1-linux-x86_64",
+    "archive": {
+      "name": "mnn-3.6.1-d407447e-r1-linux-x86_64.tar.gz",
+      "size": 4552825,
+      "sha256": "f1cf3e509deb82769db038f55af7eb63aeab1c5ffd8d4ba80efbf9af38b17474",
+      "url": "https://github.com/zibo-chen/mnn-native-prebuilds/releases/download/mnn-3.6.1-d407447e-r1/mnn-3.6.1-d407447e-r1-linux-x86_64.tar.gz"
+    },
+    "mnn_version": "3.6.1",
+    "mnn_source": {
+      "repository": "alibaba/MNN",
+      "tag": "3.6.1",
+      "commit": "d407447ed56c4121a11ccbd266dc184ca1ead0c2"
+    },
+    "license": "Apache-2.0",
+    "bundled_third_party_licenses": [
+      "flatbuffers",
+      "protobuf",
+      "rapidjson",
+      "half"
+    ],
+    "platform": {
+      "os": "linux",
+      "arch": "x86_64",
+      "abi": "gnu",
+      "min_glibc": "2.39",
+      "mnn_use_sse": true
+    },
+    "linkage": "static",
+    "build_time_network": true,
+    "runtime_network": false,
+    "note": "Published mnn-runtime prebuilt MNN 3.6.1 is sufficient; no MNN source build/bindgen/libclang needed."
+  },
+  "runtime_env": {
+    "rust_toolchain_validated": "1.100.1",
+    "python_validated": [
+      "3.12 (venv for HF CLI)",
+      "3.14 (system; Pillow fixtures; stdlib assertions)"
+    ],
+    "glibc_validated": "2.43",
+    "requirements_direct": "scripts/ocr/requirements.txt",
+    "requirements_lock": "scripts/ocr/requirements.lock",
+    "hf_cli_validated": "huggingface_hub 2.8.0 (`hf` CLI)",
+    "pillow_validated": "12.1.1",
+    "probe_cargo_lock": "scripts/ocr/probe/Cargo.lock"
+  },
+  "models": {
+    "small": {
+      "license": "Apache-2.0",
+      "source_commit_added": "de823d33a76eb2123038be27319da74168bdc069",
+      "conversion_status": "pre-converted MNN committed in fork; exact conversion invocation not recorded upstream",
+      "det": {
+        "path": "models/PP-OCRv6_small_det.mnn",
+        "size": 4965224,
+        "sha256": "2c6277abbbddb4c77a790f4650cdd7f8ab33512db38fac372ed5471538070619"
+      },
+      "rec": {
+        "path": "models/PP-OCRv6_small_rec.mnn",
+        "size": 10646760,
+        "sha256": "ed59cc294fe2d564bd64f929b5356b70abd0977f99e7e60e3b08cfeef4ef72be"
+      },
+      "charset": {
+        "path": "models/ppocr_keys_v6_small.txt",
+        "chars": 18708,
+        "size": 74947,
+        "sha256": "b5f2bfe2bdd9448429e3e82b51c789775d9b42f2403d082b00662eb77e401c5d"
+      }
+    },
+    "medium": {
+      "license": "Apache-2.0",
+      "source_commit_added": "de823d33a76eb2123038be27319da74168bdc069",
+      "conversion_status": "pre-converted MNN committed in fork; exact conversion invocation not recorded upstream",
+      "det": {
+        "path": "models/PP-OCRv6_medium_det.mnn",
+        "size": 31078716,
+        "sha256": "a174009ef81dd84f29034047cd56e50b73ef624a3a409226418be63ffc46ca60"
+      },
+      "rec": {
+        "path": "models/PP-OCRv6_medium_rec.mnn",
+        "size": 38382108,
+        "sha256": "11bbedb5af3a33cb7fee505de19223243d85b82c7b507af51e345ea1b4e68e72"
+      },
+      "charset": {
+        "path": "models/ppocr_keys_v6_medium.txt",
+        "chars": 18708,
+        "size": 74947,
+        "sha256": "b5f2bfe2bdd9448429e3e82b51c789775d9b42f2403d082b00662eb77e401c5d"
+      }
+    }
+  },
+  "hf_repos": [
+    {
+      "name": "PP-OCRv6_small_det",
+      "repo": "PaddlePaddle/PP-OCRv6_small_det",
+      "revision": "106c97591b235f607453300d9fc8c1cad1b25488",
+      "license": "Apache-2.0",
+      "format": "paddle_static (inference.json + inference.pdiparams)",
+      "files": {
+        "inference.json": {
+          "size": 229307,
+          "sha256": "89240f689a4a77aad75ef55a8df0a15c8e1d4980a327d17e58f24bbadde5aeab"
+        },
+        "inference.pdiparams": {
+          "size": 9817888,
+          "sha256": "5043d4ccc8d63402ccea8feefcee4db57077431a873e78d2191836a178a492da"
+        },
+        "inference.yml": {
+          "size": 885,
+          "sha256": "193f435274bf9f0b5f71a929bbfbcf148282df7e633b34e7c373e8f44741b516"
+        }
+      }
+    },
+    {
+      "name": "PP-OCRv6_small_rec_safetensors",
+      "repo": "PaddlePaddle/PP-OCRv6_small_rec_safetensors",
+      "revision": "fe049fb103f57443fe8840c54ed06b702f3c1de5",
+      "license": "Apache-2.0",
+      "format": "safetensors (F32) + HF config/preprocessor",
+      "files": {
+        "config.json": {
+          "size": 1083,
+          "sha256": "8693fd8485e8543e13d0f6dde3891a3f4af9a47fc4e3a391fbed71f8015c899e"
+        },
+        "model.safetensors": {
+          "size": 21204736,
+          "sha256": "f65a332afe5aa663f0b9d5706f4ae8457b5b4058a842d5c1eb22df505c27d642"
+        },
+        "preprocessor_config.json": {
+          "size": 206177,
+          "sha256": "2b24fa36f548893f26a931cf44f1a1a6b2b14ed7e2f8f8e28e6848801a8278db"
+        },
+        "inference.yml": {
+          "size": 150579,
+          "sha256": "ab078671bb49f06228eadccd34f1bb501e157f7a047095ffb943ba81512c77d1"
+        }
+      }
+    },
+    {
+      "name": "PP-OCRv6_medium_det_safetensors",
+      "repo": "PaddlePaddle/PP-OCRv6_medium_det_safetensors",
+      "revision": "4236c2b61741a259c091fd879dcc4edc339e916c",
+      "license": "Apache-2.0",
+      "format": "safetensors (F32) + HF config/preprocessor",
+      "files": {
+        "config.json": {
+          "size": 2134,
+          "sha256": "3ea7e760f64255c152ba139e2f5f798303f7189b87c923cf498e2b2e830cadd3"
+        },
+        "model.safetensors": {
+          "size": 88020412,
+          "sha256": "bd393266c02e1a680b1b34c301d5d0d81e6290440b7f8ab0f5d5032276b17eb1"
+        },
+        "preprocessor_config.json": {
+          "size": 838,
+          "sha256": "74421569a28a78d417db320f9bc039ce0997a1defe2b35f259dfc74299c9f1ed"
+        },
+        "inference.yml": {
+          "size": 886,
+          "sha256": "7298d5ead546584af2504d03355f881ac7a7bc0eb1e282d3e159277c1d0af871"
+        }
+      }
+    },
+    {
+      "name": "PP-OCRv6_medium_rec_safetensors",
+      "repo": "PaddlePaddle/PP-OCRv6_medium_rec_safetensors",
+      "revision": "024cad6a831de75c2c3c26e711ba8c4a82ccd24b",
+      "license": "Apache-2.0",
+      "format": "safetensors (F32) + HF config/preprocessor",
+      "files": {
+        "config.json": {
+          "size": 1131,
+          "sha256": "aa5f351b4a7df95cc4953f013d53a6d44205f1bb0aee0ec7eb243d1d8fae1c27"
+        },
+        "model.safetensors": {
+          "size": 76741720,
+          "sha256": "5f43c16f2a684b1d2284662178bdb604febd3d6bfdb5ca73828d08d0f7c0c3e9"
+        },
+        "preprocessor_config.json": {
+          "size": 206177,
+          "sha256": "2b24fa36f548893f26a931cf44f1a1a6b2b14ed7e2f8f8e28e6848801a8278db"
+        },
+        "inference.yml": {
+          "size": 150580,
+          "sha256": "991b700facf5b50a7de193468207d5f4255b538dde0d312ae3b7c7a9b6873129"
+        }
+      }
+    }
+  ],
+  "baselines": {
+    "fixtures_dir": "scripts/ocr/baselines/fixtures",
+    "golden_dir": "scripts/ocr/baselines/golden",
+    "fixtures": {
+      "blank_400x100.png": {
+        "size": 416,
+        "sha256": "6fadb992542547d77822ee4528d471be9f98c5b882ae41567743629a550dff9e"
+      },
+      "cs2_hud_720p.png": {
+        "size": 40434,
+        "sha256": "c46bca61ba2c30cd4507cb7a9266221046c2963125ab78e9e506bb33de7dbf62"
+      },
+      "cs2_labels_crop.png": {
+        "size": 12590,
+        "sha256": "17e209c236de253459e552bc44c8b8f6e3fbb7bfc7dd4def5f4a5d99a90c66c0"
+      },
+      "killfeed_crop.png": {
+        "size": 10510,
+        "sha256": "2fcf34947e0d0be93e6dd7a2f13823c296ec40c6eeaaebe34f7450eed8180360"
+      },
+      "killfeed_rgba.png": {
+        "size": 11497,
+        "sha256": "640c5da64fc49f78344ad441d6ce9092a175302f5166615a17bb86cd16920250"
+      },
+      "scoreboard_crop.png": {
+        "size": 25832,
+        "sha256": "f04e2b92dd98ab98d1725ad8c6379b07a5e746515985d58ec71180d1bb5442a7"
+      },
+      "tight_line_604x52.png": {
+        "size": 7035,
+        "sha256": "e95f78c7f8e08c503df8dc3b93007109090a71afe4f3ab0b38ada55109490517"
+      }
+    }
+  }
+}

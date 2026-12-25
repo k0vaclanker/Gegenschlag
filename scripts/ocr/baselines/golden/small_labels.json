@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "case": "small_labels",
+  "fixture": "cs2_labels_crop.png",
+  "fixture_sha256": "17e209c236de253459e552bc44c8b8f6e3fbb7bfc7dd4def5f4a5d99a90c66c0",
+  "tier": "small",
+  "threads": 2,
+  "min_conf": 0.0,
+  "warmup": 1,
+  "runs": 3,
+  "quick": true,
+  "expected_ocr_version": "2.4.1",
+  "expected_mnn_version": "3.6.1",
+  "result_count": 2,
+  "tolerances": {
+    "confidence_abs": 0.05,
+    "bbox_px": 2
+  },
+  "results": [
+    {
+      "text": "$1,250 100% 30/90 AK-47 HP 73",
+      "confidence": 0.98823,
+      "bbox": {
+        "x": 11,
+        "y": 3,
+        "w": 598,
+        "h": 45
+      }
+    },
+    {
+      "text": "de_dust2 ROUND 21 1:47",
+      "confidence": 0.996602,
+      "bbox": {
+        "x": 10,
+        "y": 56,
+        "w": 459,
+        "h": 46
+      }
+    }
+  ],
+  "note": "Golden OCR content/confidence/bbox only; timings and machine paths are intentionally excluded."
+}

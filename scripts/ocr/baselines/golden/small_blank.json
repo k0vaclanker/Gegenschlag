@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "case": "small_blank",
+  "fixture": "blank_400x100.png",
+  "fixture_sha256": "6fadb992542547d77822ee4528d471be9f98c5b882ae41567743629a550dff9e",
+  "tier": "small",
+  "threads": 2,
+  "min_conf": 0.5,
+  "warmup": 0,
+  "runs": 1,
+  "quick": true,
+  "expected_ocr_version": "2.4.1",
+  "expected_mnn_version": "3.6.1",
+  "result_count": 0,
+  "tolerances": {
+    "confidence_abs": 0.05,
+    "bbox_px": 2
+  },
+  "results": [],
+  "note": "Golden OCR content/confidence/bbox only; timings and machine paths are intentionally excluded."
+}

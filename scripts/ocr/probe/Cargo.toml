@@ -1,0 +1,18 @@
+# Manual OCR validation probe (not part of the Gegenschlag engine build).
+# Requires the validated ocr-rs fork clone at:
+#   prior-art/ocr-rs @ 664a945953e46186b37203fa4902a20d60a32809
+# It uses the published mnn-runtime 0.1.0 crate (verified prebuilt MNN 3.6.1).
+# Run via scripts/ocr/validate-ocr.sh so target/lock artifacts stay gitignored.
+[package]
+name = "ocr-probe"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+ocr-rs = { path = "../../../prior-art/ocr-rs" }
+image = "=0.25.8"
+serde = { version = "=1.0.226", features = ["derive"] }
+serde_json = "=1.0.145"
+
+[profile.release]
+opt-level = 3

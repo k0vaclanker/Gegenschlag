@@ -1,0 +1,182 @@
+{
+  "schema_version": 1,
+  "case": "small_hud",
+  "fixture": "cs2_hud_720p.png",
+  "fixture_sha256": "c46bca61ba2c30cd4507cb7a9266221046c2963125ab78e9e506bb33de7dbf62",
+  "tier": "small",
+  "threads": 2,
+  "min_conf": 0.0,
+  "warmup": 0,
+  "runs": 1,
+  "quick": false,
+  "expected_ocr_version": "2.4.1",
+  "expected_mnn_version": "3.6.1",
+  "result_count": 16,
+  "tolerances": {
+    "confidence_abs": 0.05,
+    "bbox_px": 2
+  },
+  "results": [
+    {
+      "text": "$4750",
+      "confidence": 0.99995,
+      "bbox": {
+        "x": 33,
+        "y": 588,
+        "w": 154,
+        "h": 59
+      }
+    },
+    {
+      "text": "100",
+      "confidence": 0.999984,
+      "bbox": {
+        "x": 236,
+        "y": 587,
+        "w": 104,
+        "h": 59
+      }
+    },
+    {
+      "text": "13",
+      "confidence": 0.99999,
+      "bbox": {
+        "x": 529,
+        "y": 68,
+        "w": 57,
+        "h": 44
+      }
+    },
+    {
+      "text": "1:47",
+      "confidence": 0.99997,
+      "bbox": {
+        "x": 573,
+        "y": 17,
+        "w": 122,
+        "h": 61
+      }
+    },
+    {
+      "text": "30/90",
+      "confidence": 0.999972,
+      "bbox": {
+        "x": 907,
+        "y": 591,
+        "w": 155,
+        "h": 62
+      }
+    },
+    {
+      "text": "5/2",
+      "confidence": 0.992129,
+      "bbox": {
+        "x": 1098,
+        "y": 641,
+        "w": 77,
+        "h": 42
+      }
+    },
+    {
+      "text": "7",
+      "confidence": 0.992096,
+      "bbox": {
+        "x": 712,
+        "y": 71,
+        "w": 32,
+        "h": 38
+      }
+    },
+    {
+      "text": "73 armor",
+      "confidence": 0.99997,
+      "bbox": {
+        "x": 238,
+        "y": 641,
+        "w": 125,
+        "h": 39
+      }
+    },
+    {
+      "text": "AK-47",
+      "confidence": 0.999982,
+      "bbox": {
+        "x": 909,
+        "y": 642,
+        "w": 105,
+        "h": 47
+      }
+    },
+    {
+      "text": "B SITE",
+      "confidence": 0.999219,
+      "bbox": {
+        "x": 458,
+        "y": 336,
+        "w": 120,
+        "h": 42
+      }
+    },
+    {
+      "text": "BUY",
+      "confidence": 0.999883,
+      "bbox": {
+        "x": 579,
+        "y": 337,
+        "w": 80,
+        "h": 40
+      }
+    },
+    {
+      "text": "FragLight",
+      "confidence": 0.999934,
+      "bbox": {
+        "x": 33,
+        "y": 642,
+        "w": 152,
+        "h": 45
+      }
+    },
+    {
+      "text": "FragLight [AK-47] k0valik",
+      "confidence": 0.981649,
+      "bbox": {
+        "x": 862,
+        "y": 22,
+        "w": 348,
+        "h": 40
+      }
+    },
+    {
+      "text": "KomaHawk [AWP] Wissler",
+      "confidence": 0.976736,
+      "bbox": {
+        "x": 864,
+        "y": 60,
+        "w": 349,
+        "h": 37
+      }
+    },
+    {
+      "text": "[B]",
+      "confidence": 0.99965,
+      "bbox": {
+        "x": 651,
+        "y": 338,
+        "w": 65,
+        "h": 39
+      }
+    },
+    {
+      "text": "n0scope [M4A1-S] Rytis",
+      "confidence": 0.974446,
+      "bbox": {
+        "x": 863,
+        "y": 94,
+        "w": 326,
+        "h": 43
+      }
+    }
+  ],
+  "note": "Golden OCR content/confidence/bbox only; timings and machine paths are intentionally excluded."
+}

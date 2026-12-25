@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "case": "small_killfeed_rgba",
+  "fixture": "killfeed_rgba.png",
+  "fixture_sha256": "640c5da64fc49f78344ad441d6ce9092a175302f5166615a17bb86cd16920250",
+  "tier": "small",
+  "threads": 2,
+  "min_conf": 0.5,
+  "warmup": 0,
+  "runs": 1,
+  "quick": true,
+  "expected_ocr_version": "2.4.1",
+  "expected_mnn_version": "3.6.1",
+  "result_count": 2,
+  "tolerances": {
+    "confidence_abs": 0.05,
+    "bbox_px": 2
+  },
+  "results": [
+    {
+      "text": "FragLight [AK-47] k0valik",
+      "confidence": 0.998394,
+      "bbox": {
+        "x": 10,
+        "y": 8,
+        "w": 383,
+        "h": 40
+      }
+    },
+    {
+      "text": "n0scope [AWP] Wissler",
+      "confidence": 0.981794,
+      "bbox": {
+        "x": 10,
+        "y": 47,
+        "w": 349,
+        "h": 40
+      }
+    }
+  ],
+  "note": "Golden OCR content/confidence/bbox only; timings and machine paths are intentionally excluded."
+}
