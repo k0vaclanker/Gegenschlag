@@ -975,16 +975,40 @@ fn slice2_multi_payload_replay_events_ledger_and_calibration() {
     for payload in &payloads {
         assert_eq!(post_json(port, payload), 200, "post payload");
     }
-    // Final warmup after gameover started a new same-map session.
+    // Final warmup after gameover started a new same-map session. Wait for
+    // both sessions via session.list first; the old session also begins with a
+    // warmup/payloadCount=1 snapshot, so matching only that predicate can race
+    // on a loaded CI runner and select the old session.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let (sessions, current_session) = loop {
+        let list = engine.send_request("session.list", json!({}));
+        let sessions = list["result"]["sessions"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        if sessions.len() == 2 {
+            let current = sessions
+                .iter()
+                .find(|s| s["payloadCount"] == 1 && s["endedAtMs"].is_null())
+                .expect("new active same-map session")
+                ["sessionId"]
+                .as_str()
+                .unwrap()
+                .to_string();
+            break (sessions, current);
+        }
+        assert!(
+            Instant::now() < deadline,
+            "timed out waiting for gameover->warmup session boundary: {sessions:?}"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    };
     let current = wait_for_snapshot(&mut engine, |snap| {
-        snap["match"]["phase"]["value"] == "warmup"
-            && snap["match"]["map"]["value"] == "de_dust2"
-            && snap["gsi"]["payloadCount"] == 1
+        snap["sessionId"].as_str() == Some(current_session.as_str())
     });
-    let current_session = current["sessionId"].as_str().unwrap().to_string();
-
-    let list = engine.send_request("session.list", json!({}));
-    let sessions = list["result"]["sessions"].as_array().unwrap();
+    assert_eq!(current["match"]["phase"]["value"], "warmup");
+    assert_eq!(current["match"]["map"]["value"], "de_dust2");
+    assert_eq!(current["gsi"]["payloadCount"], 1);
     assert_eq!(sessions.len(), 2, "gameover->warmup boundary: {sessions:?}");
     let first_session = sessions
         .iter()
