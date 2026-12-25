@@ -1,0 +1,1162 @@
+//! Engine state, GSI listener lifecycle, session persistence and request handlers.
+
+use crate::cli::{Cli, ENGINE_NAME, ENGINE_VERSION, PROTOCOL_VERSION};
+use crate::derive::{LiveTracker, RecordedRound};
+use crate::gsi_runtime::{
+    resolve_target, restart_warning, validate_config_path, GsiConfigureParams, GsiSettings,
+    GsiStatus, ManualGetResult,
+};
+use crate::protocol::ProtocolError;
+use crate::snapshot::{build_snapshot, EconomySnapshot, SnapshotInput, WarningItem};
+use crate::store::{
+    generate_session_id, now_ms, redact_raw_payload, resolve_data_dir, validate_session_id,
+    PayloadLogEntry, SessionMeta, SessionStore,
+};
+use gegenschlag_core::loadout::{template_slots, TemplateTier};
+use gegenschlag_core::overrides::{parse_overrides, validate_overrides_value, ManualOverrides};
+use gegenschlag_core::rules::{Side, ITEM_PRICES, RULESET_VERSION};
+use gegenschlag_core::vision::{DisabledVisionProvider, ObservationProvider};
+use gegenschlag_gsi::cfg::{check_cfg, remove_our_cfg, validate_sections, CFG_FILE_NAME};
+use gegenschlag_gsi::listener::DEFAULT_QUEUE_CAPACITY;
+use gegenschlag_gsi::model::GameState;
+use gegenschlag_gsi::{
+    raw_payload_channel, GameStateListener, ListenerStatsSnapshot, RawGsiPayload,
+};
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+use tokio::sync::mpsc;
+
+/// Connectivity window: last payload within this age means connected.
+pub const CONNECTED_WINDOW_MS: u64 = 30_000;
+/// Snapshot event emission coalescing window.
+pub const SNAPSHOT_THROTTLE_MS: u64 = 200;
+
+/// Pending protocol event queued by a request handler (drained after response).
+#[derive(Clone, Debug)]
+pub struct PendingEvent {
+    /// Event name.
+    pub event: String,
+    /// Event params JSON.
+    pub params: Value,
+}
+
+/// Active session runtime state.
+pub struct SessionRuntime {
+    /// Persisted metadata.
+    pub meta: SessionMeta,
+    /// Live tracker state.
+    pub tracker: LiveTracker,
+    /// Raw override document.
+    pub overrides_raw: Value,
+    /// Parsed override document.
+    pub overrides_parsed: ManualOverrides,
+    /// Latest built snapshot.
+    pub snapshot: Option<EconomySnapshot>,
+}
+
+/// Main engine object.
+pub struct Engine {
+    /// Absolute data dir.
+    pub data_dir: PathBuf,
+    /// Session store.
+    pub store: SessionStore,
+    /// Persisted GSI settings (including token; never exposed).
+    pub settings: GsiSettings,
+    /// Whether GSI auth is required this run.
+    pub require_auth: bool,
+    /// Raw payload channel sender for listener recreation.
+    payload_tx: mpsc::Sender<RawGsiPayload>,
+    /// Raw payload channel receiver consumed by the main loop.
+    pub payload_rx: Option<mpsc::Receiver<RawGsiPayload>>,
+    /// Current listener handle.
+    pub listener: Option<GameStateListener>,
+    /// Last bind error (if any).
+    pub bind_error: Option<String>,
+    /// Active session runtime, if a payload has started one.
+    pub session: Option<SessionRuntime>,
+    /// Global event sequence.
+    pub event_seq: u64,
+    /// Global snapshot revision sequence.
+    pub snapshot_seq: u64,
+    /// Accepted payload count since engine start.
+    pub payload_count: u64,
+    /// Last accepted payload epoch ms since engine start.
+    pub last_payload_at_ms: Option<u64>,
+    /// Last observed connectivity state.
+    pub last_connected: bool,
+    /// Pending protocol events.
+    pub pending_events: Vec<PendingEvent>,
+    /// Whether a newer snapshot should be emitted on the throttle timer.
+    pub snapshot_dirty: bool,
+    /// Last listener stats snapshot for warning notices.
+    pub last_stats: ListenerStatsSnapshot,
+}
+
+impl Engine {
+    /// Initialize directories/settings/listener. Startup bind failure is
+    /// nonfatal (reported via status/warnings; configure can retry).
+    pub async fn new(cli: Cli) -> Result<Self, String> {
+        let data_dir = resolve_data_dir(cli.data_dir.clone());
+        std::fs::create_dir_all(&data_dir)
+            .map_err(|err| format!("failed to create data dir {}: {err}", data_dir.display()))?;
+        let data_dir = std::fs::canonicalize(&data_dir).unwrap_or(data_dir);
+        let store = SessionStore::new(&data_dir).map_err(|err| err.to_string())?;
+        let mut settings = GsiSettings::load_or_create(&data_dir);
+        if settings.token.is_empty() {
+            settings.token =
+                gegenschlag_gsi::security::generate_token().map_err(|err| err.to_string())?;
+        }
+
+        // Apply CLI overrides to settings.
+        let mut settings_changed = false;
+        if let Some(port) = cli.port {
+            if settings.port != port {
+                settings.port = port;
+                settings_changed = true;
+            }
+        }
+        if let Some(config_path) = &cli.config_path {
+            validate_config_path(config_path)?;
+            let cfg_dir = config_path
+                .parent()
+                .map(Path::to_path_buf)
+                .unwrap_or_else(|| PathBuf::from("."));
+            if settings.config_path.as_ref() != Some(config_path) {
+                settings.config_path = Some(config_path.clone());
+                settings.cfg_dir = Some(cfg_dir);
+                settings_changed = true;
+            }
+        } else if cli.cs2_dir.is_some() || cli.csgo_dir.is_some() {
+            let cfg_dir = gegenschlag_gsi::cfg::resolve_cfg_dir(
+                None,
+                cli.cs2_dir.as_deref(),
+                cli.csgo_dir.as_deref(),
+            )
+            .map_err(|err| format!("failed to resolve cs2/csgo cfg dir: {err}"))?;
+            if settings.cfg_dir.as_ref() != Some(&cfg_dir) || settings.config_path.is_some() {
+                settings.cfg_dir = Some(cfg_dir);
+                settings.config_path = None;
+                settings_changed = true;
+            }
+        }
+        if settings_changed {
+            settings.save(&data_dir)?;
+        }
+
+        let require_auth = !cli.no_auth;
+        let (payload_tx, payload_rx) = raw_payload_channel(DEFAULT_QUEUE_CAPACITY);
+
+        let mut engine = Self {
+            data_dir,
+            store,
+            settings,
+            require_auth,
+            payload_tx,
+            payload_rx: Some(payload_rx),
+            listener: None,
+            bind_error: None,
+            session: None,
+            event_seq: 0,
+            snapshot_seq: 0,
+            payload_count: 0,
+            last_payload_at_ms: None,
+            last_connected: false,
+            pending_events: Vec::new(),
+            snapshot_dirty: false,
+            last_stats: ListenerStatsSnapshot::default(),
+        };
+        engine.start_initial_listener().await;
+        Ok(engine)
+    }
+
+    async fn start_initial_listener(&mut self) {
+        let port = self.settings.port;
+        match self.make_listener(port) {
+            Ok(listener) => match listener.start().await {
+                Ok(()) => {
+                    let actual_port = listener.actual_addr().map(|a| a.port()).unwrap_or(port);
+                    if port == 0 && actual_port != 0 {
+                        self.settings.port = actual_port;
+                        let _ = self.settings.save(&self.data_dir);
+                    }
+                    self.listener = Some(listener);
+                    self.bind_error = None;
+                }
+                Err(err) => {
+                    self.bind_error = Some(err.to_string());
+                    self.listener = Some(listener);
+                }
+            },
+            Err(err) => {
+                self.bind_error = Some(err.to_string());
+            }
+        }
+        self.last_stats = self
+            .listener
+            .as_ref()
+            .map(|l| l.stats())
+            .unwrap_or_default();
+    }
+
+    /// Take the raw payload receiver for the main loop (once).
+    pub fn take_payload_rx(&mut self) -> Option<mpsc::Receiver<RawGsiPayload>> {
+        self.payload_rx.take()
+    }
+
+    /// Make a loopback listener configured for the current port/token.
+    fn make_listener(&self, port: u16) -> Result<GameStateListener, gegenschlag_gsi::Error> {
+        let token = if self.settings.token.is_empty() {
+            None
+        } else {
+            Some(self.settings.token.clone())
+        };
+        GameStateListener::loopback(port, self.require_auth, token, self.payload_tx.clone())
+    }
+
+    fn listener_actual_port(&self) -> Option<u16> {
+        self.listener.as_ref().and_then(|listener| {
+            if listener.is_running() {
+                listener.actual_addr().map(|a| a.port())
+            } else {
+                None
+            }
+        })
+    }
+
+    fn listener_running(&self) -> bool {
+        self.listener
+            .as_ref()
+            .map(|l| l.is_running())
+            .unwrap_or(false)
+    }
+
+    /// Whether GSI is currently considered connected.
+    pub fn is_connected(&self) -> bool {
+        self.listener_running()
+            && self
+                .last_payload_at_ms
+                .map(|t| now_ms().saturating_sub(t) <= CONNECTED_WINDOW_MS)
+                .unwrap_or(false)
+    }
+
+    fn listener_stats(&self) -> ListenerStatsSnapshot {
+        self.listener
+            .as_ref()
+            .map(|l| l.stats())
+            .unwrap_or_default()
+    }
+
+    fn cfg_check(&self, port: u16) -> (Option<String>, bool, bool) {
+        let path = self.settings.effective_cfg_path();
+        let Some(path) = path else {
+            return (None, false, false);
+        };
+        let expected = self.settings.expected_cfg_text(port);
+        let check = if let Some(parent) = path.parent() {
+            check_cfg(parent, &expected)
+        } else {
+            gegenschlag_gsi::cfg::CfgCheck {
+                path: path.clone(),
+                installed: false,
+                matches: false,
+            }
+        };
+        let installed = check.installed && check.path == path;
+        let matches = check.matches && check.path == path;
+        (Some(path.to_string_lossy().to_string()), installed, matches)
+    }
+
+    fn gsi_warnings_for(&self, port: u16, stats: &ListenerStatsSnapshot) -> Vec<WarningItem> {
+        let mut warnings = Vec::new();
+        if self.settings.requires_cs2_restart {
+            warnings.push(restart_warning());
+        }
+        if let Some(err) = &self.bind_error {
+            warnings.push(WarningItem::new(
+                "GSI_BIND_FAILED",
+                format!("GSI listener is not bound: {err}"),
+            ));
+        }
+        let (_, installed, matches) = self.cfg_check(port);
+        if installed && !matches {
+            warnings.push(WarningItem::new(
+                "GSI_CFG_STALE",
+                "GSI cfg does not match current engine config; call gsi.configure",
+            ));
+        }
+        if stats.auth_rejected > 0 {
+            warnings.push(WarningItem::new(
+                "GSI_AUTH_REJECTED",
+                format!(
+                    "Rejected {} GSI payload(s) with missing or invalid auth token",
+                    stats.auth_rejected
+                ),
+            ));
+        }
+        if stats.queue_dropped > 0 {
+            warnings.push(WarningItem::new(
+                "GSI_QUEUE_DROPPED",
+                format!(
+                    "Dropped {} GSI raw payload(s) because the bounded queue was full",
+                    stats.queue_dropped
+                ),
+            ));
+        }
+        warnings
+    }
+
+    /// Build current `GsiStatus`.
+    pub fn gsi_status(&self) -> GsiStatus {
+        let running = self.listener_running();
+        let bound = self
+            .listener
+            .as_ref()
+            .filter(|l| l.is_running())
+            .and_then(|l| l.actual_addr());
+        let port = bound.map(|a| a.port()).unwrap_or(self.settings.port);
+        let (cfg_path, cfg_installed, cfg_matches_current) = self.cfg_check(port);
+        let stats = self.listener_stats();
+        let warnings = self.gsi_warnings_for(port, &stats);
+        GsiStatus {
+            running,
+            port,
+            bound_addr: bound.map(|a| a.to_string()),
+            cfg_path,
+            cfg_installed,
+            cfg_matches_current,
+            requires_cs2_restart: self.settings.requires_cs2_restart,
+            local_player_steam_id: self
+                .session
+                .as_ref()
+                .and_then(|s| s.tracker.local_steam_id.clone()),
+            last_payload_at_ms: self.last_payload_at_ms,
+            payload_count: self.payload_count,
+            connected: self.is_connected(),
+            session_id: self.session.as_ref().map(|s| s.meta.session_id.clone()),
+            warnings,
+        }
+    }
+
+    fn push_event(&mut self, event: &str, params: Value) {
+        self.pending_events.push(PendingEvent {
+            event: event.to_string(),
+            params,
+        });
+    }
+
+    fn queue_gsi_status_event(&mut self) {
+        let status = self.gsi_status();
+        let value = serde_json::to_value(status).unwrap_or(Value::Null);
+        self.push_event("gsi.status", value);
+    }
+
+    fn queue_warning(&mut self, warning: WarningItem) {
+        let value = serde_json::to_value(warning).unwrap_or(Value::Null);
+        self.push_event("warning", value);
+    }
+
+    /// Handle `hello`.
+    pub fn hello_result() -> Value {
+        json!({
+            "engine": ENGINE_NAME,
+            "engineVersion": ENGINE_VERSION,
+            "protocol": PROTOCOL_VERSION,
+            "rulesetVersion": RULESET_VERSION,
+            "features": ["gsi", "sessions", "economy-ledger", "suggestions", "manual-overrides", "vision-stub"],
+            "modes": ["live"]
+        })
+    }
+
+    /// Handle `engine.status`.
+    pub fn engine_status_result(&self) -> Value {
+        let gsi_status = self.gsi_status();
+        let gsi_value = serde_json::to_value(&gsi_status).unwrap_or(Value::Null);
+        let stats = self.listener_stats();
+        let port = gsi_status.port;
+        let warnings = self.gsi_warnings_for(port, &stats);
+        let session = self.session.as_ref().map(|s| s.meta.session_id.clone());
+        json!({
+            "engineVersion": ENGINE_VERSION,
+            "protocol": PROTOCOL_VERSION,
+            "rulesetVersion": RULESET_VERSION,
+            "dataDir": self.data_dir.to_string_lossy(),
+            "gsi": gsi_value,
+            "session": {
+                "currentSessionId": session,
+                "sessionCount": self.store.list_sessions().len(),
+            },
+            "warnings": warnings,
+        })
+    }
+
+    /// Handle `gsi.status`.
+    pub fn gsi_status_result(&self) -> Value {
+        serde_json::to_value(self.gsi_status()).unwrap_or(Value::Null)
+    }
+
+    /// Handle `gsi.configure` (async for listener bind/stop).
+    pub async fn gsi_configure(&mut self, params: Value) -> Result<Value, ProtocolError> {
+        let parsed_params: GsiConfigureParams = if params.is_null() {
+            GsiConfigureParams::default()
+        } else {
+            serde_json::from_value(params).map_err(|err| {
+                ProtocolError::invalid_request(format!("invalid gsi.configure params: {err}"))
+            })?
+        };
+
+        let desired_observer = parsed_params
+            .observer_mode
+            .unwrap_or(self.settings.observer_mode);
+        let sections = if let Some(explicit) = parsed_params.sections.as_ref() {
+            validate_sections(explicit)
+                .map_err(|err| ProtocolError::invalid_request(err.to_string()))?;
+            explicit.clone()
+        } else if parsed_params.observer_mode.is_some() {
+            gegenschlag_gsi::cfg::resolve_sections(None, desired_observer)
+                .map_err(|err| ProtocolError::invalid_request(err.to_string()))?
+        } else if self.settings.sections.is_empty() {
+            gegenschlag_gsi::cfg::resolve_sections(None, desired_observer)
+                .map_err(|err| ProtocolError::invalid_request(err.to_string()))?
+        } else {
+            self.settings.sections.clone()
+        };
+
+        let target = resolve_target(
+            &self.settings,
+            parsed_params.cfg_dir.as_deref(),
+            parsed_params.cs2_dir.as_deref(),
+        )
+        .map_err(|err| {
+            if err.contains(CFG_FILE_NAME) {
+                ProtocolError::invalid_request(err)
+            } else {
+                ProtocolError::new(
+                    "GSI_CFG_WRITE_FAILED",
+                    format!("could not resolve GSI cfg target: {err}"),
+                    None,
+                )
+            }
+        })?;
+
+        let desired_port = parsed_params.port.unwrap_or(self.settings.port);
+        let current_port = self.listener_actual_port();
+        let current_running = self.listener_running();
+        let need_new_listener = if !current_running {
+            true
+        } else if desired_port == 0 {
+            parsed_params.port.is_some() || current_port.is_none()
+        } else {
+            current_port != Some(desired_port)
+        };
+
+        let mut new_listener: Option<GameStateListener> = None;
+        let mut listener_changed = false;
+        let actual_port = if need_new_listener {
+            let bind_port = if desired_port == 0 { 0 } else { desired_port };
+            let listener = self.make_listener(bind_port).map_err(|err| {
+                ProtocolError::new(
+                    "GSI_BIND_FAILED",
+                    format!("failed to create GSI listener: {err}"),
+                    None,
+                )
+            })?;
+            if let Err(err) = listener.start().await {
+                let message = err.to_string();
+                if !self.listener_running() {
+                    self.bind_error = Some(message.clone());
+                }
+                return Err(ProtocolError::new(
+                    "GSI_BIND_FAILED",
+                    format!("failed to bind GSI listener: {message}"),
+                    Some(json!({"port": bind_port})),
+                ));
+            }
+            let bound_port = listener
+                .actual_addr()
+                .map(|a| a.port())
+                .unwrap_or(bind_port);
+            listener_changed = true;
+            new_listener = Some(listener);
+            bound_port
+        } else {
+            current_port.unwrap_or(desired_port)
+        };
+
+        let token_changed = self.settings.token.is_empty();
+        if self.settings.token.is_empty() {
+            self.settings.token = gegenschlag_gsi::security::generate_token().map_err(|err| {
+                ProtocolError::internal(format!("failed to generate auth token: {err}"))
+            })?;
+        }
+
+        let mut candidate = self.settings.clone();
+        candidate.port = actual_port;
+        candidate.sections = sections;
+        candidate.observer_mode = desired_observer;
+        candidate.cfg_dir = Some(target.cfg_dir.clone());
+        let explicit_target_change =
+            parsed_params.cfg_dir.is_some() || parsed_params.cs2_dir.is_some();
+        let config_path_mismatch = candidate.config_path.is_some()
+            && candidate.config_path != Some(target.cfg_path.clone());
+        if explicit_target_change || config_path_mismatch {
+            candidate.config_path = None;
+        }
+
+        let expected_text = candidate.expected_cfg_text(actual_port);
+        let existing = std::fs::read(&target.cfg_path).ok();
+        let cfg_changed = existing.as_deref() != Some(expected_text.as_bytes());
+
+        if cfg_changed {
+            let cfg = candidate.render_cfg(actual_port);
+            if let Err(err) = cfg.write_to_cfg_dir(&target.cfg_dir) {
+                if let Some(listener) = new_listener.take() {
+                    let _ = listener.stop().await;
+                }
+                return Err(ProtocolError::new(
+                    "GSI_CFG_WRITE_FAILED",
+                    format!("failed to write GSI cfg: {err}"),
+                    Some(json!({"cfgDir": target.cfg_dir.to_string_lossy()})),
+                ));
+            }
+        }
+
+        // Commit listener swap after cfg write success.
+        if let Some(new_listener) = new_listener {
+            if let Some(old) = self.listener.take() {
+                if old.is_running() {
+                    let _ = old.stop().await;
+                }
+            }
+            self.listener = Some(new_listener);
+            self.bind_error = None;
+            self.last_stats = self.listener_stats();
+        } else if self.listener_running() {
+            self.bind_error = None;
+        }
+
+        let changed = cfg_changed || listener_changed || token_changed;
+        if cfg_changed || listener_changed || token_changed {
+            candidate.requires_cs2_restart = true;
+        }
+        candidate.save(&self.data_dir).map_err(|err| {
+            ProtocolError::internal(format!("failed to persist GSI settings: {err}"))
+        })?;
+        self.settings = candidate;
+
+        let status = self.gsi_status();
+        let mut result = serde_json::to_value(&status).unwrap_or(Value::Null);
+        if let Some(obj) = result.as_object_mut() {
+            obj.insert("changed".to_string(), Value::Bool(changed));
+        }
+        let status_value = serde_json::to_value(&status).unwrap_or(Value::Null);
+        self.push_event("gsi.status", status_value);
+        if self.settings.requires_cs2_restart {
+            self.queue_warning(restart_warning());
+        }
+        Ok(result)
+    }
+
+    /// Handle `gsi.uninstall`.
+    pub fn gsi_uninstall(&mut self) -> Result<Value, ProtocolError> {
+        let dir = self.settings.effective_cfg_dir();
+        let removed = if let Some(dir) = dir {
+            remove_our_cfg(&dir).map_err(|err| {
+                ProtocolError::new(
+                    "GSI_CFG_WRITE_FAILED",
+                    format!("failed to remove GSI cfg: {err}"),
+                    None,
+                )
+            })?
+        } else {
+            false
+        };
+        if removed {
+            self.settings.requires_cs2_restart = true;
+            self.settings.save(&self.data_dir).map_err(|err| {
+                ProtocolError::internal(format!("failed to persist GSI settings: {err}"))
+            })?;
+        }
+        let status = self.gsi_status();
+        let status_value = serde_json::to_value(&status).unwrap_or(Value::Null);
+        let mut result = status_value.clone();
+        if let Some(obj) = result.as_object_mut() {
+            obj.insert("removed".to_string(), Value::Bool(removed));
+        }
+        self.push_event("gsi.status", status_value);
+        if removed {
+            self.queue_warning(restart_warning());
+        }
+        Ok(result)
+    }
+
+    fn ensure_session(&mut self, payload: &RawGsiPayload, cleaned_raw: &Value) {
+        let boundary = self
+            .session
+            .as_ref()
+            .map(|s| s.tracker.needs_new_session(&payload.state, cleaned_raw))
+            .unwrap_or(false);
+        if boundary {
+            if let Some(mut old) = self.session.take() {
+                let ended = now_ms();
+                old.meta.ended_at_ms = Some(ended);
+                old.meta.updated_at_ms = ended;
+                let _ = self.store.write_meta(&old.meta);
+                let _ = self.store.append_event(
+                    &old.meta.session_id,
+                    &json!({"type": "session.ended", "atMs": ended}),
+                );
+            }
+        }
+        if self.session.is_none() {
+            let created = payload.received_at_ms;
+            let id = generate_session_id(created);
+            let meta = SessionMeta::new(id.clone(), created);
+            if let Err(err) = self.store.create_session(&meta) {
+                self.queue_warning(WarningItem::new(
+                    "SESSION_STORE_FAILED",
+                    format!("failed to create session directory: {err}"),
+                ));
+            } else {
+                let _ = self
+                    .store
+                    .append_event(&id, &json!({"type": "session.created", "atMs": created}));
+            }
+            self.session = Some(SessionRuntime {
+                meta,
+                tracker: LiveTracker::new(),
+                overrides_raw: json!({}),
+                overrides_parsed: ManualOverrides::default(),
+                snapshot: None,
+            });
+        }
+    }
+
+    /// Process one accepted raw GSI payload.
+    pub fn process_payload(&mut self, payload: RawGsiPayload) {
+        self.payload_count = self.payload_count.saturating_add(1);
+        self.last_payload_at_ms = Some(payload.received_at_ms);
+        let raw_value: Value = match serde_json::from_slice(&payload.raw) {
+            Ok(value) => value,
+            Err(err) => {
+                self.queue_warning(WarningItem::new(
+                    "GSI_MALFORMED_PAYLOAD",
+                    format!("failed to parse accepted payload JSON: {err}"),
+                ));
+                return;
+            }
+        };
+        let cleaned_raw = redact_raw_payload(&raw_value);
+        self.ensure_session(&payload, &cleaned_raw);
+
+        let mut deferred_warnings: Vec<WarningItem> = Vec::new();
+        let mut session_id_for_latest: Option<String> = None;
+        let mut recorded_event: Option<(String, RecordedRound)> = None;
+        if let Some(session) = self.session.as_mut() {
+            let before_recorded = session.tracker.recorded_rounds.len();
+            let seq = session.meta.payload_count + 1;
+            let entry = PayloadLogEntry {
+                seq,
+                received_at_ms: payload.received_at_ms,
+                raw: cleaned_raw.clone(),
+            };
+            let sid = session.meta.session_id.clone();
+            if let Err(err) = self.store.append_payload(&sid, &entry) {
+                deferred_warnings.push(WarningItem::new(
+                    "SESSION_STORE_FAILED",
+                    format!("failed to append raw payload: {err}"),
+                ));
+            }
+
+            session.tracker.apply(&payload.state, &cleaned_raw);
+            let now = now_ms();
+            session.meta.payload_count = seq;
+            session.meta.updated_at_ms = now;
+            session.meta.last_payload_at_ms = Some(payload.received_at_ms);
+            if session.tracker.map_name.is_some() {
+                session.meta.map_name = session.tracker.map_name.clone();
+            }
+            if session.tracker.mode.is_some() {
+                session.meta.mode = session.tracker.mode.clone();
+            }
+            if session.tracker.local_steam_id.is_some() {
+                session.meta.local_steam_id = session.tracker.local_steam_id.clone();
+            }
+            if let Some(side) = session.tracker.local_side() {
+                session.meta.side = Some(side.as_str().to_string());
+            }
+            session.meta.rounds_seen = session.tracker.rounds_seen.len() as u32;
+            let meta_clone = session.meta.clone();
+            if let Err(err) = self.store.write_meta(&meta_clone) {
+                deferred_warnings.push(WarningItem::new(
+                    "SESSION_STORE_FAILED",
+                    format!("failed to write session meta: {err}"),
+                ));
+            }
+            let event = json!({
+                "type": "payload.received",
+                "seq": seq,
+                "receivedAtMs": payload.received_at_ms,
+                "map": meta_clone.map_name,
+                "round": meta_clone.rounds_seen,
+            });
+            let _ = self.store.append_event(&sid, &event);
+            let after_recorded = session.tracker.recorded_rounds.len();
+            if after_recorded > before_recorded {
+                if let Some(recorded) = session.tracker.recorded_rounds.values().last() {
+                    recorded_event = Some((sid.clone(), recorded.clone()));
+                }
+            }
+            session_id_for_latest = Some(sid);
+        }
+        for warning in deferred_warnings {
+            self.queue_warning(warning);
+        }
+        if let Some((sid, summary)) = recorded_event {
+            let _ = self.store.append_event(
+                &sid,
+                &json!({
+                    "type": "round.recorded",
+                    "round": summary.round,
+                    "winner": summary.winner.as_str(),
+                    "bomb": summary.bomb_state,
+                }),
+            );
+        }
+
+        // Rebuild snapshot (coalesced emission happens on throttle tick).
+        if let Some(snapshot) = self.rebuild_snapshot() {
+            if let Some(session_id) = session_id_for_latest.as_deref() {
+                let snapshot_value = serde_json::to_value(&snapshot).unwrap_or(Value::Null);
+                let _ = self.store.write_latest(session_id, &snapshot_value);
+            }
+        }
+        self.snapshot_dirty = true;
+
+        let now_connected = self.is_connected();
+        if now_connected != self.last_connected {
+            self.last_connected = now_connected;
+            self.queue_gsi_status_event();
+        }
+    }
+
+    /// Rebuild latest snapshot for the active session; increments revision.
+    pub fn rebuild_snapshot(&mut self) -> Option<EconomySnapshot> {
+        let session_id = self.session.as_ref()?.meta.session_id.clone();
+        let overrides_updated_at_ms = self.store.overrides_updated_at_ms(&session_id);
+        let connected = self.is_connected();
+        let port = self.listener_actual_port().unwrap_or(self.settings.port);
+        let stats = self.listener_stats();
+        let warnings = self.gsi_warnings_for(port, &stats);
+        self.snapshot_seq = self.snapshot_seq.saturating_add(1);
+        let seq = self.snapshot_seq;
+        let at_ms = now_ms();
+        let session = self.session.as_mut()?;
+        let snapshot = build_snapshot(SnapshotInput {
+            session_id: &session.meta.session_id,
+            seq,
+            at_ms,
+            connected,
+            last_payload_at_ms: session.meta.last_payload_at_ms,
+            payload_count: session.meta.payload_count,
+            tracker: &session.tracker,
+            overrides_raw: &session.overrides_raw,
+            overrides: &session.overrides_parsed,
+            overrides_updated_at_ms,
+            warnings,
+        });
+        session.snapshot = Some(snapshot.clone());
+        Some(snapshot)
+    }
+
+    /// Latest cached snapshot for `economy.getState` (refreshes connection fields).
+    pub fn current_snapshot(&self) -> Option<EconomySnapshot> {
+        let mut snapshot = self.session.as_ref()?.snapshot.clone()?;
+        let now = now_ms();
+        snapshot.gsi.connected = self.is_connected();
+        snapshot.gsi.payload_age_ms = self.last_payload_at_ms.map(|t| now.saturating_sub(t));
+        Some(snapshot)
+    }
+
+    /// Handle `economy.getState`.
+    pub fn economy_get_state(&mut self, session_id: Option<&str>) -> Result<Value, ProtocolError> {
+        match session_id {
+            None => Ok(self
+                .current_snapshot()
+                .map(|s| serde_json::to_value(s).unwrap_or(Value::Null))
+                .unwrap_or(Value::Null)),
+            Some(id) => {
+                let replay = self.session_replay(id)?;
+                Ok(replay.get("snapshot").cloned().unwrap_or(Value::Null))
+            }
+        }
+    }
+
+    /// Resolve current session for manual operations.
+    fn current_session_id(&self) -> Option<String> {
+        self.session.as_ref().map(|s| s.meta.session_id.clone())
+    }
+
+    /// Handle `manual.get`.
+    pub fn manual_get(&self, session_id: Option<&str>) -> Result<Value, ProtocolError> {
+        let target_id = match session_id {
+            Some(id) => {
+                if !validate_session_id(id) {
+                    return Err(ProtocolError::new(
+                        "SESSION_ID_INVALID",
+                        format!("invalid session id: {id}"),
+                        None,
+                    ));
+                }
+                if self.current_session_id().as_deref() == Some(id) {
+                    id.to_string()
+                } else {
+                    // Ensure stored session exists.
+                    self.store.read_meta(id).map_err(|err| match err {
+                        crate::store::StoreError::SessionNotFound(_) => ProtocolError::new(
+                            "SESSION_NOT_FOUND",
+                            format!("session not found: {id}"),
+                            None,
+                        ),
+                        _ => ProtocolError::internal(err.to_string()),
+                    })?;
+                    id.to_string()
+                }
+            }
+            None => match self.current_session_id() {
+                Some(id) => id,
+                None => {
+                    let result = ManualGetResult {
+                        session_id: None,
+                        overrides: json!({}),
+                        updated_at_ms: None,
+                    };
+                    return Ok(serde_json::to_value(result).unwrap_or(Value::Null));
+                }
+            },
+        };
+
+        let (overrides, updated_at_ms) =
+            if self.current_session_id().as_deref() == Some(target_id.as_str()) {
+                let session = self.session.as_ref().unwrap();
+                (
+                    session.overrides_raw.clone(),
+                    self.store.overrides_updated_at_ms(&target_id),
+                )
+            } else {
+                let overrides = self
+                    .store
+                    .read_overrides(&target_id)
+                    .map_err(|err| match err {
+                        crate::store::StoreError::SessionNotFound(_) => ProtocolError::new(
+                            "SESSION_NOT_FOUND",
+                            format!("session not found: {target_id}"),
+                            None,
+                        ),
+                        _ => ProtocolError::internal(err.to_string()),
+                    })?;
+                (overrides, self.store.overrides_updated_at_ms(&target_id))
+            };
+        let result = ManualGetResult {
+            session_id: Some(target_id),
+            overrides,
+            updated_at_ms,
+        };
+        Ok(serde_json::to_value(result).unwrap_or(Value::Null))
+    }
+
+    /// Handle `manual.set` (replace semantics) / `manual.clear` (`overrides = {}`).
+    pub fn manual_set(
+        &mut self,
+        session_id: Option<&str>,
+        overrides: Value,
+    ) -> Result<Value, ProtocolError> {
+        validate_overrides_value(&overrides).map_err(ProtocolError::invalid_request)?;
+        let current_id = self.current_session_id().ok_or_else(|| {
+            ProtocolError::invalid_request("no active session; wait for a GSI payload first")
+        })?;
+        if let Some(id) = session_id {
+            if !validate_session_id(id) {
+                return Err(ProtocolError::new(
+                    "SESSION_ID_INVALID",
+                    format!("invalid session id: {id}"),
+                    None,
+                ));
+            }
+            if id != current_id {
+                return Err(ProtocolError::new(
+                    "SESSION_NOT_FOUND",
+                    format!("active session is {current_id}; historical sessions are read-only"),
+                    None,
+                ));
+            }
+        }
+        let parsed = parse_overrides(&overrides).map_err(ProtocolError::invalid_request)?;
+        self.store
+            .write_overrides(&current_id, &overrides)
+            .map_err(|err| {
+                ProtocolError::internal(format!("failed to persist overrides: {err}"))
+            })?;
+        let _ = self.store.append_event(
+            &current_id,
+            &json!({"type": "manual.updated", "atMs": now_ms()}),
+        );
+        if let Some(session) = self.session.as_mut() {
+            session.overrides_raw = overrides;
+            session.overrides_parsed = parsed;
+        }
+        let snapshot = self.rebuild_snapshot().ok_or_else(|| {
+            ProtocolError::internal("failed to rebuild snapshot after manual override")
+        })?;
+        let snapshot_value = serde_json::to_value(&snapshot).unwrap_or(Value::Null);
+        self.push_event("economy.snapshot", snapshot_value.clone());
+        self.snapshot_dirty = false;
+        Ok(snapshot_value)
+    }
+
+    /// Handle `session.list`.
+    pub fn session_list(&self) -> Value {
+        let sessions: Vec<_> = self
+            .store
+            .list_sessions()
+            .iter()
+            .map(|meta| meta.to_summary())
+            .collect();
+        json!({"sessions": sessions})
+    }
+
+    /// Handle `session.replay`.
+    pub fn session_replay(&self, session_id: &str) -> Result<Value, ProtocolError> {
+        if !validate_session_id(session_id) {
+            return Err(ProtocolError::new(
+                "SESSION_ID_INVALID",
+                format!("invalid session id: {session_id}"),
+                None,
+            ));
+        }
+        let meta = self.store.read_meta(session_id).map_err(|err| match err {
+            crate::store::StoreError::SessionNotFound(_) => ProtocolError::new(
+                "SESSION_NOT_FOUND",
+                format!("session not found: {session_id}"),
+                None,
+            ),
+            _ => ProtocolError::internal(err.to_string()),
+        })?;
+        let entries = self
+            .store
+            .read_payloads(session_id)
+            .map_err(|err| match err {
+                crate::store::StoreError::SessionNotFound(_) => ProtocolError::new(
+                    "SESSION_NOT_FOUND",
+                    format!("session not found: {session_id}"),
+                    None,
+                ),
+                _ => ProtocolError::internal(err.to_string()),
+            })?;
+        let overrides_raw = self
+            .store
+            .read_overrides(session_id)
+            .unwrap_or_else(|_| json!({}));
+        let overrides_parsed = parse_overrides(&overrides_raw).unwrap_or_default();
+        let mut tracker = LiveTracker::new();
+        let mut warnings = Vec::new();
+        for entry in &entries {
+            match serde_json::from_value::<GameState>(entry.raw.clone()) {
+                Ok(state) => tracker.apply(&state, &entry.raw),
+                Err(err) => warnings.push(WarningItem::new(
+                    "REPLAY_PAYLOAD_SKIPPED",
+                    format!("skipped payload seq {}: {err}", entry.seq),
+                )),
+            }
+        }
+        let at_ms = meta.last_payload_at_ms.unwrap_or(meta.updated_at_ms);
+        let snapshot = build_snapshot(SnapshotInput {
+            session_id: &meta.session_id,
+            seq: entries.len() as u64,
+            at_ms,
+            connected: false,
+            last_payload_at_ms: meta.last_payload_at_ms,
+            payload_count: meta.payload_count,
+            tracker: &tracker,
+            overrides_raw: &overrides_raw,
+            overrides: &overrides_parsed,
+            overrides_updated_at_ms: self.store.overrides_updated_at_ms(session_id),
+            warnings,
+        });
+        Ok(json!({
+            "sessionId": meta.session_id,
+            "meta": meta.to_summary(),
+            "payloadCount": entries.len(),
+            "snapshot": snapshot,
+        }))
+    }
+
+    /// Handle `vision.status`.
+    pub fn vision_status_result() -> Value {
+        let provider = DisabledVisionProvider;
+        let caps = provider.capabilities();
+        json!({
+            "available": caps.available,
+            "provider": caps.provider,
+            "capabilities": caps.capabilities,
+        })
+    }
+
+    /// Handle `rules.get` debug/info.
+    pub fn rules_get_result() -> Value {
+        let prices: serde_json::Map<String, Value> = ITEM_PRICES
+            .iter()
+            .map(|(name, price)| ((*name).to_string(), json!(price)))
+            .collect();
+        let template_json = |side: Side, tier: TemplateTier| -> Value {
+            let slots = template_slots(side, tier);
+            serde_json::to_value(slots).unwrap_or(Value::Null)
+        };
+        json!({
+            "rulesetVersion": RULESET_VERSION,
+            "sources": [
+                "clean-room validation against 12 local CS2 demos (not committed)",
+                "public Valve GSI docs / community field schemas",
+                "CS2 buy-menu integer USD prices (affordability estimates only)"
+            ],
+            "constants": {
+                "startMoneyRegulation": 800,
+                "startMoneyOvertime": 12500,
+                "moneyCap": 16000,
+                "winRewardElimination": 3250,
+                "winRewardObjective": 3500,
+                "defuserBonus": 300,
+                "planterBonus": 300,
+                "tDefusedBonus": 600,
+                "ctTeamKillBonusPerDeath": 50,
+                "teamkillPenalty": -300,
+                "lossLadder": [1400, 1900, 2400, 2900, 3400],
+                "pistolLossOverride": 1900,
+                "halfStartRounds": "1, 13, and 25+ every 3 (OT)",
+                "killAwards": {
+                    "pistolRifleLmgGrenade": 300,
+                    "smg": 600,
+                    "p90": 300,
+                    "shotgun": 900,
+                    "xm1014": 300,
+                    "awpZeus": 100,
+                    "knife": 1500,
+                    "teamkill": -300,
+                    "world": 0
+                }
+            },
+            "prices": prices,
+            "templates": {
+                "ct": {
+                    "full": template_json(Side::CT, TemplateTier::Full),
+                    "gun": template_json(Side::CT, TemplateTier::Gun),
+                    "force": template_json(Side::CT, TemplateTier::Force)
+                },
+                "t": {
+                    "full": template_json(Side::T, TemplateTier::Full),
+                    "gun": template_json(Side::T, TemplateTier::Gun),
+                    "force": template_json(Side::T, TemplateTier::Force)
+                }
+            }
+        })
+    }
+
+    /// Tick handler for throttled snapshot emission and warnings/staleness.
+    pub fn tick(&mut self) {
+        // Detection of payloads/timing warnings from listener stats.
+        let stats = self.listener_stats();
+        if stats.auth_rejected > self.last_stats.auth_rejected {
+            let delta = stats.auth_rejected - self.last_stats.auth_rejected;
+            self.queue_warning(WarningItem::new(
+                "GSI_AUTH_REJECTED",
+                format!("Rejected {delta} GSI payload(s) with missing or invalid auth token"),
+            ));
+        }
+        if stats.malformed > self.last_stats.malformed {
+            let delta = stats.malformed - self.last_stats.malformed;
+            self.queue_warning(WarningItem::new(
+                "GSI_MALFORMED_PAYLOAD",
+                format!("Rejected {delta} malformed GSI payload(s)"),
+            ));
+        }
+        if stats.payload_too_large > self.last_stats.payload_too_large {
+            let delta = stats.payload_too_large - self.last_stats.payload_too_large;
+            self.queue_warning(WarningItem::new(
+                "GSI_PAYLOAD_TOO_LARGE",
+                format!("Rejected {delta} oversized GSI payload(s)"),
+            ));
+        }
+        if stats.queue_dropped > self.last_stats.queue_dropped {
+            let delta = stats.queue_dropped - self.last_stats.queue_dropped;
+            self.queue_warning(WarningItem::new(
+                "GSI_QUEUE_DROPPED",
+                format!("Dropped {delta} GSI payload(s): bounded queue full"),
+            ));
+        }
+        self.last_stats = stats;
+
+        let connected = self.is_connected();
+        if self.last_connected && !connected {
+            self.last_connected = false;
+            let snapshot = self.rebuild_snapshot();
+            if let Some(snapshot) = snapshot {
+                self.snapshot_dirty = true;
+                let _ = self.store.write_latest(
+                    &snapshot.session_id,
+                    &serde_json::to_value(&snapshot).unwrap_or(Value::Null),
+                );
+            }
+            self.queue_gsi_status_event();
+        } else if !self.last_connected && connected {
+            self.last_connected = true;
+            self.queue_gsi_status_event();
+        }
+
+        self.maybe_queue_snapshot_event();
+    }
+
+    /// Drain `snapshot_dirty` into pending economy.snapshot event (if any).
+    pub fn maybe_queue_snapshot_event(&mut self) {
+        if self.snapshot_dirty {
+            self.snapshot_dirty = false;
+            if let Some(snapshot) = self.current_snapshot() {
+                let value = serde_json::to_value(snapshot).unwrap_or(Value::Null);
+                self.push_event("economy.snapshot", value);
+            }
+        }
+    }
+
+    /// Stop listener cleanly.
+    pub async fn shutdown(&mut self) {
+        if let Some(listener) = self.listener.take() {
+            if listener.is_running() {
+                let _ = listener.stop().await;
+            }
+        }
+    }
+
+    /// Snapshot throttle tick interval.
+    pub fn throttle_interval() -> Duration {
+        Duration::from_millis(SNAPSHOT_THROTTLE_MS)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn engine_status_helpers_and_vision_stub() {
+        let vision = Engine::vision_status_result();
+        assert_eq!(vision["available"], false);
+        assert_eq!(vision["provider"], "stub");
+        assert_eq!(vision["capabilities"], json!([]));
+        let rules = Engine::rules_get_result();
+        assert_eq!(rules["rulesetVersion"], "cs2-2025.12");
+        assert_eq!(rules["prices"]["AK-47"], 2700);
+        assert_eq!(rules["constants"]["lossLadder"][1], 1900);
+        let hello = Engine::hello_result();
+        assert_eq!(hello["engine"], "gegenschlag-engine");
+        assert_eq!(hello["protocol"], 0);
+    }
+}

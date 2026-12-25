@@ -1,1 +1,132 @@
-fn main() {}
+//! `gegenschlag-engine` binary entry point.
+
+mod cli;
+mod derive;
+mod engine;
+mod gsi_runtime;
+mod protocol;
+mod snapshot;
+mod store;
+
+use cli::{parse_args, Cli};
+use engine::Engine;
+use std::process::ExitCode;
+
+fn init_logging() {
+    let filter = tracing_subscriber::EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"));
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter(filter)
+        .with_writer(std::io::stderr)
+        .with_ansi(false)
+        .try_init();
+}
+
+fn selftest() -> Result<(), String> {
+    let cfg = gegenschlag_gsi::cfg::GsiCfg::for_gegenschlag(3791).with_token("selftest");
+    let text = cfg.render();
+    if text.as_bytes().starts_with(&[0xEF, 0xBB, 0xBF]) {
+        return Err("cfg contains BOM".to_string());
+    }
+    if !text.contains("http://127.0.0.1:3791/") {
+        return Err("cfg URI not loopback".to_string());
+    }
+    if text.contains("allplayers_") {
+        return Err("cfg default sections not minimal".to_string());
+    }
+    let token = gegenschlag_gsi::security::generate_token().map_err(|e| e.to_string())?;
+    if token.len() != 32 {
+        return Err("token generation failed".to_string());
+    }
+    let hello = Engine::hello_result();
+    if hello["protocol"] != 0 || hello["engine"] != "gegenschlag-engine" {
+        return Err("hello contract mismatch".to_string());
+    }
+    let fixture_count = protocol::validate_protocol_fixture()?;
+    if fixture_count == 0 {
+        return Err("protocol fixture empty".to_string());
+    }
+    Ok(())
+}
+
+async fn listen_only(mut engine: Engine) -> Result<(), String> {
+    eprintln!(
+        "listen-only: GSI listener configured on port {} (data dir {})",
+        engine.settings.port,
+        engine.data_dir.display()
+    );
+    let mut ticker = tokio::time::interval(Engine::throttle_interval());
+    let mut payload_rx = engine
+        .take_payload_rx()
+        .ok_or_else(|| "payload receiver unavailable".to_string())?;
+    loop {
+        tokio::select! {
+            payload = payload_rx.recv() => {
+                match payload {
+                    Some(payload) => {
+                        engine.process_payload(payload);
+                        eprintln!("listen-only: processed GSI payload");
+                    }
+                    None => break,
+                }
+            }
+            _ = ticker.tick() => {
+                engine.tick();
+            }
+            _ = tokio::signal::ctrl_c() => break,
+        }
+    }
+    engine.shutdown().await;
+    Ok(())
+}
+
+async fn run(cli: Cli) -> Result<i32, String> {
+    if cli.listen_only {
+        let engine = Engine::new(cli).await?;
+        listen_only(engine).await?;
+        return Ok(0);
+    }
+    let mut engine = Engine::new(cli).await?;
+    let code = protocol::run_stdio(&mut engine).await;
+    Ok(code)
+}
+
+#[tokio::main]
+async fn main() -> ExitCode {
+    let cli = match parse_args(std::env::args_os().skip(1)) {
+        Ok(cli) => cli,
+        Err(err) => {
+            eprintln!("gegenschlag-engine: {err}");
+            eprintln!("Try 'gegenschlag-engine --help'.");
+            return ExitCode::from(2);
+        }
+    };
+    if cli.help {
+        print!("{}", cli::help_text());
+        return ExitCode::SUCCESS;
+    }
+    if cli.version {
+        println!("{} {}", cli::ENGINE_NAME, cli::ENGINE_VERSION);
+        return ExitCode::SUCCESS;
+    }
+    init_logging();
+    if cli.selftest {
+        return match selftest() {
+            Ok(()) => {
+                println!("selftest ok");
+                ExitCode::SUCCESS
+            }
+            Err(err) => {
+                eprintln!("selftest failed: {err}");
+                ExitCode::from(1)
+            }
+        };
+    }
+    match run(cli).await {
+        Ok(code) => ExitCode::from(code as u8),
+        Err(err) => {
+            eprintln!("gegenschlag-engine: {err}");
+            ExitCode::from(1)
+        }
+    }
+}

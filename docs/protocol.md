@@ -630,3 +630,12 @@ the unique cfg is only written by `gsi.configure` (or when `--config`/`--cs2-dir
 ## 7. Protocol changes log
 
 - 2026-12-25: initial protocol v0 contract published with slice 1 fixture.
+- 2026-12-25: slice 1 engine implementation landed against the published v0
+  contract with no breaking field/method changes. Clarifications: fixture
+  numeric/string values (e.g. suggestion labels, timestamps, ids) are
+  illustrative while field names/shapes are the contract; `--no-auth` is CLI
+  test/fixture-only and never exposed over the protocol; failed
+  `gsi.configure` bind leaves any previous listener/running cfg intact; the
+  GSI `auth` block is stripped from persisted raw payloads/session files;
+  `sessionId` on `manual.set` must be the active session (historical sessions
+  are read-only in slice 1).
