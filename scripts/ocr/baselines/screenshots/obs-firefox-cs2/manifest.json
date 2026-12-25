@@ -1,0 +1,455 @@
+[
+  {
+    "key": "s1_05",
+    "filename": "obs_capture_s1_05_death_red_overlay_killfeed4.jpg",
+    "description": "death_red_overlay_killfeed4",
+    "width": 1366,
+    "height": 768,
+    "bytes": 208903,
+    "sha256": "6699d1f70c323482d99162a9954f1481cba24d6552be0a7968f7cd9a25594800",
+    "source_png_sha256": "898ca14c559c5c3a9961645f90d73946a507637ac7911c1b5f0b33cffb8e2ad7",
+    "capture": {
+      "sessionId": "20261225T173558957Z-4a419d",
+      "frameId": 5,
+      "trigger": "timed",
+      "capturedAtMs": 1798220165192,
+      "requestLatencyMs": 237,
+      "sourceKind": "xshm_input_v2",
+      "displayIndex": 0,
+      "rawFormat": "png",
+      "rawQuality": 90,
+      "rawBytes": 4203993,
+      "correlation": {
+        "sessionId": "20261225T173558957Z-4a419d",
+        "payloadSeq": 1,
+        "payloadReceivedAtMs": 1798220158957,
+        "deltaMs": 6235,
+        "absDeltaMs": 6235,
+        "skewToleranceMs": 500,
+        "withinTolerance": false,
+        "matchQuality": "outside_tolerance",
+        "round": 5,
+        "roundPhase": "live",
+        "map": "de_dust2",
+        "mapPhase": "live",
+        "assumptions": [
+          "frame capturedAtMs is the midpoint of the OBS GetSourceScreenshot request/response timestamps",
+          "deltaMs = frame.capturedAtMs - gsi.receivedAtMs (signed; positive means frame after payload receipt)",
+          "GSI receivedAtMs is the sidecar HTTP listener receipt time; CS2 GSI buffer/throttle can lag game state",
+          "nearest payload is chosen by absolute timestamp delta; this is a temporal correlation, not frame-exact game state"
+        ]
+      }
+    },
+    "ocr_killfeed_roi_hint": {
+      "roi": {
+        "x": 1000,
+        "y": 30,
+        "width": 366,
+        "height": 200
+      },
+      "model": "PP-OCRv6_small",
+      "texts": [
+        "certa1n[PL) ant3k--",
+        "certa1n + [MBAPPEE] x3rcice [paok] Shten1k",
+        "Kazior1 +[] dank666[MBAPPEEEK Ex3rcice",
+        "certalndonk666"
+      ]
+    }
+  },
+  {
+    "key": "s1_19",
+    "filename": "obs_capture_s1_19_live_firefight_killfeed2.jpg",
+    "description": "live_firefight_killfeed2",
+    "width": 1366,
+    "height": 768,
+    "bytes": 233682,
+    "sha256": "7679ff707973f1742eea0fb5ccc29f04e6bd93e8273770bc68aa757779310e5a",
+    "source_png_sha256": "a0447eac198917cb583e087476369924a79c6890bc4c46710abe5c931276750c",
+    "capture": {
+      "sessionId": "20261225T173558957Z-4a419d",
+      "frameId": 19,
+      "trigger": "timed",
+      "capturedAtMs": 1798220179194,
+      "requestLatencyMs": 241,
+      "sourceKind": "xshm_input_v2",
+      "displayIndex": 0,
+      "rawFormat": "png",
+      "rawQuality": 90,
+      "rawBytes": 4203993,
+      "correlation": {
+        "sessionId": "20261225T173558957Z-4a419d",
+        "payloadSeq": 1,
+        "payloadReceivedAtMs": 1798220158957,
+        "deltaMs": 20237,
+        "absDeltaMs": 20237,
+        "skewToleranceMs": 500,
+        "withinTolerance": false,
+        "matchQuality": "outside_tolerance",
+        "round": 5,
+        "roundPhase": "live",
+        "map": "de_dust2",
+        "mapPhase": "live",
+        "assumptions": [
+          "frame capturedAtMs is the midpoint of the OBS GetSourceScreenshot request/response timestamps",
+          "deltaMs = frame.capturedAtMs - gsi.receivedAtMs (signed; positive means frame after payload receipt)",
+          "GSI receivedAtMs is the sidecar HTTP listener receipt time; CS2 GSI buffer/throttle can lag game state",
+          "nearest payload is chosen by absolute timestamp delta; this is a temporal correlation, not frame-exact game state"
+        ]
+      }
+    },
+    "ocr_killfeed_roi_hint": {
+      "roi": {
+        "x": 1000,
+        "y": 30,
+        "width": 366,
+        "height": 200
+      },
+      "model": "PP-OCRv6_small",
+      "texts": [
+        "crta'ln",
+        "[PL] ant3k--",
+        "KEx3rcice",
+        "[opok Shten1k",
+        "m"
+      ]
+    }
+  },
+  {
+    "key": "s1_21",
+    "filename": "obs_capture_s1_21_death_red_overlay_killfeed4.jpg",
+    "description": "death_red_overlay_killfeed4",
+    "width": 1366,
+    "height": 768,
+    "bytes": 188391,
+    "sha256": "e58c48cf3ad378f42c22e9a9eefef828a253dafa3b6922e3d1f73f588f7d9152",
+    "source_png_sha256": "8d3c2f1a11cb506b58a5855120540021328db951396eb7cf4986c0f338d4e24a",
+    "capture": {
+      "sessionId": "20261225T173558957Z-4a419d",
+      "frameId": 21,
+      "trigger": "timed",
+      "capturedAtMs": 1798220181186,
+      "requestLatencyMs": 226,
+      "sourceKind": "xshm_input_v2",
+      "displayIndex": 0,
+      "rawFormat": "png",
+      "rawQuality": 90,
+      "rawBytes": 4203993,
+      "correlation": {
+        "sessionId": "20261225T173558957Z-4a419d",
+        "payloadSeq": 1,
+        "payloadReceivedAtMs": 1798220158957,
+        "deltaMs": 22229,
+        "absDeltaMs": 22229,
+        "skewToleranceMs": 500,
+        "withinTolerance": false,
+        "matchQuality": "outside_tolerance",
+        "round": 5,
+        "roundPhase": "live",
+        "map": "de_dust2",
+        "mapPhase": "live",
+        "assumptions": [
+          "frame capturedAtMs is the midpoint of the OBS GetSourceScreenshot request/response timestamps",
+          "deltaMs = frame.capturedAtMs - gsi.receivedAtMs (signed; positive means frame after payload receipt)",
+          "GSI receivedAtMs is the sidecar HTTP listener receipt time; CS2 GSI buffer/throttle can lag game state",
+          "nearest payload is chosen by absolute timestamp delta; this is a temporal correlation, not frame-exact game state"
+        ]
+      }
+    },
+    "ocr_killfeed_roi_hint": {
+      "roi": {
+        "x": 1000,
+        "y": 30,
+        "width": 366,
+        "height": 200
+      },
+      "model": "PP-OCRv6_small",
+      "texts": [
+        "certa1n[PL) ant3k--",
+        "certa1n + [MBAPEEEK] Ex3rcice [opok] Shten1k",
+        "Kazior1 +] donk666[MBAEEEK] Ex3rcice",
+        "certalndonk666"
+      ]
+    }
+  },
+  {
+    "key": "s1_24",
+    "filename": "obs_capture_s1_24_dark_round_view_killfeed4.jpg",
+    "description": "dark_round_view_killfeed4",
+    "width": 1366,
+    "height": 768,
+    "bytes": 117530,
+    "sha256": "9a10f699a2170ba05884759f8d2addd0dee551244105aed51c3003c2740c6c78",
+    "source_png_sha256": "959fb5c84bca171c5cc6d03cb85e73b550430b7c57cc0f7d7c95e27b8bd7016d",
+    "capture": {
+      "sessionId": "20261225T173558957Z-4a419d",
+      "frameId": 24,
+      "trigger": "timed",
+      "capturedAtMs": 1798220184183,
+      "requestLatencyMs": 218,
+      "sourceKind": "xshm_input_v2",
+      "displayIndex": 0,
+      "rawFormat": "png",
+      "rawQuality": 90,
+      "rawBytes": 4203993,
+      "correlation": {
+        "sessionId": "20261225T173558957Z-4a419d",
+        "payloadSeq": 1,
+        "payloadReceivedAtMs": 1798220158957,
+        "deltaMs": 25226,
+        "absDeltaMs": 25226,
+        "skewToleranceMs": 500,
+        "withinTolerance": false,
+        "matchQuality": "outside_tolerance",
+        "round": 5,
+        "roundPhase": "live",
+        "map": "de_dust2",
+        "mapPhase": "live",
+        "assumptions": [
+          "frame capturedAtMs is the midpoint of the OBS GetSourceScreenshot request/response timestamps",
+          "deltaMs = frame.capturedAtMs - gsi.receivedAtMs (signed; positive means frame after payload receipt)",
+          "GSI receivedAtMs is the sidecar HTTP listener receipt time; CS2 GSI buffer/throttle can lag game state",
+          "nearest payload is chosen by absolute timestamp delta; this is a temporal correlation, not frame-exact game state"
+        ]
+      }
+    },
+    "ocr_killfeed_roi_hint": {
+      "roi": {
+        "x": 1000,
+        "y": 30,
+        "width": 366,
+        "height": 200
+      },
+      "model": "PP-OCRv6_small",
+      "texts": [
+        "certan[PL] ant3k--",
+        "certa1n + [MBAEEEK] Ex3rcice [opsok] Shten1k",
+        "Kazior1 +.] donk666[MBAPPEEEK] Ex3rcice",
+        "certandonk666",
+        "Kaziorl +] donk666certaln"
+      ]
+    }
+  },
+  {
+    "key": "s2_01",
+    "filename": "obs_capture_s2_01_live_killfeed2.jpg",
+    "description": "live_killfeed2",
+    "width": 1366,
+    "height": 768,
+    "bytes": 259191,
+    "sha256": "2eb800961a117d399448e136f53b9dd6ad9a599ba85d0627f2d8b58de2e71966",
+    "source_png_sha256": "e9fc875ec2fc656b81bb4be87f65b413b63e5827799af522099f8e6881719812",
+    "capture": {
+      "sessionId": "20261225T173731952Z-dd1bab",
+      "frameId": 1,
+      "trigger": "timed",
+      "capturedAtMs": 1798220254123,
+      "requestLatencyMs": 248,
+      "sourceKind": "xshm_input_v2",
+      "displayIndex": 0,
+      "rawFormat": "png",
+      "rawQuality": 90,
+      "rawBytes": 4203993,
+      "correlation": {
+        "sessionId": "20261225T173731952Z-dd1bab",
+        "payloadSeq": 1,
+        "payloadReceivedAtMs": 1798220251952,
+        "deltaMs": 2171,
+        "absDeltaMs": 2171,
+        "skewToleranceMs": 500,
+        "withinTolerance": false,
+        "matchQuality": "outside_tolerance",
+        "round": 5,
+        "roundPhase": "live",
+        "map": "de_dust2",
+        "mapPhase": "live",
+        "assumptions": [
+          "frame capturedAtMs is the midpoint of the OBS GetSourceScreenshot request/response timestamps",
+          "deltaMs = frame.capturedAtMs - gsi.receivedAtMs (signed; positive means frame after payload receipt)",
+          "GSI receivedAtMs is the sidecar HTTP listener receipt time; CS2 GSI buffer/throttle can lag game state",
+          "nearest payload is chosen by absolute timestamp delta; this is a temporal correlation, not frame-exact game state"
+        ]
+      }
+    },
+    "ocr_killfeed_roi_hint": {
+      "roi": {
+        "x": 1000,
+        "y": 30,
+        "width": 366,
+        "height": 200
+      },
+      "model": "PP-OCRv6_small",
+      "texts": [
+        "[butOC] Magnojezzz [nespalSiet] -R3ZL00"
+      ]
+    }
+  },
+  {
+    "key": "s2_09",
+    "filename": "obs_capture_s2_09_live_smoke_killfeed3.jpg",
+    "description": "live_smoke_killfeed3",
+    "width": 1366,
+    "height": 768,
+    "bytes": 106759,
+    "sha256": "6e3fa1869714c25f60111930008fc0032fdfb6ac977967ddfbd0aa83f9264538",
+    "source_png_sha256": "2023ae546a233b8a24393d579dae38ec0fd3c32b459799ecce206eca5f886de7",
+    "capture": {
+      "sessionId": "20261225T173731952Z-dd1bab",
+      "frameId": 9,
+      "trigger": "timed",
+      "capturedAtMs": 1798220262106,
+      "requestLatencyMs": 214,
+      "sourceKind": "xshm_input_v2",
+      "displayIndex": 0,
+      "rawFormat": "png",
+      "rawQuality": 90,
+      "rawBytes": 4203993,
+      "correlation": {
+        "sessionId": "20261225T173731952Z-dd1bab",
+        "payloadSeq": 1,
+        "payloadReceivedAtMs": 1798220251952,
+        "deltaMs": 10154,
+        "absDeltaMs": 10154,
+        "skewToleranceMs": 500,
+        "withinTolerance": false,
+        "matchQuality": "outside_tolerance",
+        "round": 5,
+        "roundPhase": "live",
+        "map": "de_dust2",
+        "mapPhase": "live",
+        "assumptions": [
+          "frame capturedAtMs is the midpoint of the OBS GetSourceScreenshot request/response timestamps",
+          "deltaMs = frame.capturedAtMs - gsi.receivedAtMs (signed; positive means frame after payload receipt)",
+          "GSI receivedAtMs is the sidecar HTTP listener receipt time; CS2 GSI buffer/throttle can lag game state",
+          "nearest payload is chosen by absolute timestamp delta; this is a temporal correlation, not frame-exact game state"
+        ]
+      }
+    },
+    "ocr_killfeed_roi_hint": {
+      "roi": {
+        "x": 1000,
+        "y": 30,
+        "width": 366,
+        "height": 200
+      },
+      "model": "PP-OCRv6_small",
+      "texts": [
+        "[opk Shten1k",
+        "[PICIKLAKES] bambu5-",
+        "tenlk + [.] donk666",
+        "[MBAPPEEEK] Ex3rcice"
+      ]
+    }
+  },
+  {
+    "key": "s2_15",
+    "filename": "obs_capture_s2_15_death_red_overlay_killfeed3.jpg",
+    "description": "death_red_overlay_killfeed3",
+    "width": 1366,
+    "height": 768,
+    "bytes": 160935,
+    "sha256": "5febafe44ec0eb76fb567bb2ea70ed0f96a6df813e4adfe250b736ff5ca6e2f3",
+    "source_png_sha256": "792d8784d5f1d66353bc951a49b5ed35a83373d98f44bc693ce73a8a455430a7",
+    "capture": {
+      "sessionId": "20261225T173731952Z-dd1bab",
+      "frameId": 15,
+      "trigger": "timed",
+      "capturedAtMs": 1798220268114,
+      "requestLatencyMs": 230,
+      "sourceKind": "xshm_input_v2",
+      "displayIndex": 0,
+      "rawFormat": "png",
+      "rawQuality": 90,
+      "rawBytes": 4203993,
+      "correlation": {
+        "sessionId": "20261225T173731952Z-dd1bab",
+        "payloadSeq": 1,
+        "payloadReceivedAtMs": 1798220251952,
+        "deltaMs": 16162,
+        "absDeltaMs": 16162,
+        "skewToleranceMs": 500,
+        "withinTolerance": false,
+        "matchQuality": "outside_tolerance",
+        "round": 5,
+        "roundPhase": "live",
+        "map": "de_dust2",
+        "mapPhase": "live",
+        "assumptions": [
+          "frame capturedAtMs is the midpoint of the OBS GetSourceScreenshot request/response timestamps",
+          "deltaMs = frame.capturedAtMs - gsi.receivedAtMs (signed; positive means frame after payload receipt)",
+          "GSI receivedAtMs is the sidecar HTTP listener receipt time; CS2 GSI buffer/throttle can lag game state",
+          "nearest payload is chosen by absolute timestamp delta; this is a temporal correlation, not frame-exact game state"
+        ]
+      }
+    },
+    "ocr_killfeed_roi_hint": {
+      "roi": {
+        "x": 1000,
+        "y": 30,
+        "width": 366,
+        "height": 200
+      },
+      "model": "PP-OCRv6_small",
+      "texts": [
+        " donk6s6 + [1butDC] Magnojezzz ",
+        "certaln",
+        "nneteenn.donk666"
+      ]
+    }
+  },
+  {
+    "key": "s2_17",
+    "filename": "obs_capture_s2_17_scoreboard_black_killfeed3.jpg",
+    "description": "scoreboard_black_killfeed3",
+    "width": 1366,
+    "height": 768,
+    "bytes": 121527,
+    "sha256": "beff9b53184b674e2902ef75e683a8b259ac6dfce1055c2549ba8487c98db458",
+    "source_png_sha256": "f4c35aa0cd18bff4ec04a3fbc473e0149c8ae64704a7dabfc0e6af9a7a603e01",
+    "capture": {
+      "sessionId": "20261225T173731952Z-dd1bab",
+      "frameId": 17,
+      "trigger": "timed",
+      "capturedAtMs": 1798220270115,
+      "requestLatencyMs": 232,
+      "sourceKind": "xshm_input_v2",
+      "displayIndex": 0,
+      "rawFormat": "png",
+      "rawQuality": 90,
+      "rawBytes": 4203993,
+      "correlation": {
+        "sessionId": "20261225T173731952Z-dd1bab",
+        "payloadSeq": 1,
+        "payloadReceivedAtMs": 1798220251952,
+        "deltaMs": 18163,
+        "absDeltaMs": 18163,
+        "skewToleranceMs": 500,
+        "withinTolerance": false,
+        "matchQuality": "outside_tolerance",
+        "round": 5,
+        "roundPhase": "live",
+        "map": "de_dust2",
+        "mapPhase": "live",
+        "assumptions": [
+          "frame capturedAtMs is the midpoint of the OBS GetSourceScreenshot request/response timestamps",
+          "deltaMs = frame.capturedAtMs - gsi.receivedAtMs (signed; positive means frame after payload receipt)",
+          "GSI receivedAtMs is the sidecar HTTP listener receipt time; CS2 GSI buffer/throttle can lag game state",
+          "nearest payload is chosen by absolute timestamp delta; this is a temporal correlation, not frame-exact game state"
+        ]
+      }
+    },
+    "ocr_killfeed_roi_hint": {
+      "roi": {
+        "x": 1000,
+        "y": 30,
+        "width": 366,
+        "height": 200
+      },
+      "model": "PP-OCRv6_small",
+      "texts": [
+        "]donk666 + [lbutlOC] Magnojezzzcertaln",
+        "n1neteenn[.]donk666",
+        "[o\u00e1psok] Shten1k + [-] donk666n1neteenn"
+      ]
+    }
+  }
+]

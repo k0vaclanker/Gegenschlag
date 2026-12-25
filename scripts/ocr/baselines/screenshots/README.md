@@ -43,3 +43,12 @@ scripts/ocr/validate-ocr.sh --quick --with-screenshots
 
 Hashes/dimensions are also recorded in `scripts/ocr/MODEL_PINS.json`
 (`reference_screenshots`) and verified by the validation script.
+
+
+## Captured gameplay killfeed fixtures
+
+[`obs-firefox-cs2/`](obs-firefox-cs2/README.md) contains 8 user-approved
+actually-captured frames (from the real sidecar OBS display-capture path while
+a Firefox CS2 video was fullscreen) selected for killfeed rows (2–4 rows) with
+`manifest.json` metadata/hashes/OCR hints. These complement the 3 static
+reference screenshots above.

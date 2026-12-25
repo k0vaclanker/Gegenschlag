@@ -314,5 +314,12 @@
         "sha256": "76c80fd93db6472410361bfb7954c41005cbd7500d03371d33177f5753c3e78f"
       }
     }
+  },
+  "captured_killfeed_fixtures": {
+    "dir": "scripts/ocr/baselines/screenshots/obs-firefox-cs2",
+    "manifest": "scripts/ocr/baselines/screenshots/obs-firefox-cs2/manifest.json",
+    "count": 8,
+    "source": "Real Gegenschlag OBS display-capture runs on Ubuntu 26.04 X11 (OBS 32.1.0-0ubuntu3 / obs-websocket 5.7.2, xshm_input_v2, 1366x768) of Firefox fullscreen YouTube CS2 video; re-encoded JPEG q95 from lossless PNG; user approved for fixture use.",
+    "note": "Killfeed OCR/vision fixtures; third-party video content for local testing, not local CS2/VAC validation. Hashes/capture/OCR hints in manifest.json."
   }
 }
