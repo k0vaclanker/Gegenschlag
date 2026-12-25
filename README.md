@@ -31,11 +31,16 @@ docs/
   rules.md             # versioned ruleset, prices, templates, parity fixture and calibration notes
   obs-capture.md       # OBS 33.0.3 display capture architecture/runbook/research/validation checklist
   vision-extraction-validation.md # killfeed/scoreboard OCR extraction pipeline, fixtures, metrics, failure modes, icon blocker
+  enemy-economy-research-handoff.md # GGSC_TestTool fixtures, demo->GSI reconstruction, enemy-economy research/harness/pilot handoff
 fixtures/
   gsi/                 # synthetic GSI payloads/sequences (no real players/tokens)
+    recorded-ggsc-testtool/ # anonymized representative recorded one-user payloads (provenance/manifest)
   parity/              # anonymized compact demo-corpus parity fixture (no raw demos/player data)
   protocol/            # protocol fixture JSONL (slice1 checkpoint + slice2 transcript + slice3 capture)
   vision/              # synthetic vision/identity/evidence/token/icon fixtures + validation artifacts
+scripts/
+  demo-gsi/            # demo -> deterministic synthetic live-player GSI JSONL + validation/coverage tools
+  enemy-economy/       # offline demo ground truth, observable evidence records, evaluation harness, pilot probes
 ```
 
 ## Build and test
