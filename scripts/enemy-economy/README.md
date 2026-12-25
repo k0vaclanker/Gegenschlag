@@ -25,11 +25,70 @@ handoff to the second agent.
   median AE/within-$ thresholds/interval coverage/width, buy-tag accuracy,
   confusion, Brier/log-loss, macro-F1, per-player metrics, breakdowns by
   actual buy tag, round bucket, side, demo, evidence regime).
-- `pilot_estimators.mjs` — pilot baselines/probes (static calibration prior;
-  public-only rules particle filter; +killfeed; +scoreboard-money snapshot)
-  used only to validate the pipeline and compare evidence regimes.
+- `pilot_estimators.mjs` — first-agent pilot baselines/probes (static
+  calibration prior; public-only rules particle filter; +killfeed;
+  +scoreboard-money snapshot); kept for history/feasibility comparison.
+- `calibrate_enemy_economy.mjs` — fits the versioned
+  `EnemyBehaviorCalibration` (CART team policy/tag trees, per-player linear
+  spend/equip models + hierarchical residual quantile tables, death outcome
+  patterns, kill-award/late-spend/static-prior tables) from demo ground truth;
+  supports `--out` for the full aggregate fixture or `--lodo-dir` for
+  leave-one-demo-out fold models. Aggregate parameters only; no identifiers.
+- The Rust core implementation lives in
+  [`crates/gegenschlag-core/src/enemy_economy/`](../../crates/gegenschlag-core/src/enemy_economy/)
+  and is evaluated by the engine binary
+  [`crates/gegenschlag-engine/src/bin/enemy_economy_eval.rs`](../../crates/gegenschlag-engine/src/bin/enemy_economy_eval.rs)
+  (`enemy-economy-eval`); outputs prediction JSONL consumed by `evaluate.mjs`.
+  See [`docs/enemy-economy-estimation.md`](../../docs/enemy-economy-estimation.md)
+  for methods, calibration/LODO results, ablations and blockers.
 
-## Commands
+## Rust estimator / calibration / evaluation commands
+
+```sh
+# fit aggregate calibration fixture + LODO folds
+node scripts/enemy-economy/calibrate_enemy_economy.mjs \
+  --ground-truth-dir eval/enemy-economy/ground-truth \
+  --out fixtures/enemy-economy/behavior-2025.12.json \
+  --version behavior-2025.12.1
+node scripts/enemy-economy/calibrate_enemy_economy.mjs \
+  --ground-truth-dir eval/enemy-economy/ground-truth \
+  --lodo-dir eval/enemy-economy/calibration/lodo
+
+# run Rust estimator modes (list: enemy-economy-eval --list-modes)
+cargo build --locked -p gegenschlag-engine --bin enemy-economy-eval
+./target/debug/enemy-economy-eval \
+  --observables eval/enemy-economy/observables.jsonl \
+  --out-dir eval/enemy-economy/predictions_rust_final \
+  --modes all --particles 512
+# held-out LODO run
+./target/debug/enemy-economy-eval \
+  --observables eval/enemy-economy/observables.jsonl \
+  --out-dir eval/enemy-economy/predictions_rust_lodo_final \
+  --lodo-calibration-dir eval/enemy-economy/calibration/lodo \
+  --modes scoreboard_money_noisy --particles 512
+# evaluate any prediction JSONL with evaluate.mjs (as above)
+```
+
+Final key results (full calibration, 512 particles, 498 team-rounds; see
+docs/enemy-economy-estimation.md for full tables and LODO):
+
+| Mode | team pre MAE | post MAE | equip MAE | player post MAE | team tag acc |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| public | 3853 | 4356 | 3113 | — | 0.791 |
+| killfeed | 3039 | 3498 | 2853 | 1022 | 0.813 |
+| scoreboard_kda | 3069 | 3527 | 2876 | 1023 | 0.811 |
+| scoreboard_money_noisy | 1382 | 1554 | 1095 | 407 | 0.875 |
+| killfeed_scoreboard_money_oracle | 135 | 0 | 0 | 0 | 0.938 |
+
+`enemy-economy-eval` supports deterministic OCR/identity noise modes
+(`killfeed_noisy`, `killfeed_heavy_noise`, `scoreboard_kda_noisy`,
+`scoreboard_money_noisy`, `scoreboard_money_heavy_noisy`,
+`scoreboard_money_partial_noisy`, `scoreboard_money_sparse_noisy`,
+`scoreboard_equip_only_noisy`, ...), `--noise-seed`, `--noise-scale`,
+`--particles`, `--calibration`, and `--lodo-calibration-dir`. Real
+demo-derived eval artifacts must stay under gitignored `eval/`.
+
+## Original pilot commands
 
 ```sh
 # 1) Ground truth for all local demos (12 demos, 249 rounds, 498 team-rounds)

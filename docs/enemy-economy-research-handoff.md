@@ -1,5 +1,10 @@
 # Enemy-economy research handoff (slice: GGSC_TestTool fixtures, demo→GSI, offline harness)
 
+> Continuation (second agent, 2026-12-26): the implemented/evaluated estimator,
+> calibration, method comparison, engine integration and updated metrics are
+> documented in [`enemy-economy-estimation.md`](enemy-economy-estimation.md).
+> This handoff remains the point-in-time record of the first research slice.
+
 Status: **research slice complete on branch `feature/enemy-economy-research`
 (base `ab82ff3` on `main`), 2026-12-25/26.** This document is the handoff to
 the second agent who will implement the enemy-team money/budget estimator in

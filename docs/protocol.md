@@ -126,7 +126,7 @@ Result:
   "engineVersion": "0.1.0",
   "protocol": 0,
   "rulesetVersion": "cs2-2025.12",
-  "features": ["gsi", "sessions", "economy-ledger", "suggestions", "manual-overrides", "vision-stub", "rules-parity", "replay-frames", "enemy-priors", "calibration", "obs-capture"],
+  "features": ["gsi", "sessions", "economy-ledger", "suggestions", "manual-overrides", "vision-stub", "rules-parity", "replay-frames", "enemy-priors", "calibration", "enemy-economy", "obs-capture"],
   "modes": ["live"]
 }
 ```
@@ -905,6 +905,51 @@ Slice 2 additive fields (all optional/defaulted for tolerant readers):
 - Enemy priors/manual estimates feed suggestions/projection context only as
   marked inferred/manual inputs; they never overwrite GSI/manual facts.
 
+Slice 4 additive field (tolerant readers may omit):
+
+- `enemyEconomy`: optional detailed causal enemy-team estimate from the pure
+  `gegenschlag-core::enemy_economy` estimator (`EnemyTeamEstimate`; omitted
+  when the current round/side is not yet known). Shape (all money values are
+  `MoneyEstimate` = `{point, low, high, source, confidence, assumptions?}`):
+  ```json
+  {
+    "round": 5, "enemySide": "T", "phase": "freeze_end",
+    "teamPreBuyMoney": {"point": 18600, "low": 12500, "high": 24800, "source": "inferred", "confidence": "low", "assumptions": ["..."]},
+    "teamPostBuyMoney": {"point": 6900, "low": 2100, "high": 11700, "source": "inferred", "confidence": "low"},
+    "teamSpent": {"point": 11700, "low": 5200, "high": 16000, "source": "inferred", "confidence": "low"},
+    "teamEquipValue": {"point": 17800, "low": 10800, "high": 24800, "source": "inferred", "confidence": "low"},
+    "teamNextPreBuyMoney": {"point": 9300, "low": 4800, "high": 14000, "source": "inferred", "confidence": "low"},
+    "teamBuyTag": {"point": "full", "distribution": {"full": 0.71, "half": 0.18, "force": 0.07, "eco": 0.04}, "source": "inferred", "confidence": "low"},
+    "players": [{"playerId": "76561198000000002", "name": "enemy", "side": "T", "identified": true, "preBuyMoney": {...}, "postBuyMoney": {...}, "spent": {...}, "equipValue": {...}, "buyTag": {...}, "assumptions": []}],
+    "evidence": {"sources": ["public", "local_player"], "roundsCommitted": 4, "killsObserved": 0, "scoreboardRowsObserved": 0, "moneyRowsAssimilated": 0, "directRowsAssimilated": 0},
+    "assumptions": ["..."], "unknowns": [{"path": "enemyTeam.teamPreBuyMoney", "reason": "...", "hint": "..."}],
+    "estimatorVersion": "enemy-economy-2025.12.1", "calibrationVersion": "behavior-2025.12.1",
+    "rulesetVersion": "cs2-2025.12", "method": "particle_filter", "intervalNominalCoverage": 0.8, "confidence": "low"
+  }
+  ```
+  - `evidence.sources` uses canonical labels: `public`, `local_player`,
+    `local_match_stats`, `roster`, `killfeed`, `scoreboard_kda`,
+    `scoreboard_money`, `spectated_enemy`, `manual`.
+  - Values can be inferred/rules/vision/gsi/manual with explicit unknowns and
+    assumptions; intervals are calibrated posterior quantiles (inflation from
+    behavior calibration; deterministic `rule_intervals`/`static_prior`
+    evaluation methods exist in the offline harness only).
+  - Manual enemy overrides merge with precedence GSI direct facts > manual >
+    vision > inferred/rules (manual team `averageMoney`/`equipmentValue` are
+    average per-player values × team size for team totals; manual player rows
+    override inferred per-player fields; conflicts with GSI are noted in
+    assumptions). Manual overrides affect both `enemyEconomy` and legacy
+    `enemyTeam`/`enemyEstimates`.
+  - Live engine populates `enemyEconomy` from public tracker replay +
+    spectated-enemy GSI block + manual overrides (killfeed/scoreboard OCR
+    ingestion is not wired into the live engine yet; the offline evaluator
+    and core API support them). Existing `enemyTeam`/`enemyEstimates` fields
+    keep their slice-1/2 semantics.
+  - New `hello.features` entry: `enemy-economy`. See
+    [`enemy-economy-estimation.md`](enemy-economy-estimation.md) for methods,
+    calibration, evaluation metrics and blockers; fixture
+    `fixtures/protocol/slice4.jsonl` shows the additive shape.
+
 Notes:
 
 - `overrides.conflicts` entries: `{"path": "localPlayer.money", "gsi": 3500, "manual": 4000, "message": "GSI direct fact takes precedence; manual value is ignored for this field"}`.
@@ -1159,7 +1204,8 @@ Schema (all fields optional/defaulted except version guard semantics):
     "lossLadder": [1400, 1900, 2400, 2900, 3400],
     "killAwardOverrides": {"ak47": 300}
   },
-  "notes": ["local calibration note"]
+  "notes": ["local calibration note"],
+  "enemyBehavior": { "...": "optional EnemyBehaviorCalibration overlay (see fixtures/enemy-economy/behavior-2025.12.json); validated, defaults to embedded calibration" }
 }
 ```
 
@@ -1320,3 +1366,16 @@ session artifacts.
   presence-aware instead of replacing the map. No schema version bump (format
   0 mutable); fixtures `fixtures/gsi/recorded-ggsc-testtool/` and derived
   handoff notes added.
+
+- 2026-12-26: slice 4 additive enemy-economy estimator contract:
+  `enemyEconomy` optional snapshot field (`EnemyTeamEstimate`: team/player
+  money/equipment/buy-tag estimates with intervals, provenance, confidence,
+  assumptions, explicit unknowns, evidence summary and estimator/calibration/
+  ruleset versions); `hello.features` adds `enemy-economy`; optional
+  `enemyBehavior` calibration overlay in `<dataDir>/calibration.json`;
+  `economy.snapshot` and `session.replay` snapshots include the field when
+  available. Existing `enemyTeam`, `enemyEstimates`, methods and events are
+  unchanged. New fixture `fixtures/protocol/slice4.jsonl` added and validated
+  in `main.rs --selftest`/protocol tests. Documented in
+  `docs/enemy-economy-estimation.md`; DemoLab mirror/fake-engine follow-up
+  needed for the additive field/feature.

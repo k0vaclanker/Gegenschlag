@@ -32,6 +32,7 @@ docs/
   obs-capture.md       # OBS 33.0.3 display capture architecture/runbook/research/validation checklist
   vision-extraction-validation.md # killfeed/scoreboard OCR extraction pipeline, fixtures, metrics, failure modes, icon blocker
   enemy-economy-research-handoff.md # GGSC_TestTool fixtures, demo->GSI reconstruction, enemy-economy research/harness/pilot handoff
+  enemy-economy-estimation.md # enemy-economy estimator design, behavior calibration/LODO, methods comparison, ablations, engine integration
 fixtures/
   gsi/                 # synthetic GSI payloads/sequences (no real players/tokens)
     recorded-ggsc-testtool/ # anonymized representative recorded one-user payloads (provenance/manifest)
@@ -40,7 +41,7 @@ fixtures/
   vision/              # synthetic vision/identity/evidence/token/icon fixtures + validation artifacts
 scripts/
   demo-gsi/            # demo -> deterministic synthetic live-player GSI JSONL + validation/coverage tools
-  enemy-economy/       # offline demo ground truth, observable evidence records, evaluation harness, pilot probes
+  enemy-economy/       # offline demo ground truth, observable evidence records, evaluation harness, pilot probes, behavior calibration
 ```
 
 ## Build and test
