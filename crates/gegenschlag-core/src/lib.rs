@@ -11,6 +11,7 @@
 pub mod calibration;
 pub mod capture;
 pub mod economy;
+pub mod enemy_economy;
 pub mod evidence;
 pub mod identity;
 pub mod ledger;

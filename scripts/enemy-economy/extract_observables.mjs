@@ -70,7 +70,10 @@ function publicBeforeRecord(gt, round, povId) {
             hasHelmet: localPlayer.hasHelmet,
             hasDefuser: localPlayer.hasDefuser,
             inventory: localPlayer.inventory,
-            actualTag: localPlayer.actualTag
+            actualTag: localPlayer.actualTag,
+            // Live GSI exposes local `player.match_stats` before each round;
+            // deltas between rounds reveal the local player's own kills/deaths.
+            matchStatsBefore: localPlayer.matchStatsBefore ?? null
           }
         : null
     },
@@ -128,10 +131,14 @@ function publicBeforeRecord(gt, round, povId) {
         reason: round.reason,
         planted: round.planted,
         plantedTick: round.plantedTick,
-        defused: round.defused,
+        // Objective win state at round end: a bomb detonation/defuse after the
+        // round actually ended (e.g. all CT killed before detonation) does not
+        // turn an elimination win into the $3,500 objective reward.
+        defused: round.defused && round.defusedTick != null && round.defusedTick <= round.endTick,
         defusedTick: round.defusedTick,
-        exploded: round.exploded,
+        exploded: round.exploded && round.explodedTick != null && round.explodedTick <= round.endTick,
         explodedTick: round.explodedTick,
+        lateBombEventsAfterEnd: round.bombEvents.filter(b => b.tick > round.endTick),
         lossBonusPaid: round.lossBonusPaid,
         scoreAfter: round.scoreAfter,
         lossStreakAfter: round.lossStreakAfter

@@ -274,6 +274,9 @@ pub struct CalibrationProfile {
     pub rules: RuleOverlay,
     /// Free-form calibration notes.
     pub notes: Vec<String>,
+    /// Optional enemy-economy behavior calibration overlay.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enemy_behavior: Option<crate::enemy_economy::EnemyBehaviorCalibration>,
 }
 
 impl Default for CalibrationProfile {
@@ -289,6 +292,7 @@ impl Default for CalibrationProfile {
             notes: vec![
                 "default priors are transparent low-confidence heuristics; calibrate with local sessions/corpus".to_string(),
             ],
+            enemy_behavior: None,
         }
     }
 }
@@ -332,6 +336,8 @@ pub struct EconomyModel {
     pub calibration: CalibrationProfile,
     /// Where this model came from (`builtin` or path).
     pub source: String,
+    /// Resolved enemy-economy behavior calibration.
+    pub enemy_behavior: Option<crate::enemy_economy::EnemyBehaviorCalibration>,
 }
 
 impl Default for EconomyModel {
@@ -341,6 +347,7 @@ impl Default for EconomyModel {
             prices: PriceTable::default(),
             calibration: CalibrationProfile::default(),
             source: "builtin".to_string(),
+            enemy_behavior: None,
         }
     }
 }
@@ -372,6 +379,7 @@ impl EconomyModel {
         Ok(Self {
             rules,
             prices,
+            enemy_behavior: profile.enemy_behavior.clone(),
             calibration: profile,
             source: source.into(),
         })
