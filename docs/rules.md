@@ -141,3 +141,65 @@ assumptions.
   dropped.
 - Enemy/team values unavailable from live GSI default sections are explicit
   unknowns (`value: null`) unless manually entered/estimated.
+
+
+## Slice 2: versioned tables, parity fixture and calibration seam
+
+- **Pure data tables:** `gegenschlag-core::rules::{RuleTable, PriceTable}`
+  hold the validated constants/prices as serializable versioned data. Existing
+  pure functions (`loss_bonus_for`, `LossBonusTracker`, `compute_round_income`,
+  `kill_award`, `apply_money_cap`, `item_price`) remain and delegate to the
+  default tables; `_with` variants (`record_round_with`,
+  `preview_loss_paid_with`, `compute_round_income_with`,
+  `remaining_cost_with_prices`, `classify_individual_with_prices`) consume an
+  explicit table/model. `rules.get` exposes the active tables.
+- **Committed parity fixture:** `fixtures/parity/cs2-2025.12.json` is a compact
+  anonymized reconstruction of the corpus evidence (12 demos / 249 rounds /
+  498 team-rounds / 1,647 kills; 1,222/1,222 loss-bonus observations exact;
+  2,365/2,370 next-money transitions exact; 450 non-pistol team-rounds; 21/21
+  actual eco teams could afford a force template; 25/60 force teams averaged
+  >= $3,000). It contains only synthetic team labels and representative cases
+  (loss ladder, half/OT resets, win reductions, win/objective/defuse/plant/
+  T-defused/T-timeout/dead-T/CT-bonus/teamkill/cap/case grid, kill awards,
+  loadout/team tags). `calibration::run_parity` evaluates it against the active
+  `EconomyModel` in CI; never commit raw demos or real identifiers.
+- **Calibration overlay seam:** optional local `<dataDir>/calibration.json`
+  (documented in `docs/protocol.md` §8) can adjust the versioned rule/price
+  tables and behavioral priors/drop tuning with a `rulesetVersion` guard and
+  validation. It is loaded at engine startup without network access; invalid
+  overlays fall back to built-ins with a `CALIBRATION_INVALID` warning.
+- **Actual observed loadout vs affordability:** `classify_loadout_with_prices`
+  returns both an observed-loadout summary (structural tag, weapon/primary/
+  utility counts, armor/helmet/kit, equipment value) and an affordability
+  summary (tag + remaining full/gun/force template cost + owned items). Team
+  `buyMetrics` keeps actual/affordability tag distributions and derived team
+  tags separate from the legacy `team.buyTag` hint. Affordability remains
+  capability, never intent.
+- **Per-round/player ledger/history:** `gegenschlag-core::ledger` builds one
+  `LedgerEntry` per observed completed round using the versioned rules:
+  observed winner/side/outcome, inferred reason/bomb state/planted/defused,
+  recorded loss-bonus payments, per-player income lines, estimated income and
+  next money, observed money delta and explicit reconciliation. Unobservable
+  facts (defuser/planter identity, T deaths, kill weapon awards) stay explicit
+  assumptions/unknowns; observed `round_kills` produce a low-confidence $300/
+  kill estimate, and residual observed money difference is surfaced in
+  `reconciliation`.
+- **Deterministic replay:** `session.replay` runs the same derivation pipeline
+  over stored raw payloads and returns `snapshot`, `summary`, per-payload
+  `frames`, `events` and `rounds`; `events.ndjson` is recomputable from stored
+  payloads. Loss-bonus state is hydrated from `map.round_wins` when the session
+  started mid-match.
+- **Suggestions and enemy priors:** real team buy, force/save and drop
+  suggestions use known/manual team state, calibrated safety buffer/weapon
+  priority and enemy manual/prior context. Enemy priors come from versioned
+  low-confidence transparent buckets (`pistol`/`early`/`mid`/`late`) with
+  ranges/probabilities; manual enemy inputs feed them as `manual`/`inferred`
+  values into suggestions/projection context without overriding direct
+  GSI/manual facts.
+- **Manual overrides through calculations:** manual local/team/teammate/enemy
+  fields feed snapshot values, loadout/team metrics, ledger player entries,
+  enemy priors, suggestions and projection branches (with conflicts preserved
+  for GSI-precedence fields).
+- **Vision:** trait/type/stub only (`vision.status` false); reserved
+  `vision.observation` shape documented in `docs/protocol.md` §8, no model/
+  capture/OCR dependencies.

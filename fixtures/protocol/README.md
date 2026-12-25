@@ -1,6 +1,9 @@
 # Protocol fixtures
 
-`slice1.jsonl` is the relay contract example transcript for protocol `0`.
+`slice1.jsonl` is the historical slice-1 relay contract example transcript for
+protocol `0`; `slice2.jsonl` is the slice-2 additive contract transcript
+(calibration/retention, full ledger/history, loadout actual vs affordability,
+enemy priors, real suggestions, replay frames/events).
 Each JSONL line is `{"dir":"c2s"|"s2c","msg":<protocol message>}`:
 
 - `c2s`: a request/line sent by the client to engine stdin;
@@ -8,5 +11,8 @@ Each JSONL line is `{"dir":"c2s"|"s2c","msg":<protocol message>}`:
 
 Values like `sessionId`, timestamps, paths, `seq` and payload counts are
 illustrative; shapes/field names are the contract. See `docs/protocol.md`.
-Fixture `fixtures/gsi/*.json` are synthetic GSI payloads (no real players or
-secrets); the `auth` token fixture is only for local tests.
+Fixture `fixtures/gsi/*.json` are synthetic GSI payloads and
+`fixtures/gsi/multi_round_session.jsonl` is a synthetic multi-payload session
+sequence (no real players or secrets); the `auth` token fixture is only for
+local tests. `fixtures/parity/cs2-2025.12.json` is an anonymized compact
+rules-parity fixture (no raw demos/player data).
