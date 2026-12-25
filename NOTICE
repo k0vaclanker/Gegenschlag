@@ -1,0 +1,33 @@
+# Notices and provenance
+
+Gegenschlag is a clean-room MIT-licensed project. It contains no code, assets,
+icons, ONNX models, tests or generated artifacts from the old `GGSC_MVP` C#
+experiment; that project was used only as an idea/requirements reference.
+
+## Third-party code adapted into this repository
+
+### cs2-gsi
+
+- Upstream: `https://github.com/ccc007ccc/cs2-gsi` (fork source inspected at
+  `https://github.com/k0vaclanker/cs2-gsi`, commit `e8dc5b3`).
+- License: **MIT OR Apache-2.0**. The upstream license texts are retained at
+  `crates/gegenschlag-gsi/LICENSE-MIT` and
+  `crates/gegenschlag-gsi/LICENSE-APACHE`.
+- Adapted into `crates/gegenschlag-gsi`: tolerant GSI data model
+  (`model/*`), loopback hyper/tokio HTTP listener, Steam/CS2 path discovery
+  and `gamestate_integration_*.cfg` writer. Changes: Gegenschlag-specific
+  config filename/URI/minimal live sections, constant-time auth validation,
+  bounded raw payload tap, status/uninstall helpers, no event dispatcher, and
+  no BOM/cfg overwrite protections. See `crates/gegenschlag-gsi/README.md`.
+
+## Rust dependencies
+
+Dependency versions are pinned exactly in `Cargo.toml`/`Cargo.lock`; each
+crate's own license applies. They are not vendored into this repository.
+
+## Counter-Strike 2 game data
+
+No Valve game assets or real demo files are included. Rules/prices in
+`gegenschlag-core` are clean-room implementations of publicly documented
+Counter-Strike 2 economy behavior, validated against locally held demos whose
+raw data is not redistributed here.

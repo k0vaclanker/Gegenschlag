@@ -1,0 +1,12 @@
+/target
+**/*.rs.bk
+.DS_Store
+.idea/
+.vscode/
+*.iml
+# Local-only data, demos, eval artifacts and sandbox files (never commit).
+/demos/
+/eval/
+/prior-art/
+/.ai-jail/
+*.dem

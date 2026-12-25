@@ -1,0 +1,65 @@
+# Gegenschlag
+
+Clean-room live **Counter-Strike 2 economy companion sidecar** written in
+Rust.
+
+`gegenschlag-engine` is a local-only sidecar owned by DemoLab. It receives
+Counter-Strike 2 Game State Integration (GSI) payloads on a loopback-only
+HTTP listener, persists raw sessions under a local data directory, derives
+transparent live economy state with explicit provenance/unknowns, and speaks
+newline-delimited JSON over stdio (`protocol: 0`, unstable).
+
+> Status: slice 1 scaffold/vertical slice. The protocol is intentionally
+> malleable; there is no backwards-compatibility promise yet.
+
+## Workspace
+
+```text
+crates/
+  gegenschlag-gsi/     # adapted cs2-gsi model/listener/cfg/steam (MIT OR Apache-2.0 attribution)
+  gegenschlag-core/    # pure versioned CS2 rules, loadout/currency, overrides, suggestions, vision stubs
+  gegenschlag-engine/  # binary `gegenschlag-engine`: CLI, session store, derivation, NDJSON protocol
+docs/
+  protocol.md          # NDJSON stdio protocol v0 contract + snapshot/override schemas
+  rules.md             # versioned ruleset, prices, templates and demo-validated notes
+fixtures/
+  gsi/                 # synthetic GSI payloads (no real players/tokens)
+  protocol/            # protocol fixture JSONL (relay contract)
+```
+
+## Build and test
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cargo build --locked --release
+```
+
+CI (`.github/workflows/ci.yml`) runs on Ubuntu and Windows with Cargo caching
+and `cache-on-failure`. No release/publish workflow exists.
+
+## Running
+
+```sh
+cargo run -p gegenschlag-engine -- --data-dir /tmp/gegenschlag --port 3791 --stdio
+```
+
+See `gegenschlag-engine --help`. The engine is normally spawned by DemoLab's
+Electron main process with an explicit `--data-dir`; stdout carries protocol
+messages only and logs go to stderr.
+
+## Security and privacy
+
+- GSI listener binds `127.0.0.1` only and validates the cfg auth token with a
+  constant-time comparison. Tokens are never logged, returned over the
+  protocol or persisted in session payload logs.
+- No hidden network access, no control port, no game memory/hooks/input
+  simulation.
+- Raw GSI payloads, sessions, manual overrides and snapshots are persisted
+  locally under the selected data directory.
+
+## License
+
+MIT. Adapted `gegenschlag-gsi` retains MIT OR Apache-2.0 attribution; see
+[`NOTICE`](NOTICE) and [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
