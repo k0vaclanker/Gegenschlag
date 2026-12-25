@@ -209,7 +209,7 @@ async fn handle_line(engine: &mut Engine, line: &str) -> bool {
             Ok(session) => engine.session_replay(session),
             Err(err) => Err(err),
         },
-        "rules.get" => Ok(Engine::rules_get_result()),
+        "rules.get" => Ok(engine.rules_get_result()),
         "vision.status" => Ok(Engine::vision_status_result()),
         "shutdown" => {
             shutdown = true;
@@ -372,10 +372,10 @@ pub fn validate_fixture_line(value: &Value) -> Result<(), String> {
     Ok(())
 }
 
-/// Validate the published protocol fixture JSONL (used in tests).
-pub fn validate_protocol_fixture() -> Result<usize, String> {
+/// Validate a published protocol fixture JSONL file.
+pub fn validate_protocol_fixture_file(file_name: &str) -> Result<usize, String> {
     let path = format!(
-        "{}/../../fixtures/protocol/slice1.jsonl",
+        "{}/../../fixtures/protocol/{file_name}",
         env!("CARGO_MANIFEST_DIR")
     );
     let text = std::fs::read_to_string(&path).map_err(|err| format!("read {path}: {err}"))?;
@@ -386,12 +386,22 @@ pub fn validate_protocol_fixture() -> Result<usize, String> {
             continue;
         }
         let value: Value = serde_json::from_str(line)
-            .map_err(|err| format!("fixture line {}: {err}", index + 1))?;
+            .map_err(|err| format!("fixture {file_name} line {}: {err}", index + 1))?;
         validate_fixture_line(&value)
-            .map_err(|err| format!("fixture line {}: {err}", index + 1))?;
+            .map_err(|err| format!("fixture {file_name} line {}: {err}", index + 1))?;
         count += 1;
     }
     Ok(count)
+}
+
+/// Validate the published slice-1 protocol fixture JSONL (used in tests).
+pub fn validate_protocol_fixture() -> Result<usize, String> {
+    validate_protocol_fixture_file("slice1.jsonl")
+}
+
+/// Validate the published slice-2 protocol fixture JSONL.
+pub fn validate_protocol_fixture_slice2() -> Result<usize, String> {
+    validate_protocol_fixture_file("slice2.jsonl")
 }
 
 #[cfg(test)]
@@ -417,6 +427,109 @@ mod tests {
     fn protocol_fixture_jsonl_is_valid_contract_shapes() {
         let count = validate_protocol_fixture().unwrap();
         assert!(count >= 20, "fixture should include full slice1 transcript");
+        let count2 = validate_protocol_fixture_slice2().unwrap();
+        assert!(count2 >= 10, "fixture should include slice2 transcript");
+        let path = format!(
+            "{}/../../fixtures/protocol/slice2.jsonl",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let text = std::fs::read_to_string(path).unwrap();
+        let messages: Vec<Value> = text
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .map(|line| serde_json::from_str::<Value>(line).unwrap())
+            .collect();
+        let hello = messages
+            .iter()
+            .find(|line| line["msg"]["id"] == 1 && line["dir"] == "s2c")
+            .unwrap();
+        let features = hello["msg"]["result"]["features"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>();
+        for feature in [
+            "rules-parity",
+            "replay-frames",
+            "enemy-priors",
+            "calibration",
+        ] {
+            assert!(features.contains(&feature), "missing feature {feature}");
+        }
+        let rules = messages
+            .iter()
+            .find(|line| line["msg"]["id"] == 3 && line["dir"] == "s2c")
+            .unwrap();
+        assert!(rules["msg"]["result"]["calibration"].is_object());
+        assert_eq!(
+            rules["msg"]["result"]["parityFixture"]["path"],
+            "fixtures/parity/cs2-2025.12.json"
+        );
+        let snapshot = messages
+            .iter()
+            .find(|line| line["msg"]["id"] == 4 && line["dir"] == "s2c")
+            .unwrap();
+        let result = &snapshot["msg"]["result"];
+        assert!(result["localPlayer"]["loadout"]["actual"]["tag"].is_string());
+        assert!(result["projection"]["local"]["purchasingPower"].is_object());
+        assert!(result["projection"]["summary"]["roundsRecorded"].is_object());
+        assert!(result["projection"]["ledger"][0]["players"][0]["incomeLines"].is_array());
+        assert!(result["enemyEstimates"]["priors"]["buyProbabilities"]["full"].is_object());
+        assert_eq!(result["team"]["buyMetrics"]["affordabilityTeamTag"], "half");
+        let suggestion_ids: Vec<&str> = result["suggestions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|s| s["id"].as_str())
+            .collect();
+        assert!(suggestion_ids.contains(&"team-buy"));
+        assert!(suggestion_ids.contains(&"team-drop"));
+        assert!(suggestion_ids.contains(&"team-force"));
+        let replay = messages
+            .iter()
+            .find(|line| line["msg"]["id"] == 5 && line["dir"] == "s2c")
+            .unwrap();
+        assert!(replay["msg"]["result"]["frames"].is_array());
+        assert!(replay["msg"]["result"]["events"].is_array());
+        assert!(replay["msg"]["result"]["rounds"].is_array());
+        assert!(replay["msg"]["result"]["summary"]["frames"].is_u64());
+        // Slice 2 transcript covers the same method/event surface as slice 1
+        // (relay contract test compatibility with DemoLab's mirror).
+        let mut methods = Vec::new();
+        let mut events = Vec::new();
+        for line in &messages {
+            let msg = &line["msg"];
+            if line["dir"] == "c2s" {
+                if let Some(method) = msg["method"].as_str() {
+                    methods.push(method.to_string());
+                }
+            } else if let Some(event) = msg["event"].as_str() {
+                events.push(event.to_string());
+            }
+        }
+        for required in [
+            "hello",
+            "engine.status",
+            "gsi.configure",
+            "manual.get",
+            "manual.set",
+            "session.list",
+            "session.replay",
+            "vision.status",
+            "shutdown",
+        ] {
+            assert!(
+                methods.iter().any(|m| m == required),
+                "slice2 missing method {required}"
+            );
+        }
+        for required in ["economy.snapshot", "gsi.status", "warning"] {
+            assert!(
+                events.iter().any(|e| e == required),
+                "slice2 missing event {required}"
+            );
+        }
     }
 
     #[test]

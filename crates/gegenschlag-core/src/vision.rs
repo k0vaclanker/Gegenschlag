@@ -98,6 +98,9 @@ pub struct ObservationBatch {
     pub source: String,
     /// Overall batch confidence 0..=1.
     pub confidence: f32,
+    /// Reserved optional frame descriptor for future vision providers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame: Option<Frame>,
     /// Observations in this batch.
     pub observations: Vec<VisionObservation>,
 }
@@ -182,6 +185,12 @@ mod tests {
             observed_at_ms: 123,
             source: "stub".to_string(),
             confidence: 0.0,
+            frame: Some(Frame {
+                id: 42,
+                captured_at_ms: 120,
+                width: 1920,
+                height: 1080,
+            }),
             observations: vec![VisionObservation::BombEvent {
                 kind: BombEventKind::Planted,
                 confidence: 0.9,
@@ -196,5 +205,6 @@ mod tests {
             height: 1080,
         };
         assert_eq!(serde_json::to_value(&frame).unwrap()["capturedAtMs"], 123);
+        assert_eq!(json["frame"]["id"], 42);
     }
 }

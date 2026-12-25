@@ -1,7 +1,7 @@
 //! Engine state, GSI listener lifecycle, session persistence and request handlers.
 
 use crate::cli::{Cli, ENGINE_NAME, ENGINE_VERSION, PROTOCOL_VERSION};
-use crate::derive::{LiveTracker, RecordedRound};
+use crate::derive::{self, LiveTracker};
 use crate::gsi_runtime::{
     resolve_target, restart_warning, validate_config_path, GsiConfigureParams, GsiSettings,
     GsiStatus, ManualGetResult,
@@ -12,13 +12,13 @@ use crate::store::{
     generate_session_id, now_ms, redact_raw_payload, resolve_data_dir, validate_session_id,
     PayloadLogEntry, SessionMeta, SessionStore,
 };
+use gegenschlag_core::calibration::EconomyModel;
 use gegenschlag_core::loadout::{template_slots, TemplateTier};
 use gegenschlag_core::overrides::{parse_overrides, validate_overrides_value, ManualOverrides};
-use gegenschlag_core::rules::{Side, ITEM_PRICES, RULESET_VERSION};
+use gegenschlag_core::rules::{Side, RULESET_VERSION};
 use gegenschlag_core::vision::{DisabledVisionProvider, ObservationProvider};
 use gegenschlag_gsi::cfg::{check_cfg, remove_our_cfg, validate_sections, CFG_FILE_NAME};
 use gegenschlag_gsi::listener::DEFAULT_QUEUE_CAPACITY;
-use gegenschlag_gsi::model::GameState;
 use gegenschlag_gsi::{
     raw_payload_channel, GameStateListener, ListenerStatsSnapshot, RawGsiPayload,
 };
@@ -91,6 +91,12 @@ pub struct Engine {
     pub snapshot_dirty: bool,
     /// Last listener stats snapshot for warning notices.
     pub last_stats: ListenerStatsSnapshot,
+    /// Active pure economy model (rules/prices/calibration).
+    pub model: EconomyModel,
+    /// Optional nonfatal calibration load warning.
+    pub model_warning: Option<WarningItem>,
+    /// Optional retention cap for stored sessions (env seam).
+    pub max_sessions: Option<usize>,
 }
 
 impl Engine {
@@ -146,6 +152,22 @@ impl Engine {
 
         let require_auth = !cli.no_auth;
         let (payload_tx, payload_rx) = raw_payload_channel(DEFAULT_QUEUE_CAPACITY);
+        let calibration_path = data_dir.join("calibration.json");
+        let (model, model_warning) = match EconomyModel::load_optional_file(&calibration_path) {
+            Ok(Some(model)) => (model, None),
+            Ok(None) => (EconomyModel::builtin(), None),
+            Err(err) => (
+                EconomyModel::builtin(),
+                Some(WarningItem::new(
+                    "CALIBRATION_INVALID",
+                    format!("calibration.json ignored, using builtin rules/calibration: {err}"),
+                )),
+            ),
+        };
+        let max_sessions = std::env::var("GEGENSCHLAG_MAX_SESSIONS")
+            .ok()
+            .and_then(|value| value.trim().parse::<usize>().ok())
+            .filter(|value| *value > 0);
 
         let mut engine = Self {
             data_dir,
@@ -165,6 +187,9 @@ impl Engine {
             pending_events: Vec::new(),
             snapshot_dirty: false,
             last_stats: ListenerStatsSnapshot::default(),
+            model,
+            model_warning,
+            max_sessions,
         };
         engine.start_initial_listener().await;
         Ok(engine)
@@ -364,7 +389,7 @@ impl Engine {
             "engineVersion": ENGINE_VERSION,
             "protocol": PROTOCOL_VERSION,
             "rulesetVersion": RULESET_VERSION,
-            "features": ["gsi", "sessions", "economy-ledger", "suggestions", "manual-overrides", "vision-stub"],
+            "features": ["gsi", "sessions", "economy-ledger", "suggestions", "manual-overrides", "vision-stub", "rules-parity", "replay-frames", "enemy-priors", "calibration"],
             "modes": ["live"]
         })
     }
@@ -375,13 +400,25 @@ impl Engine {
         let gsi_value = serde_json::to_value(&gsi_status).unwrap_or(Value::Null);
         let stats = self.listener_stats();
         let port = gsi_status.port;
-        let warnings = self.gsi_warnings_for(port, &stats);
+        let mut warnings = self.gsi_warnings_for(port, &stats);
+        if let Some(warning) = &self.model_warning {
+            warnings.push(warning.clone());
+        }
         let session = self.session.as_ref().map(|s| s.meta.session_id.clone());
         json!({
             "engineVersion": ENGINE_VERSION,
             "protocol": PROTOCOL_VERSION,
-            "rulesetVersion": RULESET_VERSION,
+            "rulesetVersion": self.model.rules.ruleset_version,
             "dataDir": self.data_dir.to_string_lossy(),
+            "calibration": {
+                "version": self.model.calibration.version,
+                "source": self.model.source,
+                "rulesetVersion": self.model.rules.ruleset_version,
+                "priceTableVersion": self.model.prices.version,
+            },
+            "retention": {
+                "maxSessions": self.max_sessions,
+            },
             "gsi": gsi_value,
             "session": {
                 "currentSessionId": session,
@@ -599,14 +636,14 @@ impl Engine {
             .unwrap_or(false);
         if boundary {
             if let Some(mut old) = self.session.take() {
-                let ended = now_ms();
+                let ended = payload.received_at_ms;
                 old.meta.ended_at_ms = Some(ended);
                 old.meta.updated_at_ms = ended;
+                let sid = old.meta.session_id.clone();
                 let _ = self.store.write_meta(&old.meta);
-                let _ = self.store.append_event(
-                    &old.meta.session_id,
-                    &json!({"type": "session.ended", "atMs": ended}),
-                );
+                let _ = self
+                    .store
+                    .append_event(&sid, &derive::session_ended_event(&sid, ended));
             }
         }
         if self.session.is_none() {
@@ -621,7 +658,18 @@ impl Engine {
             } else {
                 let _ = self
                     .store
-                    .append_event(&id, &json!({"type": "session.created", "atMs": created}));
+                    .append_event(&id, &derive::session_created_event(&id, created));
+            }
+            if let Some(max_sessions) = self.max_sessions {
+                let removed = self.store.prune_sessions(max_sessions, &id);
+                if removed > 0 {
+                    self.queue_warning(WarningItem::new(
+                        "SESSION_RETENTION_PRUNED",
+                        format!(
+                            "removed {removed} oldest stored session(s) (maxSessions={max_sessions})"
+                        ),
+                    ));
+                }
             }
             self.session = Some(SessionRuntime {
                 meta,
@@ -652,9 +700,7 @@ impl Engine {
 
         let mut deferred_warnings: Vec<WarningItem> = Vec::new();
         let mut session_id_for_latest: Option<String> = None;
-        let mut recorded_event: Option<(String, RecordedRound)> = None;
         if let Some(session) = self.session.as_mut() {
-            let before_recorded = session.tracker.recorded_rounds.len();
             let seq = session.meta.payload_count + 1;
             let entry = PayloadLogEntry {
                 seq,
@@ -669,7 +715,11 @@ impl Engine {
                 ));
             }
 
-            session.tracker.apply(&payload.state, &cleaned_raw);
+            let model_rules = self.model.rules.clone();
+            session
+                .tracker
+                .apply_with_rules(&payload.state, &cleaned_raw, &model_rules);
+            let transitions = session.tracker.last_events().to_vec();
             let now = now_ms();
             session.meta.payload_count = seq;
             session.meta.updated_at_ms = now;
@@ -694,35 +744,15 @@ impl Engine {
                     format!("failed to write session meta: {err}"),
                 ));
             }
-            let event = json!({
-                "type": "payload.received",
-                "seq": seq,
-                "receivedAtMs": payload.received_at_ms,
-                "map": meta_clone.map_name,
-                "round": meta_clone.rounds_seen,
-            });
-            let _ = self.store.append_event(&sid, &event);
-            let after_recorded = session.tracker.recorded_rounds.len();
-            if after_recorded > before_recorded {
-                if let Some(recorded) = session.tracker.recorded_rounds.values().last() {
-                    recorded_event = Some((sid.clone(), recorded.clone()));
-                }
+            for event in
+                derive::payload_events(seq, payload.received_at_ms, &session.tracker, &transitions)
+            {
+                let _ = self.store.append_event(&sid, &event);
             }
             session_id_for_latest = Some(sid);
         }
         for warning in deferred_warnings {
             self.queue_warning(warning);
-        }
-        if let Some((sid, summary)) = recorded_event {
-            let _ = self.store.append_event(
-                &sid,
-                &json!({
-                    "type": "round.recorded",
-                    "round": summary.round,
-                    "winner": summary.winner.as_str(),
-                    "bomb": summary.bomb_state,
-                }),
-            );
         }
 
         // Rebuild snapshot (coalesced emission happens on throttle tick).
@@ -748,10 +778,14 @@ impl Engine {
         let connected = self.is_connected();
         let port = self.listener_actual_port().unwrap_or(self.settings.port);
         let stats = self.listener_stats();
-        let warnings = self.gsi_warnings_for(port, &stats);
+        let mut warnings = self.gsi_warnings_for(port, &stats);
+        if let Some(warning) = &self.model_warning {
+            warnings.push(warning.clone());
+        }
         self.snapshot_seq = self.snapshot_seq.saturating_add(1);
         let seq = self.snapshot_seq;
         let at_ms = now_ms();
+        let model = &self.model;
         let session = self.session.as_mut()?;
         let snapshot = build_snapshot(SnapshotInput {
             session_id: &session.meta.session_id,
@@ -765,6 +799,7 @@ impl Engine {
             overrides: &session.overrides_parsed,
             overrides_updated_at_ms,
             warnings,
+            model,
         });
         session.snapshot = Some(snapshot.clone());
         Some(snapshot)
@@ -898,10 +933,6 @@ impl Engine {
             .map_err(|err| {
                 ProtocolError::internal(format!("failed to persist overrides: {err}"))
             })?;
-        let _ = self.store.append_event(
-            &current_id,
-            &json!({"type": "manual.updated", "atMs": now_ms()}),
-        );
         if let Some(session) = self.session.as_mut() {
             session.overrides_raw = overrides;
             session.overrides_parsed = parsed;
@@ -959,16 +990,25 @@ impl Engine {
             .read_overrides(session_id)
             .unwrap_or_else(|_| json!({}));
         let overrides_parsed = parse_overrides(&overrides_raw).unwrap_or_default();
-        let mut tracker = LiveTracker::new();
-        let mut warnings = Vec::new();
-        for entry in &entries {
-            match serde_json::from_value::<GameState>(entry.raw.clone()) {
-                Ok(state) => tracker.apply(&state, &entry.raw),
-                Err(err) => warnings.push(WarningItem::new(
+        let derivation = derive::derive_session_with_rules(
+            &meta.session_id,
+            meta.created_at_ms,
+            meta.ended_at_ms,
+            &entries,
+            &self.model.rules,
+        );
+        let mut warnings: Vec<WarningItem> = derivation
+            .skipped
+            .iter()
+            .map(|(seq, err)| {
+                WarningItem::new(
                     "REPLAY_PAYLOAD_SKIPPED",
-                    format!("skipped payload seq {}: {err}", entry.seq),
-                )),
-            }
+                    format!("skipped payload seq {seq}: {err}"),
+                )
+            })
+            .collect();
+        if let Some(warning) = &self.model_warning {
+            warnings.push(warning.clone());
         }
         let at_ms = meta.last_payload_at_ms.unwrap_or(meta.updated_at_ms);
         let snapshot = build_snapshot(SnapshotInput {
@@ -978,17 +1018,49 @@ impl Engine {
             connected: false,
             last_payload_at_ms: meta.last_payload_at_ms,
             payload_count: meta.payload_count,
-            tracker: &tracker,
+            tracker: &derivation.tracker,
             overrides_raw: &overrides_raw,
             overrides: &overrides_parsed,
             overrides_updated_at_ms: self.store.overrides_updated_at_ms(session_id),
             warnings,
+            model: &self.model,
+        });
+        let rounds = serde_json::to_value(&snapshot.projection.ledger).unwrap_or(json!([]));
+        let summary = snapshot
+            .projection
+            .summary
+            .as_ref()
+            .map(|s| {
+                json!({
+                    "roundsObserved": s.rounds_recorded.value,
+                    "wins": s.wins.value,
+                    "losses": s.losses.value,
+                    "totalEstimatedIncome": s.total_estimated_income,
+                    "totalObservedMoneyDelta": s.total_observed_money_delta,
+                })
+            })
+            .unwrap_or(Value::Null);
+        let summary = json!({
+            "sessionId": meta.session_id,
+            "mapName": meta.map_name,
+            "mode": meta.mode,
+            "payloadCount": entries.len(),
+            "frames": derivation.frames.len(),
+            "events": derivation.events.len(),
+            "localSide": snapshot.local_player.side.value,
+            "rulesetVersion": snapshot.ruleset_version,
+            "calibrationVersion": snapshot.calibration_version,
+            "rounds": summary,
         });
         Ok(json!({
             "sessionId": meta.session_id,
             "meta": meta.to_summary(),
             "payloadCount": entries.len(),
             "snapshot": snapshot,
+            "summary": summary,
+            "frames": derivation.frames,
+            "events": derivation.events,
+            "rounds": rounds,
         }))
     }
 
@@ -1003,36 +1075,41 @@ impl Engine {
         })
     }
 
-    /// Handle `rules.get` debug/info.
-    pub fn rules_get_result() -> Value {
-        let prices: serde_json::Map<String, Value> = ITEM_PRICES
-            .iter()
-            .map(|(name, price)| ((*name).to_string(), json!(price)))
-            .collect();
+    /// Handle `rules.get` using the active calibrated model.
+    pub fn rules_get_result(&self) -> Value {
+        Self::rules_get_for_model(&self.model)
+    }
+
+    fn rules_get_for_model(model: &EconomyModel) -> Value {
+        let rules = &model.rules;
         let template_json = |side: Side, tier: TemplateTier| -> Value {
             let slots = template_slots(side, tier);
             serde_json::to_value(slots).unwrap_or(Value::Null)
         };
         json!({
-            "rulesetVersion": RULESET_VERSION,
+            "rulesetVersion": rules.ruleset_version,
+            "priceTableVersion": model.prices.version,
+            "calibrationVersion": model.calibration.version,
+            "calibrationSource": model.source,
             "sources": [
-                "clean-room validation against 12 local CS2 demos (not committed)",
+                "clean-room validation against 12 local CS2 demos (raw demos not committed)",
+                "compact anonymized parity fixture fixtures/parity/cs2-2025.12.json",
                 "public Valve GSI docs / community field schemas",
                 "CS2 buy-menu integer USD prices (affordability estimates only)"
             ],
             "constants": {
-                "startMoneyRegulation": 800,
-                "startMoneyOvertime": 12500,
-                "moneyCap": 16000,
-                "winRewardElimination": 3250,
-                "winRewardObjective": 3500,
-                "defuserBonus": 300,
-                "planterBonus": 300,
-                "tDefusedBonus": 600,
-                "ctTeamKillBonusPerDeath": 50,
-                "teamkillPenalty": -300,
-                "lossLadder": [1400, 1900, 2400, 2900, 3400],
-                "pistolLossOverride": 1900,
+                "startMoneyRegulation": rules.start_money_regulation,
+                "startMoneyOvertime": rules.start_money_overtime,
+                "moneyCap": rules.money_cap,
+                "winRewardElimination": rules.win_reward_elimination,
+                "winRewardObjective": rules.win_reward_objective,
+                "defuserBonus": rules.defuser_bonus,
+                "planterBonus": rules.planter_bonus,
+                "tDefusedBonus": rules.t_defused_bonus,
+                "ctTeamKillBonusPerDeath": rules.ct_team_kill_bonus_per_death,
+                "teamkillPenalty": rules.teamkill_penalty,
+                "lossLadder": rules.loss_ladder,
+                "pistolLossOverride": rules.pistol_loss_override,
                 "halfStartRounds": "1, 13, and 25+ every 3 (OT)",
                 "killAwards": {
                     "pistolRifleLmgGrenade": 300,
@@ -1042,11 +1119,12 @@ impl Engine {
                     "xm1014": 300,
                     "awpZeus": 100,
                     "knife": 1500,
-                    "teamkill": -300,
+                    "teamkill": rules.teamkill_penalty,
                     "world": 0
-                }
+                },
+                "killAwardOverrides": rules.kill_award_overrides,
             },
-            "prices": prices,
+            "prices": model.prices.to_json_map(),
             "templates": {
                 "ct": {
                     "full": template_json(Side::CT, TemplateTier::Full),
@@ -1058,7 +1136,13 @@ impl Engine {
                     "gun": template_json(Side::T, TemplateTier::Gun),
                     "force": template_json(Side::T, TemplateTier::Force)
                 }
-            }
+            },
+            "calibration": model.calibration,
+            "parityFixture": {
+                "path": "fixtures/parity/cs2-2025.12.json",
+                "rulesetVersion": rules.ruleset_version,
+            },
+            "ruleTable": rules,
         })
     }
 
@@ -1152,7 +1236,7 @@ mod tests {
         assert_eq!(vision["available"], false);
         assert_eq!(vision["provider"], "stub");
         assert_eq!(vision["capabilities"], json!([]));
-        let rules = Engine::rules_get_result();
+        let rules = Engine::rules_get_for_model(&EconomyModel::builtin());
         assert_eq!(rules["rulesetVersion"], "cs2-2025.12");
         assert_eq!(rules["prices"]["AK-47"], 2700);
         assert_eq!(rules["constants"]["lossLadder"][1], 1900);

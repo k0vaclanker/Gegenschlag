@@ -308,6 +308,28 @@ impl SessionStore {
         out
     }
 
+    /// Remove oldest stored sessions beyond `max_sessions`, always keeping
+    /// `keep_session_id`. Returns the number of removed session directories.
+    pub fn prune_sessions(&self, max_sessions: usize, keep_session_id: &str) -> usize {
+        if max_sessions == 0 {
+            return 0;
+        }
+        let sessions = self.list_sessions();
+        let mut kept = 0usize;
+        let mut removed = 0usize;
+        for meta in sessions {
+            if meta.session_id != keep_session_id && kept >= max_sessions {
+                let dir = self.sessions_root().join(&meta.session_id);
+                if std::fs::remove_dir_all(&dir).is_ok() {
+                    removed += 1;
+                }
+                continue;
+            }
+            kept += 1;
+        }
+        removed
+    }
+
     /// Append a raw payload line to `payloads.ndjson` and flush.
     pub fn append_payload(
         &self,
@@ -551,6 +573,32 @@ mod tests {
             .join(&id)
             .join("latest.json")
             .is_file());
+    }
+
+    #[test]
+    fn retention_prunes_oldest_sessions_and_keeps_current() {
+        let tmp = tempfile::tempdir().unwrap();
+        let store = SessionStore::new(tmp.path()).unwrap();
+        let ids = ["s1", "s2", "s3", "s4"];
+        for (idx, id) in ids.iter().enumerate() {
+            let mut meta = SessionMeta::new((*id).to_string(), 1_000 + idx as u64);
+            meta.ended_at_ms = Some(2_000 + idx as u64);
+            store.create_session(&meta).unwrap();
+        }
+        assert_eq!(store.list_sessions().len(), 4);
+        let removed = store.prune_sessions(2, "s4");
+        assert_eq!(removed, 2);
+        let remaining: Vec<String> = store
+            .list_sessions()
+            .iter()
+            .map(|m| m.session_id.clone())
+            .collect();
+        assert!(remaining.contains(&"s4".to_string()));
+        assert!(remaining.contains(&"s3".to_string()));
+        assert_eq!(remaining.len(), 2);
+        assert!(!tmp.path().join("sessions/s1").exists());
+        assert!(tmp.path().join("sessions/s4/meta.json").is_file());
+        assert_eq!(store.prune_sessions(0, "s4"), 0);
     }
 
     #[test]

@@ -945,3 +945,379 @@ fn manual_override_alignment_with_demolab_schema_and_effective_snapshot() {
     let (code, stderr, _history) = engine.finish();
     assert_eq!(code, 0, "stderr: {stderr}");
 }
+
+fn read_fixture_jsonl(name: &str) -> Vec<Value> {
+    let path = format!("{}/../../fixtures/gsi/{name}", env!("CARGO_MANIFEST_DIR"));
+    std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("read {path}: {e}"))
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| serde_json::from_str::<Value>(line).expect("fixture JSONL line"))
+        .collect()
+}
+
+fn wait_for_snapshot(engine: &mut EngineProcess, predicate: impl Fn(&Value) -> bool) -> Value {
+    engine.wait_for_event_where("economy.snapshot", Duration::from_secs(5), |event| {
+        predicate(&event["params"])
+    })["params"]
+        .clone()
+}
+
+#[test]
+fn slice2_multi_payload_replay_events_ledger_and_calibration() {
+    let tmp = TempDir::new().unwrap();
+    let cfg_dir = tmp.path().join("cfg");
+    let mut engine = EngineProcess::spawn(&data_args(&tmp, true));
+    let (_configured, port, _bound) = configure_cfg(&mut engine, &cfg_dir);
+
+    let payloads = read_fixture_jsonl("multi_round_session.jsonl");
+    assert_eq!(payloads.len(), 19);
+    for payload in &payloads {
+        assert_eq!(post_json(port, payload), 200, "post payload");
+    }
+    // Final warmup after gameover started a new same-map session.
+    let current = wait_for_snapshot(&mut engine, |snap| {
+        snap["match"]["phase"]["value"] == "warmup"
+            && snap["match"]["map"]["value"] == "de_dust2"
+            && snap["gsi"]["payloadCount"] == 1
+    });
+    let current_session = current["sessionId"].as_str().unwrap().to_string();
+
+    let list = engine.send_request("session.list", json!({}));
+    let sessions = list["result"]["sessions"].as_array().unwrap();
+    assert_eq!(sessions.len(), 2, "gameover->warmup boundary: {sessions:?}");
+    let first_session = sessions
+        .iter()
+        .find(|s| s["payloadCount"] == 18)
+        .expect("first session with 18 payloads")
+        .clone();
+    let first_session_id = first_session["sessionId"].as_str().unwrap().to_string();
+    assert_ne!(first_session_id, current_session);
+    assert!(first_session["endedAtMs"].is_u64());
+    assert!(first_session["roundsSeen"].as_u64().unwrap() >= 7);
+    assert_eq!(sessions[0]["sessionId"], current_session);
+    assert_eq!(sessions[0]["endedAtMs"], Value::Null);
+
+    // Replay is deterministic (same frames/events/snapshot ledger).
+    let replay1 = engine.send_request("session.replay", json!({"sessionId": first_session_id}));
+    assert_eq!(replay1["ok"], true, "replay: {replay1}");
+    let replay2 = engine.send_request("session.replay", json!({"sessionId": first_session_id}));
+    assert_eq!(replay2["result"]["frames"], replay1["result"]["frames"]);
+    assert_eq!(replay2["result"]["events"], replay1["result"]["events"]);
+    assert_eq!(
+        replay2["result"]["snapshot"]["projection"]["ledger"],
+        replay1["result"]["snapshot"]["projection"]["ledger"]
+    );
+    let result = &replay1["result"];
+    assert_eq!(result["payloadCount"], 18);
+    let frames = result["frames"].as_array().unwrap();
+    assert_eq!(frames.len(), 18);
+    // Partial/delta payload (seq 7) updates state without losing map/round.
+    let partial_frame = frames.iter().find(|f| f["seq"] == 7).unwrap();
+    assert_eq!(partial_frame["localMoney"], 6000);
+    assert_eq!(partial_frame["round"], 3);
+    assert_eq!(partial_frame["map"], "de_dust2");
+    assert!(partial_frame["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|e| e == "round.phase"));
+    // Half start / overtime events present.
+    let event_types: Vec<String> = result["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|e| e["type"].as_str().map(str::to_string))
+        .collect();
+    assert!(event_types.iter().any(|e| e == "session.created"));
+    assert!(event_types.iter().any(|e| e == "session.ended"));
+    assert!(event_types.iter().any(|e| e == "half.start"));
+    assert!(event_types.iter().any(|e| e == "round.recorded"));
+    assert!(
+        event_types.iter().any(|e| e == "bomb.planted")
+            || event_types.iter().any(|e| e == "bomb.defused")
+    );
+
+    // Replay events exactly match stored events.ndjson recomputation.
+    let session_dir = tmp.path().join("data/sessions").join(&first_session_id);
+    let stored_events: Vec<Value> = std::fs::read_to_string(session_dir.join("events.ndjson"))
+        .unwrap()
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .collect();
+    assert_eq!(
+        stored_events,
+        result["events"].as_array().unwrap().clone(),
+        "events.ndjson must be recomputable from stored payloads"
+    );
+
+    // Per-round/player ledger history from multi-payload transitions.
+    let ledger = result["snapshot"]["projection"]["ledger"]
+        .as_array()
+        .unwrap();
+    let rounds: Vec<u64> = ledger
+        .iter()
+        .map(|e| e["round"].as_u64().unwrap())
+        .collect();
+    assert_eq!(rounds, vec![1, 2, 3, 12, 24, 25, 26]);
+
+    let round1 = ledger.iter().find(|e| e["round"] == 1).unwrap();
+    assert_eq!(round1["winner"]["value"], "CT");
+    assert_eq!(round1["reason"]["value"], "bomb_defused");
+    assert_eq!(round1["planted"]["value"], true);
+    assert_eq!(round1["defused"]["value"], true);
+    let r1_local = &round1["players"][0];
+    assert_eq!(r1_local["estimatedIncome"]["value"], 3500);
+    assert_eq!(r1_local["observedMoneyDelta"]["value"], 3500);
+    assert_eq!(r1_local["reconciliation"]["difference"]["value"], 0);
+    assert!(r1_local["incomeLines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|l| l["code"] == "win.round"));
+
+    let round3 = ledger.iter().find(|e| e["round"] == 3).unwrap();
+    let r3_local = &round3["players"][0];
+    assert_eq!(r3_local["roundKills"]["value"], 1);
+    assert_eq!(r3_local["estimatedIncome"]["value"], 3800);
+    assert_eq!(r3_local["observedMoneyDelta"]["value"], 3800);
+    assert_eq!(r3_local["reconciliation"]["difference"]["value"], 0);
+    assert!(r3_local["incomeLines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|l| l["code"] == "kill.awards" && l["amount"]["source"] == "inferred"));
+
+    // Half-start resets money; the transition is not treated as income.
+    let round12 = ledger.iter().find(|e| e["round"] == 12).unwrap();
+    let r12_local = &round12["players"][0];
+    assert_eq!(round12["winner"]["value"], "CT");
+    assert_eq!(r12_local["estimatedIncome"]["value"], 3500);
+    assert_eq!(r12_local["observedMoneyDelta"]["value"], Value::Null);
+    assert!(r12_local["reconciliation"].is_null());
+
+    // Round 25: T loses overtime half-start, gets $1900 loss override + $600 T defused.
+    let round25 = ledger.iter().find(|e| e["round"] == 25).unwrap();
+    let r25_local = &round25["players"][0];
+    assert_eq!(round25["localSide"]["value"], "T");
+    assert_eq!(r25_local["estimatedIncome"]["value"], 2500);
+    assert_eq!(r25_local["observedMoneyDelta"]["value"], 2500);
+    assert_eq!(r25_local["reconciliation"]["difference"]["value"], 0);
+    let r25_codes: Vec<&str> = r25_local["incomeLines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|l| l["code"].as_str())
+        .collect();
+    assert!(r25_codes.contains(&"loss.bonus"));
+    assert!(r25_codes.contains(&"loss.t_defused"));
+
+    assert_eq!(
+        result["snapshot"]["projection"]["summary"]["roundsRecorded"]["value"],
+        7
+    );
+    assert!(result["snapshot"]["projection"]["local"]["purchasingPower"].is_object());
+    assert!(result["snapshot"]["localPlayer"]["loadout"]["actual"]["tag"].is_string());
+    assert!(result["snapshot"]["team"]["buyMetrics"].is_object());
+    assert!(result["snapshot"]["enemyEstimates"]["priors"]["buyProbability"].is_null());
+    assert!(result["snapshot"]["enemyEstimates"]["priors"]["buyProbabilities"]["full"].is_object());
+    let suggestion_ids: Vec<&str> = result["snapshot"]["suggestions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|s| s["id"].as_str())
+        .collect();
+    assert_eq!(suggestion_ids, vec!["team-buy", "team-drop", "team-force"]);
+
+    // Current (second) session has its own independent state.
+    let current_replay =
+        engine.send_request("session.replay", json!({"sessionId": current_session}));
+    assert_eq!(current_replay["result"]["payloadCount"], 1);
+    assert!(current_replay["result"]["snapshot"]["projection"]["ledger"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+
+    let (code, stderr, _history) = engine.finish();
+    assert_eq!(code, 0, "stderr: {stderr}");
+}
+
+#[test]
+fn slice2_calibration_overlay_and_manual_override_feedthrough() {
+    let tmp = TempDir::new().unwrap();
+    let data_dir = tmp.path().join("data");
+    std::fs::create_dir_all(&data_dir).unwrap();
+    std::fs::write(
+        data_dir.join("calibration.json"),
+        serde_json::to_vec(&json!({
+            "version": "cal-test-2025.12",
+            "rulesetVersion": "cs2-2025.12",
+            "enemyPriors": {
+                "mid": {
+                    "full": 0.1,
+                    "half": 0.1,
+                    "force": 0.7,
+                    "eco": 0.1,
+                    "averageMoney": 3000,
+                    "moneySpread": 500,
+                    "equipmentValue": 2500,
+                    "equipmentSpread": 400,
+                    "notes": ["local test prior"]
+                }
+            },
+            "drop": {
+                "safetyBuffer": 1000,
+                "minSurplus": 100,
+                "weaponPriority": ["AWP", "AK-47"],
+                "recipientNeedBelow": 1500
+            },
+            "prices": {"AK-47": 2800},
+            "rules": {
+                "rulesetVersion": "cs2-2025.12",
+                "winRewardElimination": 3300
+            }
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let cfg_dir = tmp.path().join("cfg");
+    let mut engine = EngineProcess::spawn(&data_args(&tmp, true));
+    let (_configured, port, _bound) = configure_cfg(&mut engine, &cfg_dir);
+
+    let status = engine.send_request("engine.status", json!({}));
+    assert_eq!(
+        status["result"]["calibration"]["version"],
+        "cal-test-2025.12"
+    );
+    assert!(status["result"]["calibration"]["source"]
+        .as_str()
+        .unwrap()
+        .ends_with("calibration.json"));
+    assert_eq!(status["result"]["retention"]["maxSessions"], Value::Null);
+
+    let rules = engine.send_request("rules.get", json!({}));
+    assert_eq!(rules["result"]["rulesetVersion"], "cs2-2025.12");
+    assert_eq!(rules["result"]["constants"]["winRewardElimination"], 3300);
+    assert_eq!(rules["result"]["prices"]["AK-47"], 2800);
+    assert_eq!(rules["result"]["calibrationVersion"], "cal-test-2025.12");
+    assert_eq!(rules["result"]["calibration"]["drop"]["safetyBuffer"], 1000);
+
+    assert_eq!(post_json(port, &fixture_value("live_player")), 200);
+    let snapshot = wait_for_snapshot(&mut engine, |snap| {
+        snap["localPlayer"]["name"]["value"] == "alice"
+    });
+    assert_eq!(snapshot["calibrationVersion"], "cal-test-2025.12");
+    assert!(snapshot["calibrationSource"]
+        .as_str()
+        .unwrap()
+        .ends_with("calibration.json"));
+    // Calibrated win reward feeds projection: 3500 current + 3300 = 6800.
+    assert_eq!(
+        snapshot["projection"]["nextRound"]["ifWin"]["totalMoney"]["value"],
+        6800
+    );
+    // Mid bucket calibrated prior: force probabilities/average.
+    let priors = &snapshot["enemyEstimates"]["priors"];
+    assert_eq!(priors["buyTag"]["value"], "force");
+    assert_eq!(priors["buyTag"]["source"], "inferred");
+    assert_eq!(priors["averageMoney"]["value"], 3000);
+    assert!(
+        (priors["buyProbabilities"]["force"]["value"]
+            .as_f64()
+            .unwrap()
+            - 0.7)
+            .abs()
+            < 1e-9
+    );
+    assert_eq!(priors["moneyRange"]["min"]["value"], 2500);
+    assert_eq!(priors["moneyRange"]["max"]["value"], 3500);
+    assert_eq!(
+        snapshot["suggestions"][0]["inputs"]["enemyPriorBuyTag"]["value"],
+        "force"
+    );
+
+    // Manual teammate + enemy inputs feed suggestions/priors as marked manual values.
+    let response = engine.send_request(
+        "manual.set",
+        json!({"overrides": {
+            "teammates": {
+                "76561198000000002": {
+                    "name": "bob", "side": "CT", "money": 900, "equipmentValue": 200,
+                    "buyTag": "eco", "weapons": ["weapon_glock"], "alive": true
+                }
+            },
+            "enemyTeam": {
+                "label": "Enemy", "side": "T", "averageMoney": 4000,
+                "equipmentValue": 3000, "buyTag": "force", "notes": "manual enemy"
+            }
+        }}),
+    );
+    assert_eq!(response["ok"], true, "manual.set: {response}");
+    let snap = &response["result"];
+    let drop = snap["suggestions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["id"] == "team-drop")
+        .unwrap();
+    assert_eq!(drop["recommendation"]["value"], "drop_to_recipient");
+    assert_eq!(drop["donor"], "alice");
+    assert_eq!(drop["recipient"], "bob");
+    assert_eq!(drop["safetyBuffer"]["value"], 1000);
+    assert_eq!(drop["weaponPriority"], json!(["AWP", "AK-47"]));
+    assert_eq!(drop["side"]["value"], "CT");
+    assert_eq!(snap["enemyTeam"]["known"]["value"], true);
+    assert_eq!(snap["enemyTeam"]["priors"]["buyTag"]["value"], "force");
+    assert_eq!(snap["enemyTeam"]["priors"]["buyTag"]["source"], "manual");
+    assert_eq!(snap["enemyTeam"]["priors"]["averageMoney"]["value"], 4000);
+    assert_eq!(
+        snap["enemyTeam"]["priors"]["averageMoney"]["source"],
+        "manual"
+    );
+    assert_eq!(snap["enemyEstimates"]["averageMoney"]["value"], 4000);
+    assert_eq!(snap["enemyEstimates"]["averageMoney"]["source"], "manual");
+    let buy = snap["suggestions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["id"] == "team-buy")
+        .unwrap();
+    assert_eq!(buy["inputs"]["enemyBuyTag"]["value"], "force");
+    assert_eq!(buy["inputs"]["enemyBuyTag"]["source"], "manual");
+    assert_eq!(buy["inputs"]["enemyPriorBuyTag"]["value"], "force");
+    assert_eq!(buy["inputs"]["enemyPriorBuyTag"]["source"], "manual");
+    assert_eq!(snap["team"]["knownPlayers"]["value"], 2);
+    let bob = snap["team"]["players"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["name"]["value"] == "bob")
+        .unwrap();
+    assert_eq!(bob["money"]["value"], 900);
+    assert_eq!(bob["money"]["source"], "manual");
+    assert_eq!(bob["affordabilityBuyTag"]["value"], "eco");
+
+    // Invalid calibration overlay falls back to builtins with a warning.
+    let tmp2 = TempDir::new().unwrap();
+    let data_dir2 = tmp2.path().join("data");
+    std::fs::create_dir_all(&data_dir2).unwrap();
+    std::fs::write(data_dir2.join("calibration.json"), "{not-json").unwrap();
+    let mut engine2 = EngineProcess::spawn(&data_args(&tmp2, true));
+    let status2 = engine2.send_request("engine.status", json!({}));
+    assert_eq!(status2["result"]["calibration"]["source"], "builtin");
+    assert_eq!(
+        status2["result"]["calibration"]["version"],
+        "calibration-2025.12"
+    );
+    assert!(status2["result"]["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|w| w["code"] == "CALIBRATION_INVALID"));
+
+    let (code, stderr, _history) = engine.finish();
+    assert_eq!(code, 0, "stderr: {stderr}");
+    let (code2, stderr2, _history2) = engine2.finish();
+    assert_eq!(code2, 0, "stderr2: {stderr2}");
+}

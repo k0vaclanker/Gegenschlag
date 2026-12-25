@@ -41,7 +41,7 @@ pub enum Confidence {
 /// Serializes as `{"value": ..., "source": "...", "confidence": "...",
 /// "assumptions": [...]?}`; unknown values carry `value: null`, source
 /// `unknown`, confidence `unknown`.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 pub struct Tracked<T> {
     /// Effective value (`null` for unknown when `T = Option<U>`).
     pub value: T,

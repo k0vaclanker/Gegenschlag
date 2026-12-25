@@ -5,9 +5,9 @@
 //! exposes local weapons/money, and demo validation showed affordability does
 //! not equal intent (all actual eco teams could afford a force template).
 
-use crate::rules::{canonical_item_name, canonical_weapon_key, item_price, Side};
+use crate::rules::{canonical_item_name, canonical_weapon_key, item_price, PriceTable, Side};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Coarse weapon/item class.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, Hash, Default)]
@@ -207,8 +207,12 @@ pub fn owned_items(
     owned
 }
 
-/// Remaining cost to complete a template, subtracting owned items.
-pub fn remaining_cost(side: Side, tier: TemplateTier, owned: &BTreeSet<String>) -> i32 {
+fn remaining_cost_using(
+    side: Side,
+    tier: TemplateTier,
+    owned: &BTreeSet<String>,
+    price: &dyn Fn(&str) -> Option<i32>,
+) -> i32 {
     let slots = template_slots(side, tier);
     let mut total = 0;
     for slot in slots {
@@ -217,7 +221,7 @@ pub fn remaining_cost(side: Side, tier: TemplateTier, owned: &BTreeSet<String>) 
             let cost: i32 = alternative
                 .iter()
                 .filter(|item| !owned.contains(**item))
-                .filter_map(|item| item_price(item))
+                .filter_map(|item| price(item))
                 .sum();
             best = Some(match best {
                 Some(current) => current.min(cost),
@@ -229,10 +233,35 @@ pub fn remaining_cost(side: Side, tier: TemplateTier, owned: &BTreeSet<String>) 
     total
 }
 
-/// Classify individual affordability tag from money + owned items.
+/// Remaining cost to complete a template, subtracting owned items (default prices).
+pub fn remaining_cost(side: Side, tier: TemplateTier, owned: &BTreeSet<String>) -> i32 {
+    remaining_cost_using(side, tier, owned, &|item| item_price(item))
+}
+
+/// Remaining cost using an explicit versioned/calibrated price table.
+pub fn remaining_cost_with_prices(
+    side: Side,
+    tier: TemplateTier,
+    owned: &BTreeSet<String>,
+    prices: &PriceTable,
+) -> i32 {
+    remaining_cost_using(side, tier, owned, &|item| prices.price(item))
+}
+
+/// Classify individual affordability tag from money + owned items (default prices).
 pub fn classify_individual(side: Side, money: i32, owned: &BTreeSet<String>) -> BuyTag {
+    classify_individual_with_prices(side, money, owned, &PriceTable::default())
+}
+
+/// Classify individual affordability tag using an explicit price table.
+pub fn classify_individual_with_prices(
+    side: Side,
+    money: i32,
+    owned: &BTreeSet<String>,
+    prices: &PriceTable,
+) -> BuyTag {
     for tier in [TemplateTier::Full, TemplateTier::Gun, TemplateTier::Force] {
-        if money >= remaining_cost(side, tier, owned) {
+        if money >= remaining_cost_with_prices(side, tier, owned, prices) {
             return tier.tag();
         }
     }
@@ -302,6 +331,280 @@ pub fn observed_loadout_tag(
         BuyTag::Force
     } else {
         BuyTag::Eco
+    }
+}
+
+/// Observed loadout structure summary (actual observed gear, not buy intent).
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ActualLoadoutSummary {
+    /// Coarse observed loadout tag heuristic.
+    pub tag: BuyTag,
+    /// Weapons in slot order summarized with class.
+    pub weapons: Vec<WeaponSummary>,
+    /// Number of primary weapons (rifle/sniper/SMG/shotgun/LMG).
+    pub primary_count: u32,
+    /// Number of grenades observed.
+    pub utility_count: u32,
+    /// Whether armor is present.
+    pub has_armor: bool,
+    /// Whether a helmet is present.
+    pub has_helmet: bool,
+    /// Whether a defuse kit is present.
+    pub has_defuse_kit: bool,
+    /// Observed equipment value if available.
+    pub equipment_value: Option<i32>,
+    /// Transparent assumptions.
+    pub assumptions: Vec<String>,
+}
+
+/// Affordability capability summary (template remaining cost vs money).
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AffordabilitySummary {
+    /// Affordability tag (`unknown` when side or money missing).
+    pub tag: BuyTag,
+    /// Known money.
+    pub money: Option<i32>,
+    /// Remaining full-buy template cost after owned gear.
+    pub remaining_full_cost: i32,
+    /// Remaining gun/half-buy template cost after owned gear.
+    pub remaining_gun_cost: i32,
+    /// Remaining force-buy template cost after owned gear.
+    pub remaining_force_cost: i32,
+    /// Canonical owned items used for deduction.
+    pub owned_items: Vec<String>,
+    /// Transparent assumptions.
+    pub assumptions: Vec<String>,
+}
+
+/// Combined loadout classification: actual observed vs affordability separately.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct LoadoutClassification {
+    /// What the player actually carries (observed/estimated).
+    pub actual: ActualLoadoutSummary,
+    /// What the player can afford with known money/saved gear.
+    pub affordability: AffordabilitySummary,
+}
+
+/// Refined observed loadout tag using structural evidence in addition to
+/// equipment value. Still a heuristic based on observed gear, not buy intent.
+pub fn classify_observed_loadout(
+    equipment_value: Option<i32>,
+    weapons: &[String],
+    armor: Option<i32>,
+    helmet: Option<bool>,
+) -> (BuyTag, u32, u32, bool, bool) {
+    let classes: Vec<WeaponClass> = weapons.iter().map(|w| weapon_class(w)).collect();
+    let primary_count = classes
+        .iter()
+        .filter(|class| {
+            matches!(
+                class,
+                WeaponClass::Rifle
+                    | WeaponClass::Sniper
+                    | WeaponClass::Smg
+                    | WeaponClass::Shotgun
+                    | WeaponClass::Lmg
+            )
+        })
+        .count() as u32;
+    let utility_count = classes
+        .iter()
+        .filter(|class| matches!(class, WeaponClass::Grenade))
+        .count() as u32;
+    let has_armor = armor.unwrap_or(0) > 0 || helmet.unwrap_or(false);
+    let has_helmet = helmet.unwrap_or(false);
+    let has_equipment_signal = equipment_value.is_some() || !weapons.is_empty();
+    if !has_equipment_signal {
+        return (BuyTag::Unknown, 0, 0, false, false);
+    }
+    let tag = if let Some(equip) = equipment_value {
+        if equip >= 4000 || (primary_count >= 1 && (has_armor || has_helmet) && equip >= 3500) {
+            BuyTag::Full
+        } else if equip >= 2000 || (primary_count >= 1 && (has_armor || has_helmet)) {
+            BuyTag::Half
+        } else if equip >= 1000 || primary_count >= 1 {
+            BuyTag::Force
+        } else {
+            BuyTag::Eco
+        }
+    } else if primary_count >= 1 && has_armor {
+        BuyTag::Half
+    } else if primary_count >= 1 || utility_count >= 2 {
+        BuyTag::Force
+    } else {
+        BuyTag::Eco
+    };
+    (tag, primary_count, utility_count, has_armor, has_helmet)
+}
+
+/// Classify actual observed loadout and affordability separately using an
+/// explicit price table.
+#[allow(clippy::too_many_arguments)]
+pub fn classify_loadout_with_prices(
+    side: Option<Side>,
+    money: Option<i32>,
+    equipment_value: Option<i32>,
+    weapons: &[String],
+    armor: Option<i32>,
+    helmet: Option<bool>,
+    defuse_kit: Option<bool>,
+    prices: &PriceTable,
+) -> LoadoutClassification {
+    let (actual_tag, primary_count, utility_count, has_armor, has_helmet) =
+        classify_observed_loadout(equipment_value, weapons, armor, helmet);
+    let owned = owned_items(weapons, armor, helmet, defuse_kit);
+    let mut actual_assumptions = Vec::new();
+    if equipment_value.is_some() {
+        actual_assumptions
+            .push("observed loadout tag is a structural heuristic, not buy intent".to_string());
+    } else if weapons.is_empty() {
+        actual_assumptions
+            .push("no weapons/equipment value observed; actual loadout unknown".to_string());
+    } else {
+        actual_assumptions
+            .push("equipment value unavailable; actual tag from weapons/armor only".to_string());
+    }
+    let (aff_tag, remaining_full, remaining_gun, remaining_force) = match (side, money) {
+        (Some(side), Some(money)) => {
+            let full = remaining_cost_with_prices(side, TemplateTier::Full, &owned, prices);
+            let gun = remaining_cost_with_prices(side, TemplateTier::Gun, &owned, prices);
+            let force = remaining_cost_with_prices(side, TemplateTier::Force, &owned, prices);
+            let tag = if money >= full {
+                BuyTag::Full
+            } else if money >= gun {
+                BuyTag::Half
+            } else if money >= force {
+                BuyTag::Force
+            } else {
+                BuyTag::Eco
+            };
+            (tag, full, gun, force)
+        }
+        (_, Some(_)) => (BuyTag::Unknown, 0, 0, 0),
+        _ => (BuyTag::Unknown, 0, 0, 0),
+    };
+    let mut affordability_assumptions = vec![
+        "affordability uses versioned template remaining cost; it does not predict intent"
+            .to_string(),
+    ];
+    if side.is_none() {
+        affordability_assumptions.push("side unknown; affordability unavailable".to_string());
+    } else if money.is_none() {
+        affordability_assumptions.push("money unknown; affordability unavailable".to_string());
+    }
+    LoadoutClassification {
+        actual: ActualLoadoutSummary {
+            tag: actual_tag,
+            weapons: summarize_weapons(weapons),
+            primary_count,
+            utility_count,
+            has_armor,
+            has_helmet,
+            has_defuse_kit: defuse_kit.unwrap_or(false),
+            equipment_value,
+            assumptions: actual_assumptions,
+        },
+        affordability: AffordabilitySummary {
+            tag: aff_tag,
+            money,
+            remaining_full_cost: remaining_full,
+            remaining_gun_cost: remaining_gun,
+            remaining_force_cost: remaining_force,
+            owned_items: owned.into_iter().collect(),
+            assumptions: affordability_assumptions,
+        },
+    }
+}
+
+/// Classify loadout using default prices.
+pub fn classify_loadout(
+    side: Option<Side>,
+    money: Option<i32>,
+    equipment_value: Option<i32>,
+    weapons: &[String],
+    armor: Option<i32>,
+    helmet: Option<bool>,
+    defuse_kit: Option<bool>,
+) -> LoadoutClassification {
+    classify_loadout_with_prices(
+        side,
+        money,
+        equipment_value,
+        weapons,
+        armor,
+        helmet,
+        defuse_kit,
+        &PriceTable::default(),
+    )
+}
+
+/// Team buy metrics distinguishing actual observed tags from affordability.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamBuyMetrics {
+    /// Number of known players contributing tags.
+    pub known_players: u32,
+    /// Actual observed individual tags.
+    pub actual_tags: Vec<BuyTag>,
+    /// Affordability individual tags.
+    pub affordability_tags: Vec<BuyTag>,
+    /// Team actual tag (from actual tags).
+    pub actual_team_tag: BuyTag,
+    /// Team affordability tag (from affordability tags).
+    pub affordability_team_tag: BuyTag,
+    /// Count of actual tags by tag string.
+    pub actual_distribution: BTreeMap<String, u32>,
+    /// Count of affordability tags by tag string.
+    pub affordability_distribution: BTreeMap<String, u32>,
+    /// Transparent assumptions.
+    pub assumptions: Vec<String>,
+}
+
+fn tag_distribution(tags: &[BuyTag]) -> BTreeMap<String, u32> {
+    let mut out = BTreeMap::new();
+    for tag in tags {
+        if *tag == BuyTag::Unknown {
+            continue;
+        }
+        *out.entry(tag.as_str().to_string()).or_insert(0) += 1;
+    }
+    out
+}
+
+/// Compute team buy metrics from actual and affordability individual tags.
+pub fn team_buy_metrics(actual_tags: &[BuyTag], affordability_tags: &[BuyTag]) -> TeamBuyMetrics {
+    let known_players = actual_tags.len().max(affordability_tags.len()) as u32;
+    let actual_team_tag = if actual_tags.iter().any(|t| *t != BuyTag::Unknown) {
+        classify_team(actual_tags)
+    } else {
+        BuyTag::Unknown
+    };
+    let affordability_team_tag = if affordability_tags.iter().any(|t| *t != BuyTag::Unknown) {
+        classify_team(affordability_tags)
+    } else {
+        BuyTag::Unknown
+    };
+    let mut assumptions = vec![
+        "actual observed loadout and affordability are separate; affordability is not intent"
+            .to_string(),
+    ];
+    if known_players < 5 {
+        assumptions.push(format!(
+            "only {known_players} of 5 team players known; team metrics are partial"
+        ));
+    }
+    TeamBuyMetrics {
+        known_players,
+        actual_tags: actual_tags.to_vec(),
+        affordability_tags: affordability_tags.to_vec(),
+        actual_team_tag,
+        affordability_team_tag,
+        actual_distribution: tag_distribution(actual_tags),
+        affordability_distribution: tag_distribution(affordability_tags),
+        assumptions,
     }
 }
 

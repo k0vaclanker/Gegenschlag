@@ -100,10 +100,15 @@ impl GsiSettings {
     }
 
     /// Atomically persist settings (includes token; file stays in local data dir).
+    ///
+    /// On Unix the `gsi.json` permissions are hardened to `0600` so the auth
+    /// token is readable only by the owning user.
     pub fn save(&self, data_dir: &Path) -> Result<(), String> {
         let path = Self::settings_path(data_dir);
         let bytes = serde_json::to_vec_pretty(self).map_err(|e| e.to_string())?;
-        atomic_write(&path, &bytes).map_err(|e| e.to_string())
+        atomic_write(&path, &bytes).map_err(|e| e.to_string())?;
+        harden_private_permissions(&path);
+        Ok(())
     }
 
     /// Effective cfg file path without creating anything.
@@ -144,6 +149,19 @@ impl GsiSettings {
     /// Expected cfg file text for a given port.
     pub fn expected_cfg_text(&self, port: u16) -> String {
         self.render_cfg(port).render()
+    }
+}
+
+/// Restrict a local secret-bearing file to the owning user (0600 on Unix).
+pub fn harden_private_permissions(path: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
     }
 }
 
@@ -324,6 +342,23 @@ mod tests {
             "/x/game/csgo/cfg/gamestate_integration_demolab.cfg"
         ))
         .is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn gsi_json_permissions_are_hardened_to_0600() {
+        use std::os::unix::fs::PermissionsExt;
+        let tmp = tempfile::tempdir().unwrap();
+        let settings = GsiSettings::generate_default();
+        settings.save(tmp.path()).unwrap();
+        let path = GsiSettings::settings_path(tmp.path());
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "gsi.json must be owner-only");
+        // Existing loose file is hardened on load/save.
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let _ = GsiSettings::load_or_create(tmp.path());
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
     }
 
     #[test]

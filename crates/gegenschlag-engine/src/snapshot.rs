@@ -6,21 +6,29 @@
 
 use crate::cli::{ENGINE_VERSION, PROTOCOL_VERSION};
 use crate::derive::{LiveTracker, PlayerObservation};
+use gegenschlag_core::calibration::EconomyModel;
 use gegenschlag_core::economy::{
-    project_next_round, LedgerEntry, NextRoundProjection, ProjectionInput,
+    project_next_round_with_rules, LedgerEntry, LedgerSummary, LocalProjectionSummary,
+    NextRoundProjection, ProjectionInput, RoundProjectionContext,
+};
+use gegenschlag_core::ledger::{
+    build_ledger_entry, build_local_projection_summary, infer_reason, summarize_ledger,
+    PlayerRoundLedgerInput, RoundLedgerInput,
 };
 use gegenschlag_core::loadout::{
-    classify_individual, classify_team, observed_loadout_tag, owned_items, summarize_weapons,
-    BuyTag, WeaponSummary,
+    classify_individual, classify_loadout_with_prices, classify_team, observed_loadout_tag,
+    owned_items, summarize_weapons, team_buy_metrics, BuyTag, LoadoutClassification,
+    TeamBuyMetrics, WeaponSummary,
 };
 use gegenschlag_core::overrides::{normalize_buy_tag_string, ManualOverrides, PlayerOverride};
 use gegenschlag_core::provenance::{
     merge_gsi_manual, Confidence, Source, Tracked, TrackedConflict,
 };
-use gegenschlag_core::rules::{Side, RULESET_VERSION};
+use gegenschlag_core::rules::Side;
 use gegenschlag_core::suggestions::{
-    estimate_enemy, suggest_buy, suggest_drop_placeholder, BuySuggestionInput, EnemyEstimates,
-    Suggestion,
+    estimate_enemy_with_context, suggest_buy_with_model, suggest_drop_with_model,
+    suggest_force_with_model, BuySuggestionInput, DropPlayerState, DropSuggestionInput,
+    EnemyEstimates, EnemyPriorEstimates, Suggestion,
 };
 use serde::{Deserialize, Serialize};
 
@@ -160,6 +168,9 @@ pub struct SnapshotLocalPlayer {
     /// Manual local notes if provided.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
+    /// Actual observed loadout vs affordability classification (slice 2).
+    #[serde(default)]
+    pub loadout: Option<LoadoutClassification>,
 }
 
 /// Team player entry.
@@ -187,6 +198,12 @@ pub struct TeamPlayerSnapshot {
     /// Free-form notes supplied with the manual override.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
+    /// Observed/manual actual loadout tag (separate from buy intent).
+    #[serde(default)]
+    pub actual_buy_tag: Tracked<Option<String>>,
+    /// Affordability template tag (separate from buy intent).
+    #[serde(default)]
+    pub affordability_buy_tag: Tracked<Option<String>>,
 }
 
 /// Team snapshot.
@@ -225,6 +242,15 @@ pub struct SnapshotTeam {
     /// Assumptions attached to manual inputs.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub assumptions: Vec<String>,
+    /// Team actual observed loadout tag.
+    #[serde(default)]
+    pub actual_buy_tag: Tracked<Option<String>>,
+    /// Team affordability tag.
+    #[serde(default)]
+    pub affordability_buy_tag: Tracked<Option<String>>,
+    /// Team buy metrics (actual vs affordability distribution).
+    #[serde(default)]
+    pub buy_metrics: Option<TeamBuyMetrics>,
 }
 
 /// Enemy team snapshot.
@@ -261,6 +287,9 @@ pub struct SnapshotEnemyTeam {
     pub assumptions: Vec<String>,
     /// Optional manual enemy player entries.
     pub players: Vec<TeamPlayerSnapshot>,
+    /// Calibrated enemy priors/ranges/probabilities (inferred/manual).
+    #[serde(default)]
+    pub priors: Option<EnemyPriorEstimates>,
 }
 
 /// Projection section.
@@ -269,8 +298,14 @@ pub struct SnapshotEnemyTeam {
 pub struct SnapshotProjection {
     /// Next-round projection.
     pub next_round: NextRoundProjection,
-    /// Basic observed round ledger.
+    /// Full observed round ledger/history.
     pub ledger: Vec<LedgerEntry>,
+    /// Local saved-value/purchasing-power summary.
+    #[serde(default)]
+    pub local: Option<LocalProjectionSummary>,
+    /// Aggregate ledger summary.
+    #[serde(default)]
+    pub summary: Option<LedgerSummary>,
 }
 
 /// Active overrides summary in a snapshot.
@@ -305,6 +340,12 @@ pub struct UnknownItem {
 pub struct EconomySnapshot {
     /// Ruleset version.
     pub ruleset_version: String,
+    /// Active calibration version.
+    #[serde(default)]
+    pub calibration_version: String,
+    /// Active calibration/model source.
+    #[serde(default)]
+    pub calibration_source: String,
     /// Protocol version.
     pub protocol: u32,
     /// Engine version.
@@ -363,6 +404,8 @@ pub struct SnapshotInput<'a> {
     pub overrides_updated_at_ms: Option<u64>,
     /// Warnings to include.
     pub warnings: Vec<WarningItem>,
+    /// Active pure economy model (rules/prices/calibration).
+    pub model: &'a EconomyModel,
 }
 
 fn merge_field<T>(
@@ -429,8 +472,28 @@ fn manual_buy_tag_from_money(
     Tracked::unknown()
 }
 
+fn loadout_tag_tracked(loadout: &LoadoutClassification, actual: bool) -> Tracked<Option<String>> {
+    let (tag, assumptions) = if actual {
+        (loadout.actual.tag, loadout.actual.assumptions.clone())
+    } else {
+        (
+            loadout.affordability.tag,
+            loadout.affordability.assumptions.clone(),
+        )
+    };
+    if tag == BuyTag::Unknown {
+        Tracked::unknown()
+    } else {
+        Tracked::inferred(tag.as_str().to_string(), Confidence::Low).with_assumptions(assumptions)
+    }
+}
+
 /// Build an enemy/team player snapshot from manual fields only.
-fn manual_player_snapshot(key: &str, player: &PlayerOverride) -> TeamPlayerSnapshot {
+fn manual_player_snapshot(
+    key: &str,
+    player: &PlayerOverride,
+    model: &EconomyModel,
+) -> TeamPlayerSnapshot {
     let side = match player.side {
         Some(side) => Tracked::manual(side),
         None => Tracked::unknown(),
@@ -470,6 +533,19 @@ fn manual_player_snapshot(key: &str, player: &PlayerOverride) -> TeamPlayerSnaps
         ),
     };
     let notes = optional_notes(player.notes.as_ref());
+    let weapon_list = player.weapons.clone().unwrap_or_default();
+    let loadout = classify_loadout_with_prices(
+        player.side,
+        player.money,
+        player.equipment_value,
+        &weapon_list,
+        player.armor,
+        player.helmet,
+        player.defuse_kit,
+        &model.prices,
+    );
+    let actual_buy_tag = loadout_tag_tracked(&loadout, true);
+    let affordability_buy_tag = loadout_tag_tracked(&loadout, false);
     TeamPlayerSnapshot {
         steam_id: if key.chars().all(|c| c.is_ascii_digit()) {
             Some(key.to_string())
@@ -485,6 +561,8 @@ fn manual_player_snapshot(key: &str, player: &PlayerOverride) -> TeamPlayerSnaps
         buy_tag,
         weapons: map_weapons_tracked(weapons),
         notes,
+        actual_buy_tag,
+        affordability_buy_tag,
     }
 }
 
@@ -504,6 +582,7 @@ fn map_weapons_tracked(
 pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
     let tracker = input.tracker;
     let overrides = input.overrides;
+    let model = input.model;
     let mut conflicts: Vec<TrackedConflict> = Vec::new();
 
     // ---------------- Local player effective values ----------------
@@ -637,6 +716,18 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
             ),
         };
     let local_notes = optional_notes(local_manual.and_then(|m| m.notes.as_ref()));
+    let local_loadout = classify_loadout_with_prices(
+        side.value,
+        money.value,
+        equipment_value.value,
+        &effective_weapon_names,
+        armor.value,
+        helmet.value,
+        defuse_kit.value,
+        &model.prices,
+    );
+    let local_actual_tag = loadout_tag_tracked(&local_loadout, true);
+    let local_affordability_tag = loadout_tag_tracked(&local_loadout, false);
 
     let local_player = SnapshotLocalPlayer {
         steam_id: local_steam_id.clone(),
@@ -656,6 +747,7 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
         weapons: weapons.clone(),
         buy_tag: local_buy_tag.clone(),
         notes: local_notes.clone(),
+        loadout: Some(local_loadout.clone()),
     };
 
     // ---------------- Match context ----------------
@@ -751,6 +843,8 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
             buy_tag: local_buy_tag.clone(),
             weapons: weapons.clone(),
             notes: local_notes.clone(),
+            actual_buy_tag: local_actual_tag.clone(),
+            affordability_buy_tag: local_affordability_tag.clone(),
         });
     }
 
@@ -767,7 +861,7 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
             }
         }
         let manual = overrides.teammates.as_ref().and_then(|map| map.get(sid));
-        let entry = merge_observed_player(sid, player, manual, &mut team_conflicts);
+        let entry = merge_observed_player(sid, player, manual, &mut team_conflicts, model);
         team_players.push(entry);
     }
 
@@ -824,7 +918,7 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
                     entry.notes = Some(notes);
                 }
             } else {
-                team_players.push(manual_player_snapshot(key, manual));
+                team_players.push(manual_player_snapshot(key, manual, model));
             }
         }
     }
@@ -977,6 +1071,35 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
     let team_assumptions = overrides.assumptions.clone();
 
     let unknown_slots_for_unknowns = unknown_slots.value;
+    let actual_tags: Vec<BuyTag> = team_players
+        .iter()
+        .filter_map(|p| p.actual_buy_tag.value.as_deref())
+        .filter_map(BuyTag::parse)
+        .collect();
+    let affordability_tags: Vec<BuyTag> = team_players
+        .iter()
+        .filter_map(|p| p.affordability_buy_tag.value.as_deref())
+        .filter_map(BuyTag::parse)
+        .collect();
+    let buy_metrics = team_buy_metrics(&actual_tags, &affordability_tags);
+    let team_actual_buy_tag = if buy_metrics.actual_team_tag == BuyTag::Unknown {
+        Tracked::unknown()
+    } else {
+        Tracked::inferred(
+            buy_metrics.actual_team_tag.as_str().to_string(),
+            Confidence::Low,
+        )
+        .with_assumption("team actual loadout tag derived from known player actual tags")
+    };
+    let team_affordability_buy_tag = if buy_metrics.affordability_team_tag == BuyTag::Unknown {
+        Tracked::unknown()
+    } else {
+        Tracked::inferred(
+            buy_metrics.affordability_team_tag.as_str().to_string(),
+            Confidence::Low,
+        )
+        .with_assumption("team affordability tag derived from known player template capability")
+    };
     let team = SnapshotTeam {
         side: team_side,
         players: team_players,
@@ -993,11 +1116,19 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
         alive: team_alive,
         notes: team_notes,
         assumptions: team_assumptions,
+        actual_buy_tag: team_actual_buy_tag,
+        affordability_buy_tag: team_affordability_buy_tag,
+        buy_metrics: Some(buy_metrics),
     };
 
     // ---------------- Enemy estimates / enemy team ----------------
     let enemy_manual = overrides.enemy_team.as_ref();
-    let enemy_estimates = estimate_enemy(enemy_manual, &overrides.assumptions);
+    let enemy_estimates = estimate_enemy_with_context(
+        tracker.round_number,
+        enemy_manual,
+        &model.calibration,
+        &overrides.assumptions,
+    );
     let has_manual_enemy = enemy_manual
         .map(|e| {
             e.aggregate.average_money.is_some()
@@ -1026,7 +1157,7 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
         .map(|players| {
             players
                 .iter()
-                .map(|(key, player)| manual_player_snapshot(key, player))
+                .map(|(key, player)| manual_player_snapshot(key, player, model))
                 .collect()
         })
         .unwrap_or_default();
@@ -1074,58 +1205,154 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
         notes: enemy_notes,
         assumptions: enemy_estimates.assumptions.clone(),
         players: enemy_players,
+        priors: Some(enemy_estimates.priors.clone()),
     };
 
     // ---------------- Projection / ledger ----------------
-    let projection = project_next_round(&ProjectionInput {
-        current_round: tracker.round_number,
-        side: side.clone(),
-        current_money: money.clone(),
-        current_round_phase: tracker.round_phase.clone(),
-        current_winner: tracker.round_winner,
-        current_bomb_state: tracker.bomb_state.clone(),
-        loss_tracker: tracker.loss_tracker.clone(),
-    });
+    let current_context = RoundProjectionContext {
+        planted: tracker.current_round_planted,
+        defused: tracker.current_round_defused,
+        local_alive: obs.and_then(|o| o.alive),
+        local_round_kills: obs.and_then(|o| o.round_kills),
+        t_deaths: None,
+        is_defuser: None,
+        is_planter: None,
+        reason: if tracker.round_phase.as_deref() == Some("over") {
+            infer_reason(tracker.round_winner, tracker.bomb_state.as_deref(), None)
+        } else {
+            None
+        },
+    };
+    let local_loss_streak = match effective_side {
+        Some(Side::CT) => tracker.loss_streak_ct,
+        Some(Side::T) => tracker.loss_streak_t,
+        None => None,
+    };
+    let projection = project_next_round_with_rules(
+        &ProjectionInput {
+            current_round: tracker.round_number,
+            side: side.clone(),
+            current_money: money.clone(),
+            current_round_phase: tracker.round_phase.clone(),
+            current_winner: tracker.round_winner,
+            current_bomb_state: tracker.bomb_state.clone(),
+            loss_tracker: tracker.loss_tracker.clone(),
+            round_context: current_context,
+        },
+        &model.rules,
+    );
     let mut ledger = Vec::new();
     for recorded in tracker.completed_rounds() {
-        let local_outcome = recorded.local_side.map(|local_side| {
-            if recorded.winner == local_side {
-                "win"
-            } else {
-                "loss"
-            }
-            .to_string()
-        });
-        ledger.push(LedgerEntry {
-            round: recorded.round,
-            winner: Tracked::of(recorded.winner, Source::Gsi, Confidence::Medium)
-                .with_assumption("observed from round.phase=over/win_team"),
-            local_side: match recorded.local_side {
-                Some(side_value) => Tracked::of(side_value, Source::Gsi, Confidence::Medium),
-                None => Tracked::unknown(),
-            },
-            local_outcome: match local_outcome {
-                Some(outcome) => Tracked::of(outcome, Source::Gsi, Confidence::Medium)
-                    .with_assumption("observed from round winner and local side"),
-                None => Tracked::unknown(),
-            },
-            observed_money_delta: match recorded.observed_money_delta {
-                Some(delta) => Tracked::of(delta, Source::Gsi, Confidence::Medium).with_assumption(
-                    "computed from local money at round over and next round first payload",
-                ),
-                None => Tracked::unknown(),
-            },
-            estimated_income: Tracked::unknown()
-                .with_assumption("full per-player income breakdown follows in slice 2"),
-            notes: vec![
-                "basic observed ledger entry; full per-player income breakdown follows in slice 2"
-                    .to_string(),
+        let local_id = tracker
+            .local_steam_id
+            .clone()
+            .or_else(|| recorded.observed_players.keys().next().cloned());
+        let local_obs = local_id
+            .as_ref()
+            .and_then(|id| recorded.observed_players.get(id))
+            .or_else(|| recorded.observed_players.values().next());
+        let mut players: Vec<PlayerRoundLedgerInput> = Vec::new();
+        players.push(PlayerRoundLedgerInput {
+            steam_id: local_id.clone(),
+            name: local_obs
+                .and_then(|o| o.name.clone())
+                .or_else(|| name.value.clone()),
+            side: recorded.local_side,
+            alive: recorded.local_alive_at_over,
+            source: Source::Gsi,
+            won: None,
+            round_kills: recorded.local_round_kills,
+            observed_money_at_over: recorded.local_money_at_over,
+            observed_money_next: recorded.local_money_next,
+            observed_money_delta: recorded.observed_money_delta,
+            is_defuser: None,
+            is_planter: None,
+            t_deaths: None,
+            kill_awards: None,
+            assumptions: vec![
+                "local player round facts from GSI player block/payload transition".to_string(),
             ],
         });
+        for (sid, observation) in &recorded.observed_players {
+            if local_id.as_deref() == Some(sid.as_str()) {
+                continue;
+            }
+            players.push(PlayerRoundLedgerInput {
+                steam_id: Some(sid.clone()),
+                name: observation.name.clone(),
+                side: observation.side,
+                alive: observation.alive,
+                source: Source::Gsi,
+                won: None,
+                round_kills: observation.round_kills,
+                observed_money_at_over: observation.money,
+                observed_money_next: None,
+                observed_money_delta: None,
+                is_defuser: None,
+                is_planter: None,
+                t_deaths: None,
+                kill_awards: None,
+                assumptions: vec![
+                    "observed player snapshot (observer/allplayers or manual)".to_string()
+                ],
+            });
+        }
+        if let Some(teammates) = overrides.teammates.as_ref() {
+            for (key, manual) in teammates {
+                let already = players.iter().any(|p| {
+                    p.steam_id.as_deref() == Some(key.as_str())
+                        || (manual.name.is_some() && p.name == manual.name)
+                });
+                if !already {
+                    players.push(PlayerRoundLedgerInput {
+                        steam_id: if key.chars().all(|c| c.is_ascii_digit()) {
+                            Some(key.clone())
+                        } else {
+                            None
+                        },
+                        name: manual.name.clone().or_else(|| Some(key.clone())),
+                        side: manual.side.or(recorded.local_side),
+                        alive: manual.alive,
+                        source: Source::Manual,
+                        won: None,
+                        round_kills: None,
+                        observed_money_at_over: manual.money,
+                        observed_money_next: None,
+                        observed_money_delta: None,
+                        is_defuser: manual.defuse_kit,
+                        is_planter: None,
+                        t_deaths: None,
+                        kill_awards: None,
+                        assumptions: vec![
+                            "manual teammate/player estimate used for historical income lines"
+                                .to_string(),
+                        ],
+                    });
+                }
+            }
+        }
+        let round_input = RoundLedgerInput {
+            round: recorded.round,
+            winner: Some(recorded.winner),
+            reason: recorded.reason,
+            planted: recorded.planted,
+            defused: recorded.defused,
+            bomb_state: recorded.bomb_state.clone(),
+            t_deaths: None,
+            ct_loss_paid: recorded.ct_loss_paid,
+            t_loss_paid: recorded.t_loss_paid,
+            players,
+            assumptions: Vec::new(),
+        };
+        ledger.push(build_ledger_entry(&model.rules, &round_input));
     }
+    let projection_summary = summarize_ledger(&ledger);
+    let local_projection = build_local_projection_summary(&money, &equipment_value, &projection);
     let snapshot_projection = SnapshotProjection {
         next_round: projection,
         ledger,
+        local: Some(local_projection),
+        summary: Some(projection_summary),
     };
 
     // ---------------- Suggestions ----------------
@@ -1135,19 +1362,86 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
         helmet.value,
         defuse_kit.value,
     );
-    let buy_suggestion = suggest_buy(&BuySuggestionInput {
+    let enemy_prior_tag = enemy_estimates.priors.buy_tag.clone();
+    let buy_input = BuySuggestionInput {
         side: effective_side,
         money: money.clone(),
-        owned,
+        owned: owned.clone(),
         enemy_buy_tag: enemy_estimates.buy_tag.clone(),
         teammate_known: known_count as usize,
-    });
-    let drop_suggestion = suggest_drop_placeholder(
-        money.value,
-        known_count as usize,
-        enemy_estimates.buy_tag.clone(),
-    );
-    let suggestions = vec![buy_suggestion, drop_suggestion];
+        round: tracker.round_number,
+        loss_streak: local_loss_streak,
+        team_buy_tag: team.buy_tag.clone(),
+        team_affordability_tag: team.affordability_buy_tag.clone(),
+        team_actual_tag: team.actual_buy_tag.clone(),
+        enemy_prior_buy_tag: enemy_prior_tag.clone(),
+    };
+    let buy_suggestion = suggest_buy_with_model(&buy_input, model);
+    let local_drop_state = DropPlayerState {
+        steam_id: local_steam_id.value.clone(),
+        name: name.value.clone(),
+        source: if local_steam_id.value.is_some() {
+            Source::Gsi
+        } else {
+            Source::Manual
+        },
+        money: money.value,
+        equipment_value: equipment_value.value,
+        buy_tag: local_buy_tag.value.clone(),
+        actual_tag: if local_loadout.actual.tag == BuyTag::Unknown {
+            None
+        } else {
+            Some(local_loadout.actual.tag.as_str().to_string())
+        },
+        weapons: effective_weapon_names.clone(),
+        alive: alive.value,
+    };
+    let teammate_drop_states: Vec<DropPlayerState> = team
+        .players
+        .iter()
+        .enumerate()
+        .filter(|(index, player)| {
+            if local_has_identity && *index == 0 {
+                return false;
+            }
+            match (&local_steam_id.value, &player.steam_id) {
+                (Some(local), Some(sid)) => local != sid,
+                _ => true,
+            }
+        })
+        .map(|(_, player)| DropPlayerState {
+            steam_id: player.steam_id.clone(),
+            name: player.name.value.clone(),
+            source: player.source,
+            money: player.money.value.or(player.equipment_value.value),
+            equipment_value: player.equipment_value.value,
+            buy_tag: player.buy_tag.value.clone(),
+            actual_tag: player.actual_buy_tag.value.clone(),
+            weapons: player
+                .weapons
+                .value
+                .as_ref()
+                .map(|list| list.iter().map(|w| w.name.clone()).collect())
+                .unwrap_or_default(),
+            alive: player.alive.value,
+        })
+        .collect();
+    let drop_input = DropSuggestionInput {
+        side: effective_side,
+        local: Some(local_drop_state),
+        teammates: teammate_drop_states,
+        enemy_buy_tag: enemy_estimates.buy_tag.clone(),
+        enemy_prior_buy_tag: enemy_prior_tag.clone(),
+        round: tracker.round_number,
+        loss_streak: local_loss_streak,
+        team_buy_tag: team.buy_tag.clone(),
+        team_affordability_tag: team.affordability_buy_tag.clone(),
+        team_actual_tag: team.actual_buy_tag.clone(),
+        teammate_known: known_count as usize,
+    };
+    let drop_suggestion = suggest_drop_with_model(&drop_input, model);
+    let force_suggestion = suggest_force_with_model(&buy_input, model);
+    let suggestions = vec![buy_suggestion, drop_suggestion, force_suggestion];
 
     // ---------------- Overrides summary ----------------
     conflicts.extend(team_conflicts);
@@ -1201,11 +1495,21 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
         });
     }
 
+    if tracker.completed_rounds().is_empty() {
+        unknowns.push(UnknownItem {
+            path: "projection.ledger".to_string(),
+            reason: "no completed round observed yet".to_string(),
+            hint: "Wait for a round to end or replay a stored session".to_string(),
+        });
+    }
+
     let last_payload_at_ms = input.last_payload_at_ms;
     let payload_age_ms = last_payload_at_ms.map(|t| input.at_ms.saturating_sub(t));
 
     EconomySnapshot {
-        ruleset_version: RULESET_VERSION.to_string(),
+        ruleset_version: model.rules.ruleset_version.clone(),
+        calibration_version: model.calibration.version.clone(),
+        calibration_source: model.source.clone(),
         protocol: PROTOCOL_VERSION,
         engine_version: ENGINE_VERSION.to_string(),
         session_id: input.session_id.to_string(),
@@ -1235,6 +1539,7 @@ fn merge_observed_player(
     observed: &PlayerObservation,
     manual: Option<&PlayerOverride>,
     conflicts: &mut Vec<TrackedConflict>,
+    model: &EconomyModel,
 ) -> TeamPlayerSnapshot {
     let path = format!("team.players.{sid}");
     let name = merge_player_field(
@@ -1291,6 +1596,18 @@ fn merge_observed_player(
         }
     };
     let notes = optional_notes(manual.and_then(|m| m.notes.as_ref()));
+    let loadout = classify_loadout_with_prices(
+        observed.side,
+        observed.money,
+        observed.equipment_value,
+        &observed.weapons,
+        observed.armor,
+        observed.helmet,
+        observed.defuse_kit,
+        &model.prices,
+    );
+    let actual_buy_tag = loadout_tag_tracked(&loadout, true);
+    let affordability_buy_tag = loadout_tag_tracked(&loadout, false);
     TeamPlayerSnapshot {
         steam_id: Some(sid.to_string()),
         name,
@@ -1302,6 +1619,8 @@ fn merge_observed_player(
         buy_tag,
         weapons: map_weapons_tracked(weapons_raw),
         notes,
+        actual_buy_tag,
+        affordability_buy_tag,
     }
 }
 
@@ -1330,6 +1649,7 @@ mod tests {
         at_ms: u64,
     ) -> EconomySnapshot {
         let parsed = parse_overrides(overrides_raw).unwrap();
+        let model = EconomyModel::builtin();
         build_snapshot(SnapshotInput {
             session_id: "20261225T101500000Z-ab12cd",
             seq,
@@ -1342,6 +1662,7 @@ mod tests {
             overrides: &parsed,
             overrides_updated_at_ms: None,
             warnings: Vec::new(),
+            model: &model,
         })
     }
 
@@ -1435,6 +1756,7 @@ mod tests {
             overrides: &parsed,
             overrides_updated_at_ms: Some(1_766_657_700_000),
             warnings: Vec::new(),
+            model: &EconomyModel::builtin(),
         });
         // GSI direct fact wins for local money/helmet and conflicts recorded.
         assert_eq!(snapshot.local_player.money.value, Some(3500));
@@ -1536,7 +1858,13 @@ mod tests {
         assert_eq!(entry.round, 5);
         assert_eq!(entry.winner.value, Some(Side::CT));
         assert_eq!(entry.local_outcome.value.as_deref(), Some("win"));
-        assert_eq!(entry.estimated_income.source, Source::Unknown);
+        assert!(entry.estimated_income.is_known());
+        assert_eq!(entry.estimated_income.source, Source::Inferred);
+        assert!(!entry.players.is_empty());
+        assert!(entry.players[0]
+            .income_lines
+            .iter()
+            .any(|l| l.code == "win.round"));
     }
 
     #[test]
@@ -1560,6 +1888,7 @@ mod tests {
             overrides: &parsed,
             overrides_updated_at_ms: Some(1000),
             warnings: Vec::new(),
+            model: &EconomyModel::builtin(),
         });
         assert_eq!(snapshot.local_player.money.value, Some(4200));
         assert_eq!(snapshot.local_player.money.source, Source::Manual);
@@ -1585,7 +1914,12 @@ mod tests {
         tracker.apply(&state, &raw);
         let overrides = serde_json::json!({"enemyTeam": {}});
         let parsed = parse_overrides(&overrides).unwrap();
-        let estimates = estimate_enemy(parsed.enemy_team.as_ref(), &parsed.assumptions);
+        let estimates = estimate_enemy_with_context(
+            Some(5),
+            parsed.enemy_team.as_ref(),
+            &gegenschlag_core::calibration::CalibrationProfile::default(),
+            &parsed.assumptions,
+        );
         let _ = EnemyTeamOverride::default();
         assert_eq!(estimates.buy_tag.value, None);
         assert_eq!(estimates.average_money.value, None);

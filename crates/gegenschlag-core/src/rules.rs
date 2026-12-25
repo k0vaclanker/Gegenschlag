@@ -4,6 +4,7 @@
 //! are not committed). See `docs/rules.md` for evidence and assumptions.
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 /// Version identifier of the implemented rules/prices.
 pub const RULESET_VERSION: &str = "cs2-2025.12";
@@ -217,6 +218,56 @@ pub struct LossBonusUpdate {
 }
 
 impl LossBonusTracker {
+    /// Record a completed round using an explicit rule table.
+    pub fn record_round_with(
+        &mut self,
+        rules: &RuleTable,
+        round_number: u32,
+        winner: Side,
+    ) -> LossBonusUpdate {
+        let half_reset = rules.is_half_start(round_number);
+        if half_reset {
+            self.reset();
+        }
+        let (mut ct_loss_paid, mut t_loss_paid) = (None, None);
+        match winner {
+            Side::CT => {
+                self.ct.on_win();
+                let paid =
+                    rules.preview_loss_state(self.t.last_paid, self.t.consecutive_wins, half_reset);
+                self.t.on_loss(paid);
+                t_loss_paid = Some(paid);
+            }
+            Side::T => {
+                self.t.on_win();
+                let paid = rules.preview_loss_state(
+                    self.ct.last_paid,
+                    self.ct.consecutive_wins,
+                    half_reset,
+                );
+                self.ct.on_loss(paid);
+                ct_loss_paid = Some(paid);
+            }
+        }
+        LossBonusUpdate {
+            half_reset,
+            ct_loss_paid,
+            t_loss_paid,
+        }
+    }
+
+    /// Loss bonus preview using an explicit rule table.
+    pub fn preview_loss_paid_with(&self, rules: &RuleTable, side: Side, round_number: u32) -> i32 {
+        let state = match side {
+            Side::CT => &self.ct,
+            Side::T => &self.t,
+        };
+        rules.preview_loss_state(
+            state.last_paid,
+            state.consecutive_wins,
+            rules.is_half_start(round_number),
+        )
+    }
     /// Fresh tracker with no recorded rounds.
     pub fn new() -> Self {
         Self::default()
@@ -371,12 +422,17 @@ pub struct PlayerRoundIncome {
     pub total: i32,
 }
 
-/// Compute a player's round income lines using the validated rules.
+/// Compute a player's round income lines using the default validated rules.
 pub fn compute_round_income(input: &RoundIncomeInput) -> PlayerRoundIncome {
+    compute_round_income_with(input, &RuleTable::default())
+}
+
+/// Compute a player's round income lines using an explicit versioned rule table.
+pub fn compute_round_income_with(input: &RoundIncomeInput, rules: &RuleTable) -> PlayerRoundIncome {
     let mut lines = Vec::new();
 
     if input.won {
-        let amount = input.reason.win_income();
+        let amount = rules.win_income(input.reason);
         lines.push(IncomeLine {
             code: "win.round".to_string(),
             label: if input.reason.is_objective() {
@@ -390,7 +446,7 @@ pub fn compute_round_income(input: &RoundIncomeInput) -> PlayerRoundIncome {
             lines.push(IncomeLine {
                 code: "win.defuser".to_string(),
                 label: "Defuser bonus".to_string(),
-                amount: DEFUSER_BONUS,
+                amount: rules.defuser_bonus,
             });
         }
     } else {
@@ -414,7 +470,7 @@ pub fn compute_round_income(input: &RoundIncomeInput) -> PlayerRoundIncome {
                 lines.push(IncomeLine {
                     code: "loss.t_defused".to_string(),
                     label: "T planted bomb, defused bonus".to_string(),
-                    amount: T_DEFUSED_BONUS,
+                    amount: rules.t_defused_bonus,
                 });
             }
         }
@@ -424,7 +480,7 @@ pub fn compute_round_income(input: &RoundIncomeInput) -> PlayerRoundIncome {
         lines.push(IncomeLine {
             code: "plant.bonus".to_string(),
             label: "Bomb plant bonus".to_string(),
-            amount: PLANTER_BONUS,
+            amount: rules.planter_bonus,
         });
     }
 
@@ -432,7 +488,7 @@ pub fn compute_round_income(input: &RoundIncomeInput) -> PlayerRoundIncome {
         lines.push(IncomeLine {
             code: "ct.team_kill_bonus".to_string(),
             label: "CT teamkill-participation bonus".to_string(),
-            amount: CT_TEAM_KILL_BONUS_PER_DEATH * input.t_deaths as i32,
+            amount: rules.ct_team_kill_bonus_per_death * input.t_deaths as i32,
         });
     }
 
@@ -572,6 +628,339 @@ pub fn item_price(raw: &str) -> Option<i32> {
         .iter()
         .find(|(name, _)| *name == canonical)
         .map(|(_, price)| *price)
+}
+
+/// Price table version identifier (separate from ruleset version so prices can
+/// be calibrated/reviewed independently).
+pub const PRICE_TABLE_VERSION: &str = "cs2-prices-2025.12";
+
+/// Data-driven, versioned CS2 economy rule table.
+///
+/// `RuleTable::default()` reproduces the compile-time constants validated by
+/// `docs/rules.md`; the table can be serialized for `rules.get`, overlaid from
+/// `<dataDir>/calibration.json` (optional `rules` patch) and used by the pure
+/// ledger/projection code without re-architecting future patch calibration.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct RuleTable {
+    /// Ruleset version string.
+    pub ruleset_version: String,
+    /// Regulation half start money (rounds 1/13).
+    pub start_money_regulation: i32,
+    /// Overtime half start money (rounds 25,28,31,...).
+    pub start_money_overtime: i32,
+    /// Player money cap.
+    pub money_cap: i32,
+    /// Elimination/time win reward.
+    pub win_reward_elimination: i32,
+    /// Objective (explode/defuse) win reward.
+    pub win_reward_objective: i32,
+    /// Individual defuser bonus.
+    pub defuser_bonus: i32,
+    /// Individual planter bonus.
+    pub planter_bonus: i32,
+    /// T-side planted+defused loss bonus.
+    pub t_defused_bonus: i32,
+    /// CT teamwide bonus per T death.
+    pub ct_team_kill_bonus_per_death: i32,
+    /// Teamkill penalty (negative).
+    pub teamkill_penalty: i32,
+    /// Loss-bonus ladder values (observed 1400..3400).
+    pub loss_ladder: Vec<i32>,
+    /// First loss of a half / pistol-loss override.
+    pub pistol_loss_override: i32,
+    /// Optional canonical weapon-key kill award overrides (patch calibration).
+    pub kill_award_overrides: BTreeMap<String, i32>,
+}
+
+impl Default for RuleTable {
+    fn default() -> Self {
+        Self {
+            ruleset_version: RULESET_VERSION.to_string(),
+            start_money_regulation: START_MONEY_REGULATION,
+            start_money_overtime: START_MONEY_OVERTIME,
+            money_cap: MONEY_CAP,
+            win_reward_elimination: WIN_REWARD_ELIMINATION,
+            win_reward_objective: WIN_REWARD_OBJECTIVE,
+            defuser_bonus: DEFUSER_BONUS,
+            planter_bonus: PLANTER_BONUS,
+            t_defused_bonus: T_DEFUSED_BONUS,
+            ct_team_kill_bonus_per_death: CT_TEAM_KILL_BONUS_PER_DEATH,
+            teamkill_penalty: TEAMKILL_PENALTY,
+            loss_ladder: LOSS_LADDER.to_vec(),
+            pistol_loss_override: PISTOL_LOSS_OVERRIDE,
+            kill_award_overrides: BTreeMap::new(),
+        }
+    }
+}
+
+impl RuleTable {
+    /// Default validated CS2 2025-12 rule table.
+    pub fn cs2_2025_12() -> Self {
+        Self::default()
+    }
+
+    /// Validate a rule table overlay for obvious inconsistencies.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.ruleset_version.trim().is_empty() {
+            return Err("rulesetVersion must not be empty".to_string());
+        }
+        if self.loss_ladder.is_empty() {
+            return Err("lossLadder must not be empty".to_string());
+        }
+        if self.loss_ladder.windows(2).any(|pair| pair[0] > pair[1]) {
+            return Err("lossLadder must be non-decreasing".to_string());
+        }
+        if self.loss_ladder.iter().any(|value| *value < 0) {
+            return Err("lossLadder values must be >= 0".to_string());
+        }
+        if self.money_cap <= 0 {
+            return Err("moneyCap must be positive".to_string());
+        }
+        if self.start_money_regulation < 0 || self.start_money_overtime < 0 {
+            return Err("start money values must be >= 0".to_string());
+        }
+        Ok(())
+    }
+
+    /// Half-start boundary check (rounds 1, 13, 25, 28, 31, ...).
+    pub fn is_half_start(&self, round: u32) -> bool {
+        is_half_start(round)
+    }
+
+    /// Half start money (if `round` starts a half).
+    pub fn start_money_for_round(&self, round: u32) -> Option<i32> {
+        if round == 1 || round == 13 {
+            Some(self.start_money_regulation)
+        } else if round >= 25 && (round - 25).is_multiple_of(3) {
+            Some(self.start_money_overtime)
+        } else {
+            None
+        }
+    }
+
+    /// Winning-player round reward for a reason.
+    pub fn win_income(&self, reason: RoundEndReason) -> i32 {
+        if reason.is_objective() {
+            self.win_reward_objective
+        } else {
+            self.win_reward_elimination
+        }
+    }
+
+    fn preview_loss_state(
+        &self,
+        last_paid: Option<i32>,
+        consecutive_wins: u32,
+        half_start: bool,
+    ) -> i32 {
+        if half_start {
+            return self.pistol_loss_override;
+        }
+        match last_paid {
+            None => self.loss_ladder.first().copied().unwrap_or(0),
+            Some(last) if consecutive_wins == 0 => {
+                let next = last + 500;
+                let cap = self.loss_ladder.last().copied().unwrap_or(next);
+                next.min(cap)
+            }
+            Some(last) => {
+                let min = self.loss_ladder.first().copied().unwrap_or(0);
+                (last - 500 * consecutive_wins as i32).max(min)
+            }
+        }
+    }
+
+    /// Pure loss-bonus calculator using this rule table.
+    pub fn loss_bonus_for(
+        &self,
+        last_paid: Option<i32>,
+        consecutive_wins: u32,
+        consecutive_losses: u32,
+        half_start: bool,
+    ) -> i32 {
+        let _ = consecutive_losses;
+        self.preview_loss_state(last_paid, consecutive_wins, half_start)
+    }
+
+    /// Individual kill award using this table/overrides.
+    pub fn kill_award(&self, weapon: &str, is_teamkill: bool) -> i32 {
+        if is_teamkill {
+            return self.teamkill_penalty;
+        }
+        let key = canonical_weapon_key(weapon);
+        if let Some(value) = self.kill_award_overrides.get(&key) {
+            return *value;
+        }
+        kill_award(weapon, false)
+    }
+
+    /// Apply the money cap.
+    pub fn apply_money_cap(&self, start_money: i32, income: i32) -> (i32, bool) {
+        let uncapped = start_money + income;
+        let capped = uncapped.min(self.money_cap);
+        (capped, uncapped > self.money_cap)
+    }
+
+    /// Loss ladder max value.
+    pub fn loss_ladder_cap(&self) -> i32 {
+        self.loss_ladder.last().copied().unwrap_or(0)
+    }
+}
+
+/// Optional partial overlay for [`RuleTable`] (from `calibration.json`).
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct RuleOverlay {
+    /// Optional ruleset version guard (must match base when provided).
+    pub ruleset_version: Option<String>,
+    /// Optional start money regulation override.
+    pub start_money_regulation: Option<i32>,
+    /// Optional start money overtime override.
+    pub start_money_overtime: Option<i32>,
+    /// Optional money cap override.
+    pub money_cap: Option<i32>,
+    /// Optional elimination/time win reward override.
+    pub win_reward_elimination: Option<i32>,
+    /// Optional objective win reward override.
+    pub win_reward_objective: Option<i32>,
+    /// Optional defuser bonus override.
+    pub defuser_bonus: Option<i32>,
+    /// Optional planter bonus override.
+    pub planter_bonus: Option<i32>,
+    /// Optional T defused bonus override.
+    pub t_defused_bonus: Option<i32>,
+    /// Optional CT team kill bonus override.
+    pub ct_team_kill_bonus_per_death: Option<i32>,
+    /// Optional teamkill penalty override.
+    pub teamkill_penalty: Option<i32>,
+    /// Optional loss ladder override.
+    pub loss_ladder: Option<Vec<i32>>,
+    /// Optional pistol loss override.
+    pub pistol_loss_override: Option<i32>,
+    /// Optional kill award overrides.
+    pub kill_award_overrides: Option<BTreeMap<String, i32>>,
+}
+
+impl RuleOverlay {
+    /// Apply this overlay to a rule table, validating the result.
+    pub fn apply_to(&self, table: &mut RuleTable) -> Result<(), String> {
+        if let Some(version) = &self.ruleset_version {
+            if version != &table.ruleset_version {
+                return Err(format!(
+                    "rules overlay version {version} does not match base {}",
+                    table.ruleset_version
+                ));
+            }
+        }
+        macro_rules! apply {
+            ($field:ident) => {
+                if let Some(value) = self.$field.clone() {
+                    table.$field = value;
+                }
+            };
+        }
+        apply!(start_money_regulation);
+        apply!(start_money_overtime);
+        apply!(money_cap);
+        apply!(win_reward_elimination);
+        apply!(win_reward_objective);
+        apply!(defuser_bonus);
+        apply!(planter_bonus);
+        apply!(t_defused_bonus);
+        apply!(ct_team_kill_bonus_per_death);
+        apply!(teamkill_penalty);
+        apply!(loss_ladder);
+        apply!(pistol_loss_override);
+        if let Some(overrides) = &self.kill_award_overrides {
+            for (key, value) in overrides {
+                table
+                    .kill_award_overrides
+                    .insert(canonical_weapon_key(key), *value);
+            }
+        }
+        table.validate()
+    }
+}
+
+/// Data-driven, versioned CS2 item price table (USD integers).
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PriceTable {
+    /// Price table version.
+    pub version: String,
+    /// Canonical display name -> price.
+    pub prices: BTreeMap<String, i32>,
+}
+
+impl Default for PriceTable {
+    fn default() -> Self {
+        let prices = ITEM_PRICES
+            .iter()
+            .map(|(name, price)| ((*name).to_string(), *price))
+            .collect();
+        Self {
+            version: PRICE_TABLE_VERSION.to_string(),
+            prices,
+        }
+    }
+}
+
+impl PriceTable {
+    /// Default CS2 2025-12 price table.
+    pub fn cs2_2025_12() -> Self {
+        Self::default()
+    }
+
+    /// Validate price table values.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.version.trim().is_empty() {
+            return Err("price table version must not be empty".to_string());
+        }
+        if let Some((name, _price)) = self.prices.iter().find(|(_, price)| **price < 0) {
+            return Err(format!("item price for {name} must be >= 0"));
+        }
+        Ok(())
+    }
+
+    /// Price for a raw/canonical item name using this table.
+    pub fn price(&self, raw: &str) -> Option<i32> {
+        if let Some(canonical) = canonical_item_name(raw) {
+            if let Some(price) = self.prices.get(canonical) {
+                return Some(*price);
+            }
+        }
+        let trimmed = raw.trim();
+        self.prices
+            .get(trimmed)
+            .copied()
+            .or_else(|| self.prices.get(&canonical_weapon_key(trimmed)).copied())
+    }
+
+    /// Apply canonical display-name price overrides.
+    pub fn apply_overrides(&mut self, overrides: &BTreeMap<String, i32>) -> Result<(), String> {
+        for (raw_name, price) in overrides {
+            if *price < 0 {
+                return Err(format!("price override for {raw_name} must be >= 0"));
+            }
+            let canonical = canonical_item_name(raw_name)
+                .map(str::to_string)
+                .unwrap_or_else(|| raw_name.trim().to_string());
+            if !self.prices.contains_key(&canonical) && canonical_item_name(raw_name).is_none() {
+                return Err(format!("unknown item in price override: {raw_name}"));
+            }
+            self.prices.insert(canonical, *price);
+        }
+        self.validate()
+    }
+
+    /// Export as JSON map of canonical name -> price.
+    pub fn to_json_map(&self) -> serde_json::Map<String, serde_json::Value> {
+        self.prices
+            .iter()
+            .map(|(name, price)| (name.clone(), serde_json::json!(price)))
+            .collect()
+    }
 }
 
 #[cfg(test)]

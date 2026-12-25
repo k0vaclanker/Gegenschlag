@@ -1,7 +1,7 @@
 # Protocol fixtures
 
 `slice1.jsonl` is the historical slice-1 relay contract example transcript for
-protocol `0`; `slice2.jsonl` is the slice-2 additive contract transcript
+protocol `0`; `slice2.jsonl` is the full slice-2 additive contract transcript
 (calibration/retention, full ledger/history, loadout actual vs affordability,
 enemy priors, real suggestions, replay frames/events).
 Each JSONL line is `{"dir":"c2s"|"s2c","msg":<protocol message>}`:

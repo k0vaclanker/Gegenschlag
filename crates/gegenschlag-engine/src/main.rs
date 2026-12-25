@@ -46,6 +46,21 @@ fn selftest() -> Result<(), String> {
     if fixture_count == 0 {
         return Err("protocol fixture empty".to_string());
     }
+    let slice2_count = protocol::validate_protocol_fixture_slice2()?;
+    if slice2_count == 0 {
+        return Err("slice2 protocol fixture empty".to_string());
+    }
+    let parity_text = include_str!("../../../fixtures/parity/cs2-2025.12.json");
+    let parity = gegenschlag_core::calibration::parse_parity_fixture(parity_text)
+        .map_err(|err| format!("parity fixture invalid: {err}"))?;
+    let report = gegenschlag_core::calibration::run_parity(
+        &parity,
+        &gegenschlag_core::calibration::EconomyModel::builtin(),
+    )
+    .map_err(|err| format!("parity fixture failed: {err}"))?;
+    if report.total_checks == 0 {
+        return Err("parity fixture has no checks".to_string());
+    }
     Ok(())
 }
 

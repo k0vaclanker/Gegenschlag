@@ -1,11 +1,14 @@
 //! Pure core for Gegenschlag: versioned CS2 economy rules/prices, loadout
-//! classification, transparent projections/suggestions, provenance, manual
-//! overrides and vision trait stubs. No IO/network/game access here.
+//! classification, ledger/history/projections, transparent suggestions,
+//! provenance, calibration/parity seams, manual overrides and vision trait
+//! stubs. No IO/network/game access here.
 
 #![warn(missing_docs)]
 #![warn(rust_2018_idioms)]
 
+pub mod calibration;
 pub mod economy;
+pub mod ledger;
 pub mod loadout;
 pub mod overrides;
 pub mod provenance;
