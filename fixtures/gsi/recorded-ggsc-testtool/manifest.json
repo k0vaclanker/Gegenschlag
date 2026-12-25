@@ -1,0 +1,1431 @@
+{
+  "source": {
+    "repository": "https://github.com/k0valik/GGSC_TestTool",
+    "commit": "725dbeb2983f5f37e5715563ac8e907b0cd88cb9",
+    "directory": "gsi_integration",
+    "license": "MIT",
+    "note": "Reference-only mining of the user's own test tool; no C# code/assets/models copied into Gegenschlag."
+  },
+  "anonymization": {
+    "method": "deterministic role/encounter-order replacement; real identifiers are not present in this repo",
+    "transformations": [
+      "stripped UTF-8 BOM",
+      "replaced provider/local SteamID and names with synthetic 7656119800000000x / local_player, spectated_player, player_N in encounter order",
+      "removed _*comment/_parentcomment annotation keys in curated files",
+      "reformatted JSON (2-space indent, trailing newline)",
+      "original sha256 and original BOM flag recorded for every copied file (original files stay local/gitignored)"
+    ]
+  },
+  "coverageSummary": {
+    "recordedPassiveCount": 12,
+    "curatedCount": 6,
+    "sectionsObservedInRecorded": [
+      "provider",
+      "map",
+      "round (optional/absent in menu/warmup)",
+      "player (optional/absent)",
+      "previously",
+      "added"
+    ],
+    "sectionsAbsentInAllRecorded": [
+      "allplayers",
+      "auth",
+      "phase_countdowns",
+      "bomb (root)",
+      "allgrenades",
+      "player_position",
+      "position/forward",
+      "tournamentdraft",
+      "map.round_wins"
+    ],
+    "note": "Recorded files came from a one-user GSI cfg (provider,map,round,player_*) and contain no observer/allplayers sections, no root bomb object, no phase countdowns and no positions."
+  },
+  "entries": [
+    {
+      "category": "round-over-spectating-other",
+      "kind": "recorded-passive",
+      "originalFile": "gsi_integration/GSI_20250820_183056.json",
+      "originalSha256": "781e830a2e0c5eb9fecd5e152445c0c13b8bff361af72e470a2150844ea604d2",
+      "originalBytes": 1944,
+      "originalHadUtf8Bom": true,
+      "anonymizedFile": "rec-01-round-over-spectating-other.json",
+      "anonymizedSha256": "9017cc62a1be0b66d09859947bc8549fccc716fc2089fb6267131c2632aac4d9",
+      "anonymizedBytes": 1932,
+      "notes": "round.phase=over, win_team=CT; player block is a different SteamID than provider (spectated other player); previously.player.state.money delta; casual de_dust2 round 8; no bomb field",
+      "summary": {
+        "topLevelSections": [
+          "provider",
+          "map",
+          "round",
+          "player",
+          "previously"
+        ],
+        "hasMap": true,
+        "map": {
+          "name": "de_dust2",
+          "mode": "casual",
+          "phase": "live",
+          "round": 8
+        },
+        "round": {
+          "phase": "over",
+          "win_team": "CT"
+        },
+        "player": {
+          "steamid": "76561198000000002",
+          "name": "spectated_player",
+          "activity": "playing",
+          "team": "CT",
+          "observerSlot": 1,
+          "hasState": true,
+          "hasMatchStats": true,
+          "hasWeapons": true,
+          "weaponNames": [
+            "weapon_knife",
+            "weapon_usp_silencer",
+            "weapon_awp"
+          ],
+          "money": 3100,
+          "health": 90,
+          "equipValue": 6350
+        },
+        "hasAllPlayers": false,
+        "hasAuth": false,
+        "hasPreviously": true,
+        "previouslyKeys": [
+          "player"
+        ],
+        "previouslyBoolKeys": [],
+        "hasAdded": false,
+        "addedKeys": null,
+        "hasRoundWins": false,
+        "hasPhaseCountdowns": false,
+        "hasRootBomb": false
+      }
+    },
+    {
+      "category": "freezetime-local-added-weapon",
+      "kind": "recorded-passive",
+      "originalFile": "gsi_integration/GSI_20250820_183101.json",
+      "originalSha256": "6acaeb5bf93c1b94c4a40675cfb80bd837ac8242e8c605e48c19eaf35487d950",
+      "originalBytes": 2348,
+      "originalHadUtf8Bom": true,
+      "anonymizedFile": "rec-02-freezetime-local-added-weapon.json",
+      "anonymizedSha256": "99c76504da240ab7470f8a8855000fdb0ed865be0123b33522172099c2c2d604",
+      "anonymizedBytes": 2330,
+      "notes": "round.phase=freezetime; local player block; added.player.weapons.weapon_4=true; previously.player.state money/equip_value delta; full weapons incl. knife_t/glock/smoke/ak47/flashbang",
+      "summary": {
+        "topLevelSections": [
+          "provider",
+          "map",
+          "round",
+          "player",
+          "previously",
+          "added"
+        ],
+        "hasMap": true,
+        "map": {
+          "name": "de_dust2",
+          "mode": "casual",
+          "phase": "live",
+          "round": 8
+        },
+        "round": {
+          "phase": "freezetime"
+        },
+        "player": {
+          "steamid": "76561198000000001",
+          "name": "local_player",
+          "activity": "playing",
+          "team": "T",
+          "observerSlot": 18,
+          "hasState": true,
+          "hasMatchStats": true,
+          "hasWeapons": true,
+          "weaponNames": [
+            "weapon_knife_t",
+            "weapon_glock",
+            "weapon_smokegrenade",
+            "weapon_ak47",
+            "weapon_flashbang"
+          ],
+          "money": 200,
+          "health": 100,
+          "equipValue": 4400
+        },
+        "hasAllPlayers": false,
+        "hasAuth": false,
+        "hasPreviously": true,
+        "previouslyKeys": [
+          "player"
+        ],
+        "previouslyBoolKeys": [],
+        "hasAdded": true,
+        "addedKeys": [
+          "player"
+        ],
+        "hasRoundWins": false,
+        "hasPhaseCountdowns": false,
+        "hasRootBomb": false
+      }
+    },
+    {
+      "category": "live-unchanged-weapons-delta",
+      "kind": "recorded-passive",
+      "originalFile": "gsi_integration/GSI_20250820_183106.json",
+      "originalSha256": "a4e92d0de30b7e239ad741f8dde0ccccb9c834737796310c19c860542b866cb9",
+      "originalBytes": 1340,
+      "originalHadUtf8Bom": true,
+      "anonymizedFile": "rec-03-live-unchanged-weapons-delta.json",
+      "anonymizedSha256": "591387229c22b68ea3a8b9ec2a413e64f39550e48c0de89b842a8f14b949638d",
+      "anonymizedBytes": 1322,
+      "notes": "round.phase=live; player block omits weapons (delta/unchanged) while previously.player.weapons has old slot states; demonstrates sparse delta semantics",
+      "summary": {
+        "topLevelSections": [
+          "provider",
+          "map",
+          "round",
+          "player",
+          "previously"
+        ],
+        "hasMap": true,
+        "map": {
+          "name": "de_dust2",
+          "mode": "casual",
+          "phase": "live",
+          "round": 8
+        },
+        "round": {
+          "phase": "live"
+        },
+        "player": {
+          "steamid": "76561198000000001",
+          "name": "local_player",
+          "activity": "playing",
+          "team": "T",
+          "observerSlot": 18,
+          "hasState": true,
+          "hasMatchStats": true,
+          "hasWeapons": false,
+          "weaponNames": [],
+          "money": 200,
+          "health": 100,
+          "equipValue": 4400
+        },
+        "hasAllPlayers": false,
+        "hasAuth": false,
+        "hasPreviously": true,
+        "previouslyKeys": [
+          "player"
+        ],
+        "previouslyBoolKeys": [],
+        "hasAdded": false,
+        "addedKeys": null,
+        "hasRoundWins": false,
+        "hasPhaseCountdowns": false,
+        "hasRootBomb": false
+      }
+    },
+    {
+      "category": "live-observer-slot-change",
+      "kind": "recorded-passive",
+      "originalFile": "gsi_integration/GSI_20250820_183111.json",
+      "originalSha256": "3c6b9674da19be3ec45eb9e7c4ade4b7eff1d530eb665d6b63a3bfa8c9003b53",
+      "originalBytes": 2201,
+      "originalHadUtf8Bom": true,
+      "anonymizedFile": "rec-04-live-observer-slot-change.json",
+      "anonymizedSha256": "03dd90c8ae87ea5c5cbaa9835b48ef446e3537afa8ec536792d625dd3781f44d",
+      "anonymizedBytes": 2183,
+      "notes": "round.phase=live; full player block; previously.player.observer_slot changed 18->17; observer_slot can exceed 9 in casual",
+      "summary": {
+        "topLevelSections": [
+          "provider",
+          "map",
+          "round",
+          "player",
+          "previously"
+        ],
+        "hasMap": true,
+        "map": {
+          "name": "de_dust2",
+          "mode": "casual",
+          "phase": "live",
+          "round": 8
+        },
+        "round": {
+          "phase": "live"
+        },
+        "player": {
+          "steamid": "76561198000000001",
+          "name": "local_player",
+          "activity": "playing",
+          "team": "T",
+          "observerSlot": 17,
+          "hasState": true,
+          "hasMatchStats": true,
+          "hasWeapons": true,
+          "weaponNames": [
+            "weapon_knife_t",
+            "weapon_glock",
+            "weapon_smokegrenade",
+            "weapon_ak47",
+            "weapon_flashbang"
+          ],
+          "money": 200,
+          "health": 100,
+          "equipValue": 4400
+        },
+        "hasAllPlayers": false,
+        "hasAuth": false,
+        "hasPreviously": true,
+        "previouslyKeys": [
+          "player"
+        ],
+        "previouslyBoolKeys": [],
+        "hasAdded": false,
+        "addedKeys": null,
+        "hasRoundWins": false,
+        "hasPhaseCountdowns": false,
+        "hasRootBomb": false
+      }
+    },
+    {
+      "category": "live-menu-activity-dead-zeroed",
+      "kind": "recorded-passive",
+      "originalFile": "gsi_integration/GSI_20250820_183251.json",
+      "originalSha256": "c8603684cbbdbe7a88295109daa1a4c0874985928ea4739e5430d53b6f65a744",
+      "originalBytes": 1228,
+      "originalHadUtf8Bom": true,
+      "anonymizedFile": "rec-05-live-menu-activity-dead-zeroed.json",
+      "anonymizedSha256": "047750ba4f76987fbacd1e7e58cff84fcdff51fe26054c9add1f97d648ce0cb1",
+      "anonymizedBytes": 1210,
+      "notes": "map.round=9 live score 7-2 / loss streaks 1,3; player.activity=menu, health 0, armor 0, money 0, weapons {}; previously.player.activity=playing",
+      "summary": {
+        "topLevelSections": [
+          "provider",
+          "map",
+          "round",
+          "player",
+          "previously"
+        ],
+        "hasMap": true,
+        "map": {
+          "name": "de_dust2",
+          "mode": "casual",
+          "phase": "live",
+          "round": 9
+        },
+        "round": {
+          "phase": "live"
+        },
+        "player": {
+          "steamid": "76561198000000001",
+          "name": "local_player",
+          "activity": "menu",
+          "team": "T",
+          "observerSlot": 17,
+          "hasState": true,
+          "hasMatchStats": true,
+          "hasWeapons": true,
+          "weaponNames": [],
+          "money": 0,
+          "health": 0,
+          "equipValue": 4400
+        },
+        "hasAllPlayers": false,
+        "hasAuth": false,
+        "hasPreviously": true,
+        "previouslyKeys": [
+          "player"
+        ],
+        "previouslyBoolKeys": [],
+        "hasAdded": false,
+        "addedKeys": null,
+        "hasRoundWins": false,
+        "hasPhaseCountdowns": false,
+        "hasRootBomb": false
+      }
+    },
+    {
+      "category": "menu-partial-sections-removed",
+      "kind": "recorded-passive",
+      "originalFile": "gsi_integration/GSI_20250820_183256.json",
+      "originalSha256": "097f4e23e17ee4f6127e5abc3b78ff21b6c45bd07df90f16bc08f9279f6aa46c",
+      "originalBytes": 818,
+      "originalHadUtf8Bom": true,
+      "anonymizedFile": "rec-06-menu-partial-sections-removed.json",
+      "anonymizedSha256": "acdcbf50b4ebf500538fef5998a387293689f4b582d9e4593b75b3974b1cd551",
+      "anonymizedBytes": 800,
+      "notes": "payload with only provider+player identity/activity (menu); map and round removed; previously.map=true, previously.round=true, previously.player holds last full state",
+      "summary": {
+        "topLevelSections": [
+          "provider",
+          "player",
+          "previously"
+        ],
+        "hasMap": false,
+        "map": null,
+        "round": null,
+        "player": {
+          "steamid": "76561198000000001",
+          "name": "local_player",
+          "activity": "menu",
+          "team": null,
+          "observerSlot": null,
+          "hasState": false,
+          "hasMatchStats": false,
+          "hasWeapons": false,
+          "weaponNames": [],
+          "money": null,
+          "health": null,
+          "equipValue": null
+        },
+        "hasAllPlayers": false,
+        "hasAuth": false,
+        "hasPreviously": true,
+        "previouslyKeys": [
+          "map",
+          "round",
+          "player"
+        ],
+        "previouslyBoolKeys": [
+          "map",
+          "round"
+        ],
+        "hasAdded": false,
+        "addedKeys": null,
+        "hasRoundWins": false,
+        "hasPhaseCountdowns": false,
+        "hasRootBomb": false
+      }
+    },
+    {
+      "category": "warmup-local-full-weapons",
+      "kind": "recorded-passive",
+      "originalFile": "gsi_integration/GSI_20250820_183702.json",
+      "originalSha256": "36f090fa4effbddbc487fc694ba2ac6a40c58b552bcf494cd2d2d1b85774c5dc",
+      "originalBytes": 2469,
+      "originalHadUtf8Bom": true,
+      "anonymizedFile": "rec-07-warmup-local-full-weapons.json",
+      "anonymizedSha256": "4f1866ed4ac23945f031b10ecb0bdd6b87a24122890824ff2d60b47c854d962a",
+      "anonymizedBytes": 2451,
+      "notes": "map.phase=warmup on de_mirage round 0; round block absent (round.phase defaults unknown); full weapons incl. molotov; previously weapon states",
+      "summary": {
+        "topLevelSections": [
+          "provider",
+          "map",
+          "player",
+          "previously"
+        ],
+        "hasMap": true,
+        "map": {
+          "name": "de_mirage",
+          "mode": "casual",
+          "phase": "warmup",
+          "round": 0
+        },
+        "round": null,
+        "player": {
+          "steamid": "76561198000000001",
+          "name": "local_player",
+          "activity": "playing",
+          "team": "T",
+          "observerSlot": 17,
+          "hasState": true,
+          "hasMatchStats": true,
+          "hasWeapons": true,
+          "weaponNames": [
+            "weapon_knife_t",
+            "weapon_glock",
+            "weapon_ak47",
+            "weapon_smokegrenade",
+            "weapon_flashbang",
+            "weapon_molotov"
+          ],
+          "money": 6400,
+          "health": 100,
+          "equipValue": 4800
+        },
+        "hasAllPlayers": false,
+        "hasAuth": false,
+        "hasPreviously": true,
+        "previouslyKeys": [
+          "player"
+        ],
+        "previouslyBoolKeys": [],
+        "hasAdded": false,
+        "addedKeys": null,
+        "hasRoundWins": false,
+        "hasPhaseCountdowns": false,
+        "hasRootBomb": false
+      }
+    },
+    {
+      "category": "warmup-health-armor-change",
+      "kind": "recorded-passive",
+      "originalFile": "gsi_integration/GSI_20250820_183717.json",
+      "originalSha256": "39fa019169dd96c3c0be8ef9d0d74d855bcdc62f88247d68ab72a243efdded1e",
+      "originalBytes": 2494,
+      "originalHadUtf8Bom": true,
+      "anonymizedFile": "rec-08-warmup-health-armor-change.json",
+      "anonymizedSha256": "558ae47102ab1563cf562257f9d9ac49ae779147c62c2805fa557ba9dbb10e93",
+      "anonymizedBytes": 2476,
+      "notes": "warmup live-ish player health 59 armor 99 after damage, round_kills 1, weapons full; previously.player state delta",
+      "summary": {
+        "topLevelSections": [
+          "provider",
+          "map",
+          "player",
+          "previously"
+        ],
+        "hasMap": true,
+        "map": {
+          "name": "de_mirage",
+          "mode": "casual",
+          "phase": "warmup",
+          "round": 0
+        },
+        "round": null,
+        "player": {
+          "steamid": "76561198000000001",
+          "name": "local_player",
+          "activity": "playing",
+          "team": "T",
+          "observerSlot": 16,
+          "hasState": true,
+          "hasMatchStats": true,
+          "hasWeapons": true,
+          "weaponNames": [
+            "weapon_knife_t",
+            "weapon_glock",
+            "weapon_ak47",
+            "weapon_smokegrenade",
+            "weapon_flashbang",
+            "weapon_molotov"
+          ],
+          "money": 6400,
+          "health": 59,
+          "equipValue": 4800
+        },
+        "hasAllPlayers": false,
+        "hasAuth": false,
+        "hasPreviously": true,
+        "previouslyKeys": [
+          "player"
+        ],
+        "previouslyBoolKeys": [],
+        "hasAdded": false,
+        "addedKeys": null,
+        "hasRoundWins": false,
+        "hasPhaseCountdowns": false,
+        "hasRootBomb": false
+      }
+    },
+    {
+      "category": "warmup-utility-used-weapons-shrink",
+      "kind": "recorded-passive",
+      "originalFile": "gsi_integration/GSI_20250820_183727.json",
+      "originalSha256": "da548ca96d7de5b02f0b6c177b2f27d3955837512386969c486014830c9f332b",
+      "originalBytes": 2238,
+      "originalHadUtf8Bom": true,
+      "anonymizedFile": "rec-09-warmup-utility-used-weapons-shrink.json",
+      "anonymizedSha256": "c28bae44cee226a0227eb6a807de12b737cbb8d2857a75ee5127484b64ccab34",
+      "anonymizedBytes": 2220,
+      "notes": "warmup player weapons list shrinks (flash/molotov removed after use); round_kills=1; match_stats assists=1",
+      "summary": {
+        "topLevelSections": [
+          "provider",
+          "map",
+          "player",
+          "previously"
+        ],
+        "hasMap": true,
+        "map": {
+          "name": "de_mirage",
+          "mode": "casual",
+          "phase": "warmup",
+          "round": 0
+        },
+        "round": null,
+        "player": {
+          "steamid": "76561198000000001",
+          "name": "local_player",
+          "activity": "playing",
+          "team": "T",
+          "observerSlot": 17,
+          "hasState": true,
+          "hasMatchStats": true,
+          "hasWeapons": true,
+          "weaponNames": [
+            "weapon_knife_t",
+            "weapon_glock",
+            "weapon_ak47",
+            "weapon_smokegrenade"
+          ],
+          "money": 6400,
+          "health": 59,
+          "equipValue": 4800
+        },
+        "hasAllPlayers": false,
+        "hasAuth": false,
+        "hasPreviously": true,
+        "previouslyKeys": [
+          "player"
+        ],
+        "previouslyBoolKeys": [],
+        "hasAdded": false,
+        "addedKeys": null,
+        "hasRoundWins": false,
+        "hasPhaseCountdowns": false,
+        "hasRootBomb": false
+      }
+    },
+    {
+      "category": "warmup-taser-added",
+      "kind": "recorded-passive",
+      "originalFile": "gsi_integration/GSI_20250820_183732.json",
+      "originalSha256": "fe39bed02c9e54e543b20d13edd2765edd13f525c473955efee16079a3b453d3",
+      "originalBytes": 2305,
+      "originalHadUtf8Bom": true,
+      "anonymizedFile": "rec-10-warmup-taser-added.json",
+      "anonymizedSha256": "e41f3a4941a546266887e29e8e75c950e69f2bb44918cacfc6b194bde05cedba",
+      "anonymizedBytes": 2287,
+      "notes": "warmup added.player.weapons.weapon_4=true with weapon_taser (weapon type omitted/None? inspect); previously.player.state.equip_value 4800->4400",
+      "summary": {
+        "topLevelSections": [
+          "provider",
+          "map",
+          "player",
+          "previously",
+          "added"
+        ],
+        "hasMap": true,
+        "map": {
+          "name": "de_mirage",
+          "mode": "casual",
+          "phase": "warmup",
+          "round": 0
+        },
+        "round": null,
+        "player": {
+          "steamid": "76561198000000001",
+          "name": "local_player",
+          "activity": "playing",
+          "team": "T",
+          "observerSlot": 17,
+          "hasState": true,
+          "hasMatchStats": true,
+          "hasWeapons": true,
+          "weaponNames": [
+            "weapon_knife_t",
+            "weapon_glock",
+            "weapon_ak47",
+            "weapon_smokegrenade",
+            "weapon_taser"
+          ],
+          "money": 6400,
+          "health": 59,
+          "equipValue": 4400
+        },
+        "hasAllPlayers": false,
+        "hasAuth": false,
+        "hasPreviously": true,
+        "previouslyKeys": [
+          "player"
+        ],
+        "previouslyBoolKeys": [],
+        "hasAdded": true,
+        "addedKeys": [
+          "player"
+        ],
+        "hasRoundWins": false,
+        "hasPhaseCountdowns": false,
+        "hasRootBomb": false
+      }
+    },
+    {
+      "category": "warmup-death-zero-weapons",
+      "kind": "recorded-passive",
+      "originalFile": "gsi_integration/GSI_20250820_183747.json",
+      "originalSha256": "e7547a8abcd6a0962bb9a0be9c3c0b80ead9b943e1e527ba9ad86ba17e4a7ee1",
+      "originalBytes": 2403,
+      "originalHadUtf8Bom": true,
+      "anonymizedFile": "rec-11-warmup-death-zero-weapons.json",
+      "anonymizedSha256": "f029a26329960c018cc7d479c772a3af2811d4ec81f4b88ff0c23b9e0d77c105",
+      "anonymizedBytes": 2385,
+      "notes": "warmup health 0 armor 0 deaths 1 round_kills 3 weapons {}",
+      "summary": {
+        "topLevelSections": [
+          "provider",
+          "map",
+          "player",
+          "previously"
+        ],
+        "hasMap": true,
+        "map": {
+          "name": "de_mirage",
+          "mode": "casual",
+          "phase": "warmup",
+          "round": 0
+        },
+        "round": null,
+        "player": {
+          "steamid": "76561198000000001",
+          "name": "local_player",
+          "activity": "playing",
+          "team": "T",
+          "observerSlot": 18,
+          "hasState": true,
+          "hasMatchStats": true,
+          "hasWeapons": true,
+          "weaponNames": [],
+          "money": 6400,
+          "health": 0,
+          "equipValue": 4400
+        },
+        "hasAllPlayers": false,
+        "hasAuth": false,
+        "hasPreviously": true,
+        "previouslyKeys": [
+          "player"
+        ],
+        "previouslyBoolKeys": [],
+        "hasAdded": false,
+        "addedKeys": null,
+        "hasRoundWins": false,
+        "hasPhaseCountdowns": false,
+        "hasRootBomb": false
+      }
+    },
+    {
+      "category": "menu-partial-map-removed-previous-state",
+      "kind": "recorded-passive",
+      "originalFile": "gsi_integration/GSI_20250820_183752.json",
+      "originalSha256": "84d63f6749c39cc13e48eb8b41425c46620e169f03b84eb8e316d4dd08ec2585",
+      "originalBytes": 802,
+      "originalHadUtf8Bom": true,
+      "anonymizedFile": "rec-12-menu-partial-map-removed-previous-state.json",
+      "anonymizedSha256": "32e060f7f1f04e9a876f208b01a5a0a525e7d37238db7d1d02c6f4e1967761e0",
+      "anonymizedBytes": 784,
+      "notes": "menu payload with map removed (previously.map=true) and previously.player full last state incl. weapons {}",
+      "summary": {
+        "topLevelSections": [
+          "provider",
+          "player",
+          "previously"
+        ],
+        "hasMap": false,
+        "map": null,
+        "round": null,
+        "player": {
+          "steamid": "76561198000000001",
+          "name": "local_player",
+          "activity": "menu",
+          "team": null,
+          "observerSlot": null,
+          "hasState": false,
+          "hasMatchStats": false,
+          "hasWeapons": false,
+          "weaponNames": [],
+          "money": null,
+          "health": null,
+          "equipValue": null
+        },
+        "hasAllPlayers": false,
+        "hasAuth": false,
+        "hasPreviously": true,
+        "previouslyKeys": [
+          "map",
+          "player"
+        ],
+        "previouslyBoolKeys": [
+          "map"
+        ],
+        "hasAdded": false,
+        "addedKeys": null,
+        "hasRoundWins": false,
+        "hasPhaseCountdowns": false,
+        "hasRootBomb": false
+      }
+    },
+    {
+      "category": "curated-bomb-planted-added-round",
+      "kind": "curated-derived-or-hand-authored",
+      "originalFile": "gsi_integration/live_bombplanted.json.bak",
+      "originalSha256": "7d82d949e14616f7b7eb00ada051b354a015ee5ea8f05c6bb80c88cd80b63434",
+      "originalBytes": 1813,
+      "originalHadUtf8Bom": true,
+      "anonymizedFile": "curated-01-bomb-planted-added-round.json",
+      "anonymizedSha256": "0252e6f6140780bad2a691fa6fc203617fe152af5ea467084da882de26fc143d",
+      "anonymizedBytes": 1795,
+      "notes": "hand-edited capture: round.phase=live, round.bomb=planted, added.round.bomb=true, previously weapon state swap; map.mode casual; player local",
+      "summary": {
+        "topLevelSections": [
+          "provider",
+          "map",
+          "round",
+          "player",
+          "added",
+          "previously"
+        ],
+        "hasMap": true,
+        "map": {
+          "name": "de_dust2",
+          "mode": "casual",
+          "phase": "live",
+          "round": 0
+        },
+        "round": {
+          "phase": "live",
+          "bomb": "planted"
+        },
+        "player": {
+          "steamid": "76561198000000001",
+          "name": "local_player",
+          "activity": "playing",
+          "team": "T",
+          "observerSlot": 16,
+          "hasState": true,
+          "hasMatchStats": true,
+          "hasWeapons": true,
+          "weaponNames": [
+            "weapon_knife_t",
+            "weapon_deagle"
+          ],
+          "money": 0,
+          "health": 68,
+          "equipValue": 2000
+        },
+        "hasAllPlayers": false,
+        "hasAuth": false,
+        "hasPreviously": true,
+        "previouslyKeys": [
+          "player"
+        ],
+        "previouslyBoolKeys": [],
+        "hasAdded": true,
+        "addedKeys": [
+          "round"
+        ],
+        "hasRoundWins": false,
+        "hasPhaseCountdowns": false,
+        "hasRootBomb": false
+      }
+    },
+    {
+      "category": "curated-god-gsi-bomb-and-winner",
+      "kind": "curated-derived-or-hand-authored",
+      "originalFile": "gsi_integration/god_gsi.json",
+      "originalSha256": "5a1e3c4489dd59cc89aab19853eda13dd5750d66572978f18259c0e2af1d6308",
+      "originalBytes": 1785,
+      "originalHadUtf8Bom": false,
+      "anonymizedFile": "curated-02-bomb-planted-and-win-team.json",
+      "anonymizedSha256": "d5979b3d5f67e5ae27a52fd891463b301bdf3190b439d1911c94516e3fe3940f",
+      "anonymizedBytes": 1770,
+      "notes": "hand-edited/annotated: round.phase=live with bomb=planted and win_team=T simultaneously; added.round.bomb=true; previously.contains map/round booleans; no weapons block",
+      "summary": {
+        "topLevelSections": [
+          "provider",
+          "map",
+          "round",
+          "player",
+          "added",
+          "previously"
+        ],
+        "hasMap": true,
+        "map": {
+          "name": "de_dust2",
+          "mode": "competitive",
+          "phase": "live",
+          "round": 0
+        },
+        "round": {
+          "phase": "live",
+          "bomb": "planted",
+          "win_team": "T"
+        },
+        "player": {
+          "steamid": "76561198000000001",
+          "name": "local_player",
+          "activity": "playing",
+          "team": "T",
+          "observerSlot": 17,
+          "hasState": true,
+          "hasMatchStats": true,
+          "hasWeapons": false,
+          "weaponNames": [],
+          "money": 6400,
+          "health": 59,
+          "equipValue": 4400
+        },
+        "hasAllPlayers": false,
+        "hasAuth": false,
+        "hasPreviously": true,
+        "previouslyKeys": [
+          "map",
+          "round",
+          "player"
+        ],
+        "previouslyBoolKeys": [
+          "map",
+          "round"
+        ],
+        "hasAdded": true,
+        "addedKeys": [
+          "round"
+        ],
+        "hasRoundWins": false,
+        "hasPhaseCountdowns": false,
+        "hasRootBomb": false
+      }
+    },
+    {
+      "category": "curated-freezetime-warmup-previous",
+      "kind": "curated-derived-or-hand-authored",
+      "originalFile": "gsi_integration/phase_round_live_freezetime.json.bak",
+      "originalSha256": "197f64d357a78d6994d7acabd0cc47fd96be9ac5c0cb3abd47ddee5bd13254a3",
+      "originalBytes": 2604,
+      "originalHadUtf8Bom": true,
+      "anonymizedFile": "curated-03-freezetime-warmup-previous.json",
+      "anonymizedSha256": "0cdb63738f90c2ccb56bb04b2445e5a4d44b6ac20103d118a6226ca621fb4847",
+      "anonymizedBytes": 2586,
+      "notes": "hand-edited: round.phase=freezetime, previously.map.phase=warmup, added.player weapons ammo fields; player dead->alive state delta; no bomb",
+      "summary": {
+        "topLevelSections": [
+          "provider",
+          "map",
+          "round",
+          "player",
+          "previously",
+          "added"
+        ],
+        "hasMap": true,
+        "map": {
+          "name": "de_mirage",
+          "mode": "casual",
+          "phase": "live",
+          "round": 0
+        },
+        "round": {
+          "phase": "freezetime"
+        },
+        "player": {
+          "steamid": "76561198000000001",
+          "name": "local_player",
+          "activity": "playing",
+          "team": "T",
+          "observerSlot": 15,
+          "hasState": true,
+          "hasMatchStats": true,
+          "hasWeapons": true,
+          "weaponNames": [
+            "weapon_knife_t",
+            "weapon_glock"
+          ],
+          "money": 1000,
+          "health": 100,
+          "equipValue": 1200
+        },
+        "hasAllPlayers": false,
+        "hasAuth": false,
+        "hasPreviously": true,
+        "previouslyKeys": [
+          "map",
+          "player"
+        ],
+        "previouslyBoolKeys": [],
+        "hasAdded": true,
+        "addedKeys": [
+          "player"
+        ],
+        "hasRoundWins": false,
+        "hasPhaseCountdowns": false,
+        "hasRootBomb": false
+      }
+    },
+    {
+      "category": "curated-round-over-player-switch",
+      "kind": "curated-derived-or-hand-authored",
+      "originalFile": "gsi_integration/over_winner.json.bak",
+      "originalSha256": "c9901ebc6c2cfacfc2294e8702dabf9fda854604ab67aee585e31afbb68d8525",
+      "originalBytes": 2215,
+      "originalHadUtf8Bom": true,
+      "anonymizedFile": "curated-04-round-over-player-switch.json",
+      "anonymizedSha256": "6ad825af96b09029896a0d240be2169587dd0cbc6a8e35b85b1779eced9a06c2",
+      "anonymizedBytes": 2195,
+      "notes": "hand-edited: round.phase=over win_team=T; player block is different SteamID/name than provider style; previously.player is another player (old identity), added weapons/xpoverload; casual round 1",
+      "summary": {
+        "topLevelSections": [
+          "provider",
+          "map",
+          "round",
+          "player",
+          "previously",
+          "added"
+        ],
+        "hasMap": true,
+        "map": {
+          "name": "de_dust2",
+          "mode": "casual",
+          "phase": "live",
+          "round": 1
+        },
+        "round": {
+          "phase": "over",
+          "win_team": "T"
+        },
+        "player": {
+          "steamid": "76561198000000003",
+          "name": "player_3",
+          "activity": "playing",
+          "team": "T",
+          "observerSlot": 14,
+          "hasState": true,
+          "hasMatchStats": true,
+          "hasWeapons": true,
+          "weaponNames": [
+            "weapon_knife_t",
+            "weapon_deagle"
+          ],
+          "money": 3650,
+          "health": 84,
+          "equipValue": 1700
+        },
+        "hasAllPlayers": false,
+        "hasAuth": false,
+        "hasPreviously": true,
+        "previouslyKeys": [
+          "player"
+        ],
+        "previouslyBoolKeys": [],
+        "hasAdded": true,
+        "addedKeys": [
+          "player"
+        ],
+        "hasRoundWins": false,
+        "hasPhaseCountdowns": false,
+        "hasRootBomb": false
+      }
+    },
+    {
+      "category": "curated-round-over-no-player",
+      "kind": "curated-derived-or-hand-authored",
+      "originalFile": "gsi_integration/over_winner.json",
+      "originalSha256": "14acc0f0c4e2d249b9f2e8bc6392c1a148d3e7afcbd00583a5c76a2694082060",
+      "originalBytes": 661,
+      "originalHadUtf8Bom": true,
+      "anonymizedFile": "curated-05-round-over-no-player.json",
+      "anonymizedSha256": "17eab4cde812c7e865cf5d05f080f1b6046565b04c995c9624406970eed4b61d",
+      "anonymizedBytes": 638,
+      "notes": "hand-authored minimal payload: provider+map+round only (no player block); over win_team=T; casual de_dust2 round 1",
+      "summary": {
+        "topLevelSections": [
+          "provider",
+          "map",
+          "round"
+        ],
+        "hasMap": true,
+        "map": {
+          "name": "de_dust2",
+          "mode": "casual",
+          "phase": "live",
+          "round": 1
+        },
+        "round": {
+          "phase": "over",
+          "win_team": "T"
+        },
+        "player": null,
+        "hasAllPlayers": false,
+        "hasAuth": false,
+        "hasPreviously": false,
+        "previouslyKeys": null,
+        "previouslyBoolKeys": [],
+        "hasAdded": false,
+        "addedKeys": null,
+        "hasRoundWins": false,
+        "hasPhaseCountdowns": false,
+        "hasRootBomb": false
+      }
+    },
+    {
+      "category": "curated-live-no-player",
+      "kind": "curated-derived-or-hand-authored",
+      "originalFile": "gsi_integration/example_live.json",
+      "originalSha256": "67b2de3b40afe464bb2ec50c0973f9ce501bbf16f913d2a322d0ccf89d320d56",
+      "originalBytes": 639,
+      "originalHadUtf8Bom": true,
+      "anonymizedFile": "curated-06-live-no-player.json",
+      "anonymizedSha256": "10ad0c58c235ecccba30bb9d1c17f230ec23686b6948a4615027d13325bf174d",
+      "anonymizedBytes": 617,
+      "notes": "hand-authored minimal payload: provider+map+round live only; no player block; casual round 9",
+      "summary": {
+        "topLevelSections": [
+          "provider",
+          "map",
+          "round"
+        ],
+        "hasMap": true,
+        "map": {
+          "name": "de_dust2",
+          "mode": "casual",
+          "phase": "live",
+          "round": 9
+        },
+        "round": {
+          "phase": "live"
+        },
+        "player": null,
+        "hasAllPlayers": false,
+        "hasAuth": false,
+        "hasPreviously": false,
+        "previouslyKeys": null,
+        "previouslyBoolKeys": [],
+        "hasAdded": false,
+        "addedKeys": null,
+        "hasRoundWins": false,
+        "hasPhaseCountdowns": false,
+        "hasRootBomb": false
+      }
+    }
+  ],
+  "allSourceFilesExamined": [
+    {
+      "file": "gsi_integration/CS2GSIDataLogger.csproj",
+      "sha256": "d24b64c3db1b635fe713cdb88052db62b3aa73d1a2fbd1756c90138638e32a97",
+      "bytes": 295,
+      "role": "tool-source-or-doc",
+      "copied": false
+    },
+    {
+      "file": "gsi_integration/GEMINI.md",
+      "sha256": "459614126f187d3974f9258f66b952245294dd6d07d5cbded488d4025b4d86fa",
+      "bytes": 2513,
+      "role": "tool-source-or-doc",
+      "copied": false
+    },
+    {
+      "file": "gsi_integration/GSI_20250820_183056.json",
+      "sha256": "781e830a2e0c5eb9fecd5e152445c0c13b8bff361af72e470a2150844ea604d2",
+      "bytes": 1944,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "valid-json",
+      "jsonError": null,
+      "copiedAs": "rec-01-round-over-spectating-other.json"
+    },
+    {
+      "file": "gsi_integration/GSI_20250820_183101.json",
+      "sha256": "6acaeb5bf93c1b94c4a40675cfb80bd837ac8242e8c605e48c19eaf35487d950",
+      "bytes": 2348,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "valid-json",
+      "jsonError": null,
+      "copiedAs": "rec-02-freezetime-local-added-weapon.json"
+    },
+    {
+      "file": "gsi_integration/GSI_20250820_183106.json",
+      "sha256": "a4e92d0de30b7e239ad741f8dde0ccccb9c834737796310c19c860542b866cb9",
+      "bytes": 1340,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "valid-json",
+      "jsonError": null,
+      "copiedAs": "rec-03-live-unchanged-weapons-delta.json"
+    },
+    {
+      "file": "gsi_integration/GSI_20250820_183111.json",
+      "sha256": "3c6b9674da19be3ec45eb9e7c4ade4b7eff1d530eb665d6b63a3bfa8c9003b53",
+      "bytes": 2201,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "valid-json",
+      "jsonError": null,
+      "copiedAs": "rec-04-live-observer-slot-change.json"
+    },
+    {
+      "file": "gsi_integration/GSI_20250820_183251.json",
+      "sha256": "c8603684cbbdbe7a88295109daa1a4c0874985928ea4739e5430d53b6f65a744",
+      "bytes": 1228,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "valid-json",
+      "jsonError": null,
+      "copiedAs": "rec-05-live-menu-activity-dead-zeroed.json"
+    },
+    {
+      "file": "gsi_integration/GSI_20250820_183256.json",
+      "sha256": "097f4e23e17ee4f6127e5abc3b78ff21b6c45bd07df90f16bc08f9279f6aa46c",
+      "bytes": 818,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "valid-json",
+      "jsonError": null,
+      "copiedAs": "rec-06-menu-partial-sections-removed.json"
+    },
+    {
+      "file": "gsi_integration/GSI_20250820_183702.json",
+      "sha256": "36f090fa4effbddbc487fc694ba2ac6a40c58b552bcf494cd2d2d1b85774c5dc",
+      "bytes": 2469,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "valid-json",
+      "jsonError": null,
+      "copiedAs": "rec-07-warmup-local-full-weapons.json"
+    },
+    {
+      "file": "gsi_integration/GSI_20250820_183707.json",
+      "sha256": "fb5771f0355d519c4083c65675086685caa30c112c1d5708c959f2825050fca1",
+      "bytes": 2344,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "valid-json",
+      "jsonError": null,
+      "copiedAs": null
+    },
+    {
+      "file": "gsi_integration/GSI_20250820_183712.json",
+      "sha256": "3787450e15c5b4499918f5c046a4584bffe23a8c818d6d0fc76418be5946b6fc",
+      "bytes": 2403,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "valid-json",
+      "jsonError": null,
+      "copiedAs": null
+    },
+    {
+      "file": "gsi_integration/GSI_20250820_183717.json",
+      "sha256": "39fa019169dd96c3c0be8ef9d0d74d855bcdc62f88247d68ab72a243efdded1e",
+      "bytes": 2494,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "valid-json",
+      "jsonError": null,
+      "copiedAs": "rec-08-warmup-health-armor-change.json"
+    },
+    {
+      "file": "gsi_integration/GSI_20250820_183722.json",
+      "sha256": "720dadad79aa72ad9d2b7f07245918a61c8cfb9565845e0f29c298202be59ead",
+      "bytes": 2163,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "valid-json",
+      "jsonError": null,
+      "copiedAs": null
+    },
+    {
+      "file": "gsi_integration/GSI_20250820_183727.json",
+      "sha256": "da548ca96d7de5b02f0b6c177b2f27d3955837512386969c486014830c9f332b",
+      "bytes": 2238,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "valid-json",
+      "jsonError": null,
+      "copiedAs": "rec-09-warmup-utility-used-weapons-shrink.json"
+    },
+    {
+      "file": "gsi_integration/GSI_20250820_183732.json",
+      "sha256": "fe39bed02c9e54e543b20d13edd2765edd13f525c473955efee16079a3b453d3",
+      "bytes": 2305,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "valid-json",
+      "jsonError": null,
+      "copiedAs": "rec-10-warmup-taser-added.json"
+    },
+    {
+      "file": "gsi_integration/GSI_20250820_183737.json",
+      "sha256": "3a673064acdce916381713cac7fe4a2db5368d0b57187b54d7cdafc7ffa86426",
+      "bytes": 2277,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "valid-json",
+      "jsonError": null,
+      "copiedAs": null
+    },
+    {
+      "file": "gsi_integration/GSI_20250820_183742.json",
+      "sha256": "9ccc62b22a47bfb10e276e36d541e584e84e16a9120ff85e90997d73423dbfeb",
+      "bytes": 2186,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "valid-json",
+      "jsonError": null,
+      "copiedAs": null
+    },
+    {
+      "file": "gsi_integration/GSI_20250820_183747.json",
+      "sha256": "e7547a8abcd6a0962bb9a0be9c3c0b80ead9b943e1e527ba9ad86ba17e4a7ee1",
+      "bytes": 2403,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "valid-json",
+      "jsonError": null,
+      "copiedAs": "rec-11-warmup-death-zero-weapons.json"
+    },
+    {
+      "file": "gsi_integration/GSI_20250820_183752.json",
+      "sha256": "84d63f6749c39cc13e48eb8b41425c46620e169f03b84eb8e316d4dd08ec2585",
+      "bytes": 802,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "valid-json",
+      "jsonError": null,
+      "copiedAs": "rec-12-menu-partial-map-removed-previous-state.json"
+    },
+    {
+      "file": "gsi_integration/GSI_payload_live_bombplanted.json",
+      "sha256": "69429bc8bb7260f7c1d25bdeeebeca1a4efc5ec58a78ea4b49f61e0ade94ba4c",
+      "bytes": 3261,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "invalid-json",
+      "jsonError": "Expecting ',' delimiter: line 2 column 3 (char 277)",
+      "copiedAs": null
+    },
+    {
+      "file": "gsi_integration/IMPLEMENTATION_SUMMARY.md",
+      "sha256": "684adb103fac86e2a1588e9abbcbc1bfc9e892090fde8636c0ccd4d66fffd649",
+      "bytes": 11379,
+      "role": "tool-source-or-doc",
+      "copied": false
+    },
+    {
+      "file": "gsi_integration/Program.cs",
+      "sha256": "6b766d338c68ea21cdb50477e8ccbc65840e818c07ff6a698f8beef98c07742c",
+      "bytes": 23528,
+      "role": "tool-source-or-doc",
+      "copied": false
+    },
+    {
+      "file": "gsi_integration/Program.cs.bak",
+      "sha256": "bd530b558501894bc272595d452579465616c6335d9f4f0bd9eb1a7ef1222176",
+      "bytes": 103,
+      "role": "tool-source-or-doc",
+      "copied": false
+    },
+    {
+      "file": "gsi_integration/README.md",
+      "sha256": "5d95c67b9a7dd1ccd44515424243bba7c8c144777f151d96ada2655423b9e3d4",
+      "bytes": 6176,
+      "role": "tool-source-or-doc",
+      "copied": false
+    },
+    {
+      "file": "gsi_integration/authorative_gsi.json",
+      "sha256": "d8f473045b39dda4c4662c280a93213955c13e51729c28f6bc4055316d3ecfdd",
+      "bytes": 4006,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "invalid-json",
+      "jsonError": "Expecting ',' delimiter: line 33 column 2 (char 1302)",
+      "copiedAs": null
+    },
+    {
+      "file": "gsi_integration/commented_GSI_payload - safetycopy.json",
+      "sha256": "8062cad29ae41b3dba6e54e2f6b887a485c96d0da72f6f9ce5e08caf5b41156d",
+      "bytes": 3573,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "invalid-json",
+      "jsonError": "Expecting ',' delimiter: line 2 column 3 (char 277)",
+      "copiedAs": null
+    },
+    {
+      "file": "gsi_integration/commented_GSI_payload.json",
+      "sha256": "8062cad29ae41b3dba6e54e2f6b887a485c96d0da72f6f9ce5e08caf5b41156d",
+      "bytes": 3573,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "invalid-json",
+      "jsonError": "Expecting ',' delimiter: line 2 column 3 (char 277)",
+      "copiedAs": null
+    },
+    {
+      "file": "gsi_integration/example_live.json",
+      "sha256": "67b2de3b40afe464bb2ec50c0973f9ce501bbf16f913d2a322d0ccf89d320d56",
+      "bytes": 639,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "valid-json",
+      "jsonError": null,
+      "copiedAs": "curated-06-live-no-player.json"
+    },
+    {
+      "file": "gsi_integration/gamestate_integration_testlogger.cfg",
+      "sha256": "528df3c107a0a20dc061016e79f2e0d91e9a2e069938508428d3b55d14b66a39",
+      "bytes": 449,
+      "role": "tool-source-or-doc",
+      "copied": false
+    },
+    {
+      "file": "gsi_integration/god_gsi.json",
+      "sha256": "5a1e3c4489dd59cc89aab19853eda13dd5750d66572978f18259c0e2af1d6308",
+      "bytes": 1785,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "valid-json",
+      "jsonError": null,
+      "copiedAs": "curated-02-bomb-planted-and-win-team.json"
+    },
+    {
+      "file": "gsi_integration/hasprevious.json",
+      "sha256": "a4e92d0de30b7e239ad741f8dde0ccccb9c834737796310c19c860542b866cb9",
+      "bytes": 1340,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "valid-json",
+      "jsonError": null,
+      "copiedAs": null
+    },
+    {
+      "file": "gsi_integration/live_bombplanted..json",
+      "sha256": "775b40666413ff6154b11920c820998f0bf8b6c9a57bf9bfe0e383d8e7ba56a9",
+      "bytes": 1225,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "invalid-json",
+      "jsonError": "Illegal trailing comma before end of object: line 56 column 6 (char 1157)",
+      "copiedAs": null
+    },
+    {
+      "file": "gsi_integration/live_bombplanted.json.bak",
+      "sha256": "7d82d949e14616f7b7eb00ada051b354a015ee5ea8f05c6bb80c88cd80b63434",
+      "bytes": 1813,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "valid-json",
+      "jsonError": null,
+      "copiedAs": "curated-01-bomb-planted-added-round.json"
+    },
+    {
+      "file": "gsi_integration/over_winner.json",
+      "sha256": "14acc0f0c4e2d249b9f2e8bc6392c1a148d3e7afcbd00583a5c76a2694082060",
+      "bytes": 661,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "valid-json",
+      "jsonError": null,
+      "copiedAs": "curated-05-round-over-no-player.json"
+    },
+    {
+      "file": "gsi_integration/over_winner.json.bak",
+      "sha256": "c9901ebc6c2cfacfc2294e8702dabf9fda854604ab67aee585e31afbb68d8525",
+      "bytes": 2215,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "valid-json",
+      "jsonError": null,
+      "copiedAs": "curated-04-round-over-player-switch.json"
+    },
+    {
+      "file": "gsi_integration/over_winner.txt.bak",
+      "sha256": "e6239d7c4ce8a2a010ab8412954b3473e0ff6b84e6ac3c35c37d1675051bf26a",
+      "bytes": 942,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "invalid-json",
+      "jsonError": "Expecting ',' delimiter: line 47 column 1 (char 939)",
+      "copiedAs": null
+    },
+    {
+      "file": "gsi_integration/phase_round_live_freezetime.json",
+      "sha256": "537882417a8c0241302f160f4e306649d184bdca73420108f8170092143618b6",
+      "bytes": 648,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "valid-json",
+      "jsonError": null,
+      "copiedAs": null
+    },
+    {
+      "file": "gsi_integration/phase_round_live_freezetime.json.bak",
+      "sha256": "197f64d357a78d6994d7acabd0cc47fd96be9ac5c0cb3abd47ddee5bd13254a3",
+      "bytes": 2604,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "valid-json",
+      "jsonError": null,
+      "copiedAs": "curated-03-freezetime-warmup-previous.json"
+    },
+    {
+      "file": "gsi_integration/phase_round_live_freezetime.txt.bak",
+      "sha256": "09ae7402ee1959b124957f2787f220d5f6a7544fe6230be3b92c58ceb606c9e0",
+      "bytes": 1050,
+      "role": "gsi-fixture-or-snapshot",
+      "jsonStatus": "invalid-json",
+      "jsonError": "Illegal trailing comma before end of object: line 43 column 6 (char 903)",
+      "copiedAs": null
+    }
+  ]
+}

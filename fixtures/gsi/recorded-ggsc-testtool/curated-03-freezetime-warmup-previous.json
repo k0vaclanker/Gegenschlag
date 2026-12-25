@@ -1,0 +1,124 @@
+{
+  "provider": {
+    "name": "local_player",
+    "appid": 730,
+    "version": 14096,
+    "steamid": "76561198000000001",
+    "timestamp": 1755705186
+  },
+  "map": {
+    "mode": "casual",
+    "name": "de_mirage",
+    "phase": "live",
+    "round": 0,
+    "team_ct": {
+      "score": 0,
+      "consecutive_round_losses": 0,
+      "timeouts_remaining": 1,
+      "matches_won_this_series": 0
+    },
+    "team_t": {
+      "score": 0,
+      "consecutive_round_losses": 0,
+      "timeouts_remaining": 1,
+      "matches_won_this_series": 0
+    },
+    "num_matches_to_win_series": 0
+  },
+  "round": {
+    "phase": "freezetime"
+  },
+  "player": {
+    "steamid": "76561198000000001",
+    "name": "local_player",
+    "observer_slot": 15,
+    "team": "T",
+    "activity": "playing",
+    "match_stats": {
+      "kills": 0,
+      "assists": 0,
+      "deaths": 0,
+      "mvps": 0,
+      "score": 0
+    },
+    "state": {
+      "health": 100,
+      "armor": 100,
+      "helmet": true,
+      "flashed": 0,
+      "smoked": 0,
+      "burning": 0,
+      "money": 1000,
+      "round_kills": 0,
+      "round_killhs": 0,
+      "equip_value": 1200
+    },
+    "weapons": {
+      "weapon_0": {
+        "name": "weapon_knife_t",
+        "paintkit": "default",
+        "type": "Knife",
+        "state": "holstered"
+      },
+      "weapon_1": {
+        "name": "weapon_glock",
+        "paintkit": "default",
+        "type": "Pistol",
+        "ammo_clip": 20,
+        "ammo_clip_max": 20,
+        "ammo_reserve": 120,
+        "state": "active"
+      }
+    }
+  },
+  "previously": {
+    "map": {
+      "phase": "warmup"
+    },
+    "player": {
+      "match_stats": {
+        "deaths": 1
+      },
+      "state": {
+        "health": 94,
+        "armor": 96,
+        "money": 6800,
+        "equip_value": 6450
+      },
+      "weapons": {
+        "weapon_1": {
+          "name": "weapon_smokegrenade",
+          "type": "Grenade",
+          "ammo_reserve": 1,
+          "state": "holstered"
+        },
+        "weapon_2": {
+          "name": "weapon_flashbang",
+          "paintkit": "default",
+          "type": "Grenade",
+          "ammo_reserve": 1,
+          "state": "holstered"
+        },
+        "weapon_3": {
+          "name": "weapon_awp",
+          "paintkit": "am_awp_pawpaw",
+          "type": "SniperRifle",
+          "ammo_clip": 3,
+          "ammo_clip_max": 5,
+          "ammo_reserve": 30,
+          "state": "active"
+        }
+      }
+    }
+  },
+  "added": {
+    "player": {
+      "weapons": {
+        "weapon_1": {
+          "ammo_clip": true,
+          "ammo_clip_max": true
+        }
+      }
+    }
+  }
+}

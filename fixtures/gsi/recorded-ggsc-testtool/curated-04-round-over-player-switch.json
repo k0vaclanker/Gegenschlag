@@ -1,0 +1,109 @@
+{
+  "provider": {
+    "name": "local_player",
+    "appid": 730,
+    "version": 14096,
+    "steamid": "76561198000000001",
+    "timestamp": 1755705778
+  },
+  "map": {
+    "mode": "casual",
+    "name": "de_dust2",
+    "phase": "live",
+    "round": 1,
+    "team_ct": {
+      "score": 0,
+      "consecutive_round_losses": 1,
+      "timeouts_remaining": 1,
+      "matches_won_this_series": 0
+    },
+    "team_t": {
+      "score": 1,
+      "consecutive_round_losses": 0,
+      "timeouts_remaining": 1,
+      "matches_won_this_series": 0
+    },
+    "num_matches_to_win_series": 0
+  },
+  "round": {
+    "phase": "over",
+    "win_team": "T"
+  },
+  "player": {
+    "steamid": "76561198000000003",
+    "name": "player_3",
+    "xpoverload": 1,
+    "observer_slot": 14,
+    "team": "T",
+    "activity": "playing",
+    "match_stats": {
+      "kills": 3,
+      "assists": 1,
+      "deaths": 0,
+      "mvps": 1,
+      "score": 9
+    },
+    "state": {
+      "health": 84,
+      "armor": 93,
+      "helmet": true,
+      "flashed": 0,
+      "smoked": 0,
+      "burning": 0,
+      "money": 3650,
+      "round_kills": 3,
+      "round_killhs": 0,
+      "equip_value": 1700
+    },
+    "weapons": {
+      "weapon_0": {
+        "name": "weapon_knife_t",
+        "paintkit": "default",
+        "type": "Knife",
+        "state": "holstered"
+      },
+      "weapon_1": {
+        "name": "weapon_deagle",
+        "paintkit": "ht_earth_fans",
+        "type": "Pistol",
+        "ammo_clip": 5,
+        "ammo_clip_max": 7,
+        "ammo_reserve": 28,
+        "state": "reloading"
+      }
+    }
+  },
+  "previously": {
+    "player": {
+      "steamid": "76561198000000004",
+      "name": "player_4",
+      "observer_slot": 1,
+      "team": "CT",
+      "match_stats": {
+        "kills": 2,
+        "assists": 0,
+        "deaths": 1,
+        "mvps": 0,
+        "score": 5
+      },
+      "state": {
+        "health": 0,
+        "armor": 0,
+        "helmet": false,
+        "money": 3000,
+        "round_kills": 2,
+        "round_killhs": 1,
+        "equip_value": 2100
+      }
+    }
+  },
+  "added": {
+    "player": {
+      "weapons": {
+        "weapon_0": true,
+        "weapon_1": true
+      },
+      "xpoverload": true
+    }
+  }
+}

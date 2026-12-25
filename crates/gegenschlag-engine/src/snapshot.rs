@@ -129,6 +129,46 @@ pub struct MatchStatsValue {
     pub score: i32,
 }
 
+/// Separate observation of the spectated player block (`player.steamid !=
+/// provider.steamid`). The spectated player can be a teammate or an enemy
+/// depending on the spectator camera; it is never merged into local facts.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SpectatedPlayerSnapshot {
+    /// SteamID of the spectated player.
+    pub steam_id: Tracked<Option<String>>,
+    /// Display name.
+    pub name: Tracked<Option<String>>,
+    /// Side.
+    pub side: Tracked<Option<Side>>,
+    /// Activity label.
+    pub activity: Tracked<Option<String>>,
+    /// Observer slot.
+    pub observer_slot: Tracked<Option<u32>>,
+    /// Alive state.
+    pub alive: Tracked<Option<bool>>,
+    /// Health.
+    pub health: Tracked<Option<i32>>,
+    /// Armor.
+    pub armor: Tracked<Option<i32>>,
+    /// Helmet.
+    pub helmet: Tracked<Option<bool>>,
+    /// Defuse kit.
+    pub defuse_kit: Tracked<Option<bool>>,
+    /// Money.
+    pub money: Tracked<Option<i32>>,
+    /// Equipment value.
+    pub equipment_value: Tracked<Option<i32>>,
+    /// Round kills.
+    pub round_kills: Tracked<Option<i32>>,
+    /// Round headshot kills.
+    pub round_headshot_kills: Tracked<Option<i32>>,
+    /// Match stats.
+    pub match_stats: Tracked<Option<MatchStatsValue>>,
+    /// Weapons.
+    pub weapons: Tracked<Option<Vec<WeaponSummary>>>,
+}
+
 /// Local player snapshot.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -171,6 +211,15 @@ pub struct SnapshotLocalPlayer {
     /// Actual observed loadout vs affordability classification (slice 2).
     #[serde(default)]
     pub loadout: Option<LoadoutClassification>,
+    /// Player activity (`playing`/`menu`/...) when observed (additive, recorded fixtures).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activity: Option<Tracked<Option<String>>>,
+    /// Observer slot when observed (additive, recorded fixtures; casual slots can exceed 9).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observer_slot: Option<Tracked<Option<u32>>>,
+    /// Current spectated player block when `watching` is true (additive, recorded fixtures).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spectated: Option<SpectatedPlayerSnapshot>,
 }
 
 /// Team player entry.
@@ -729,6 +778,92 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
     let local_actual_tag = loadout_tag_tracked(&local_loadout, true);
     let local_affordability_tag = loadout_tag_tracked(&local_loadout, false);
 
+    let local_activity = obs.and_then(|o| o.activity.clone()).map(|activity| {
+        let mut tracked = Tracked::gsi(activity.clone());
+        if activity == "menu" {
+            tracked = tracked.with_assumption(
+                "player.activity=menu (scoreboard/overlay or left match); local state fields may be stale or zeroed",
+            );
+        }
+        tracked
+    });
+    let local_observer_slot = obs.and_then(|o| o.observer_slot).map(Tracked::gsi);
+    let spectated = if tracker.watching {
+        tracker.spectated_observation.as_ref().map(|sp| {
+            let match_stats = sp.match_stats.as_ref().map(|stats| MatchStatsValue {
+                kills: stats.kills,
+                assists: stats.assists,
+                deaths: stats.deaths,
+                mvps: stats.mvps,
+                score: stats.score,
+            });
+            SpectatedPlayerSnapshot {
+                steam_id: match &sp.steam_id {
+                    Some(v) => Tracked::gsi(v.clone()),
+                    None => Tracked::unknown(),
+                },
+                name: match &sp.name {
+                    Some(v) => Tracked::gsi(v.clone()),
+                    None => Tracked::unknown(),
+                },
+                side: match sp.side {
+                    Some(v) => Tracked::gsi(v),
+                    None => Tracked::unknown(),
+                },
+                activity: match &sp.activity {
+                    Some(v) => Tracked::gsi(v.clone()),
+                    None => Tracked::unknown(),
+                },
+                observer_slot: match sp.observer_slot {
+                    Some(v) => Tracked::gsi(v),
+                    None => Tracked::unknown(),
+                },
+                alive: match sp.alive {
+                    Some(v) => Tracked::gsi(v),
+                    None => Tracked::unknown(),
+                },
+                health: match sp.health {
+                    Some(v) => Tracked::gsi(v),
+                    None => Tracked::unknown(),
+                },
+                armor: match sp.armor {
+                    Some(v) => Tracked::gsi(v),
+                    None => Tracked::unknown(),
+                },
+                helmet: match sp.helmet {
+                    Some(v) => Tracked::gsi(v),
+                    None => Tracked::unknown(),
+                },
+                defuse_kit: match sp.defuse_kit {
+                    Some(v) => Tracked::gsi(v),
+                    None => Tracked::unknown(),
+                },
+                money: match sp.money {
+                    Some(v) => Tracked::gsi(v),
+                    None => Tracked::unknown(),
+                },
+                equipment_value: match sp.equipment_value {
+                    Some(v) => Tracked::gsi(v),
+                    None => Tracked::unknown(),
+                },
+                round_kills: match sp.round_kills {
+                    Some(v) => Tracked::gsi(v),
+                    None => Tracked::unknown(),
+                },
+                round_headshot_kills: match sp.round_headshot_kills {
+                    Some(v) => Tracked::gsi(v),
+                    None => Tracked::unknown(),
+                },
+                match_stats: match match_stats {
+                    Some(stats) => Tracked::gsi(stats),
+                    None => Tracked::unknown(),
+                },
+                weapons: Tracked::gsi(summarize_weapons(&sp.weapons)),
+            }
+        })
+    } else {
+        None
+    };
     let local_player = SnapshotLocalPlayer {
         steam_id: local_steam_id.clone(),
         name: name.clone(),
@@ -748,6 +883,9 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
         buy_tag: local_buy_tag.clone(),
         notes: local_notes.clone(),
         loadout: Some(local_loadout.clone()),
+        activity: local_activity,
+        observer_slot: local_observer_slot,
+        spectated,
     };
 
     // ---------------- Match context ----------------
@@ -1923,5 +2061,59 @@ mod tests {
         let _ = EnemyTeamOverride::default();
         assert_eq!(estimates.buy_tag.value, None);
         assert_eq!(estimates.average_money.value, None);
+    }
+
+    #[test]
+    fn recorded_fixtures_surface_activity_observer_slot_and_spectated_player() {
+        let read = |name: &str| {
+            let path = format!(
+                "{}/../../fixtures/gsi/recorded-ggsc-testtool/{name}",
+                env!("CARGO_MANIFEST_DIR")
+            );
+            let text = std::fs::read_to_string(path).unwrap();
+            let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+            let state: GameState = serde_json::from_str(&text).unwrap();
+            (state, value)
+        };
+        let empty = serde_json::json!({});
+
+        let (state, raw) = read("rec-01-round-over-spectating-other.json");
+        let mut tracker = LiveTracker::new();
+        tracker.apply(&state, &raw);
+        let snapshot = build(&tracker, &empty, 1, 1_755_707_452_000);
+        assert_eq!(snapshot.local_player.watching.value, Some(true));
+        assert!(snapshot.local_player.activity.is_none());
+        let spectated = snapshot.local_player.spectated.as_ref().unwrap();
+        assert_eq!(spectated.name.value.as_deref(), Some("spectated_player"));
+        assert_eq!(spectated.money.value, Some(3100));
+        assert_eq!(spectated.equipment_value.value, Some(6350));
+        assert_eq!(spectated.observer_slot.value, Some(1));
+
+        let (state, raw) = read("rec-02-freezetime-local-added-weapon.json");
+        tracker.apply(&state, &raw);
+        let snapshot = build(&tracker, &empty, 2, 1_755_707_460_000);
+        assert_eq!(snapshot.local_player.watching.value, Some(false));
+        assert!(snapshot.local_player.spectated.is_none());
+        let activity = snapshot.local_player.activity.as_ref().unwrap();
+        assert_eq!(activity.value.as_deref(), Some("playing"));
+        assert_eq!(activity.source, Source::Gsi);
+        assert_eq!(
+            snapshot.local_player.observer_slot.as_ref().unwrap().value,
+            Some(18)
+        );
+        assert_eq!(snapshot.local_player.money.value, Some(200));
+
+        let (state, raw) = read("rec-05-live-menu-activity-dead-zeroed.json");
+        tracker.apply(&state, &raw);
+        let snapshot = build(&tracker, &empty, 3, 1_755_707_570_000);
+        let activity = snapshot.local_player.activity.as_ref().unwrap();
+        assert_eq!(activity.value.as_deref(), Some("menu"));
+        assert!(activity
+            .assumptions
+            .iter()
+            .any(|a| a.contains("player.activity=menu")));
+        assert_eq!(snapshot.r#match.round.value, Some(9));
+        assert_eq!(snapshot.r#match.bomb.value, None);
+        assert_eq!(snapshot.r#match.win_team.value, None);
     }
 }

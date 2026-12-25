@@ -1,0 +1,109 @@
+{
+  "provider": {
+    "name": "local_player",
+    "appid": 730,
+    "version": 14096,
+    "steamid": "76561198000000001",
+    "timestamp": 1755707848
+  },
+  "map": {
+    "mode": "casual",
+    "name": "de_mirage",
+    "phase": "warmup",
+    "round": 0,
+    "team_ct": {
+      "score": 0,
+      "consecutive_round_losses": 0,
+      "timeouts_remaining": 1,
+      "matches_won_this_series": 0
+    },
+    "team_t": {
+      "score": 0,
+      "consecutive_round_losses": 0,
+      "timeouts_remaining": 1,
+      "matches_won_this_series": 0
+    },
+    "num_matches_to_win_series": 0
+  },
+  "player": {
+    "steamid": "76561198000000001",
+    "name": "local_player",
+    "observer_slot": 17,
+    "team": "T",
+    "activity": "playing",
+    "match_stats": {
+      "kills": 1,
+      "assists": 1,
+      "deaths": 0,
+      "mvps": 0,
+      "score": 3
+    },
+    "state": {
+      "health": 59,
+      "armor": 99,
+      "helmet": true,
+      "flashed": 0,
+      "smoked": 0,
+      "burning": 0,
+      "money": 6400,
+      "round_kills": 1,
+      "round_killhs": 0,
+      "equip_value": 4400
+    },
+    "weapons": {
+      "weapon_0": {
+        "name": "weapon_knife_t",
+        "paintkit": "default",
+        "type": "Knife",
+        "state": "holstered"
+      },
+      "weapon_1": {
+        "name": "weapon_glock",
+        "paintkit": "default",
+        "type": "Pistol",
+        "ammo_clip": 20,
+        "ammo_clip_max": 20,
+        "ammo_reserve": 120,
+        "state": "holstered"
+      },
+      "weapon_2": {
+        "name": "weapon_ak47",
+        "paintkit": "default",
+        "type": "Rifle",
+        "ammo_clip": 10,
+        "ammo_clip_max": 30,
+        "ammo_reserve": 90,
+        "state": "active"
+      },
+      "weapon_3": {
+        "name": "weapon_smokegrenade",
+        "paintkit": "default",
+        "type": "Grenade",
+        "ammo_reserve": 1,
+        "state": "holstered"
+      },
+      "weapon_4": {
+        "name": "weapon_taser",
+        "paintkit": "default",
+        "ammo_clip": 1,
+        "ammo_clip_max": 1,
+        "ammo_reserve": 0,
+        "state": "holstered"
+      }
+    }
+  },
+  "previously": {
+    "player": {
+      "state": {
+        "equip_value": 4800
+      }
+    }
+  },
+  "added": {
+    "player": {
+      "weapons": {
+        "weapon_4": true
+      }
+    }
+  }
+}

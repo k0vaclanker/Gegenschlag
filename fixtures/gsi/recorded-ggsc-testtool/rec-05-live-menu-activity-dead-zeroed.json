@@ -1,0 +1,63 @@
+{
+  "provider": {
+    "name": "local_player",
+    "appid": 730,
+    "version": 14096,
+    "steamid": "76561198000000001",
+    "timestamp": 1755707570
+  },
+  "map": {
+    "mode": "casual",
+    "name": "de_dust2",
+    "phase": "live",
+    "round": 9,
+    "team_ct": {
+      "score": 7,
+      "consecutive_round_losses": 1,
+      "timeouts_remaining": 1,
+      "matches_won_this_series": 0
+    },
+    "team_t": {
+      "score": 2,
+      "consecutive_round_losses": 3,
+      "timeouts_remaining": 1,
+      "matches_won_this_series": 0
+    },
+    "num_matches_to_win_series": 0
+  },
+  "round": {
+    "phase": "live"
+  },
+  "player": {
+    "steamid": "76561198000000001",
+    "name": "local_player",
+    "observer_slot": 17,
+    "team": "T",
+    "activity": "menu",
+    "match_stats": {
+      "kills": 2,
+      "assists": 1,
+      "deaths": 2,
+      "mvps": 0,
+      "score": 6
+    },
+    "state": {
+      "health": 0,
+      "armor": 0,
+      "helmet": false,
+      "flashed": 0,
+      "smoked": 0,
+      "burning": 0,
+      "money": 0,
+      "round_kills": 0,
+      "round_killhs": 0,
+      "equip_value": 4400
+    },
+    "weapons": {}
+  },
+  "previously": {
+    "player": {
+      "activity": "playing"
+    }
+  }
+}

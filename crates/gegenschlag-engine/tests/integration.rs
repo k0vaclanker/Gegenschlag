@@ -1747,3 +1747,109 @@ fn capture_older_obs_version_starts_with_unexpected_version_warning() {
     drop(mock);
     rt.shutdown_background();
 }
+
+fn recorded_fixture_value(name: &str) -> Value {
+    let path = format!(
+        "{}/../../fixtures/gsi/recorded-ggsc-testtool/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {path}: {e}"));
+    serde_json::from_str(&text).unwrap()
+}
+
+#[test]
+fn recorded_ggsc_testtool_payloads_ingest_persist_and_replay() {
+    let tmp = TempDir::new().unwrap();
+    let cfg_dir = tmp.path().join("cfg");
+    let mut engine = EngineProcess::spawn(&data_args(&tmp, true));
+    let (_configured, port, _bound) = configure_cfg(&mut engine, &cfg_dir);
+
+    let sequence = [
+        "rec-01-round-over-spectating-other.json",
+        "rec-02-freezetime-local-added-weapon.json",
+        "rec-03-live-unchanged-weapons-delta.json",
+        "rec-04-live-observer-slot-change.json",
+        "rec-05-live-menu-activity-dead-zeroed.json",
+        "rec-06-menu-partial-sections-removed.json",
+        "rec-12-menu-partial-map-removed-previous-state.json",
+    ];
+    for name in sequence {
+        assert_eq!(
+            post_json(port, &recorded_fixture_value(name)),
+            200,
+            "fixture {name}"
+        );
+    }
+    let snapshot_event =
+        engine.wait_for_event_where("economy.snapshot", Duration::from_secs(5), |event| {
+            event["params"]["gsi"]["payloadCount"] == 7
+        });
+    let snapshot = &snapshot_event["params"];
+    assert_eq!(snapshot["localPlayer"]["activity"]["value"], "menu");
+    assert_eq!(snapshot["localPlayer"]["money"]["value"], 0);
+    assert_eq!(snapshot["match"]["map"]["value"], "de_dust2");
+    assert_eq!(snapshot["match"]["round"]["value"], 9);
+    assert_eq!(snapshot["match"]["bomb"]["value"], Value::Null);
+    assert_eq!(snapshot["match"]["winTeam"]["value"], Value::Null);
+
+    let list = engine.send_request("session.list", json!({}));
+    let sessions = list["result"]["sessions"].as_array().unwrap();
+    assert_eq!(sessions.len(), 1);
+    let session_id = sessions[0]["sessionId"].as_str().unwrap().to_string();
+    let session_dir = tmp.path().join("data/sessions").join(&session_id);
+    let payload_lines: Vec<Value> = std::fs::read_to_string(session_dir.join("payloads.ndjson"))
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(payload_lines.len(), 7);
+    // Raw request fields (previously/added/xpoverload) survive persistence.
+    assert_eq!(payload_lines[0]["raw"]["player"]["xpoverload"], 3);
+    assert!(payload_lines[1]["raw"]["added"].is_object());
+    assert!(payload_lines[1]["raw"]["previously"].is_object());
+    assert_eq!(
+        payload_lines[5]["raw"]["previously"]["map"],
+        Value::Bool(true)
+    );
+
+    let replay = engine.send_request("session.replay", json!({"sessionId": session_id}));
+    assert_eq!(replay["ok"], true, "replay: {replay}");
+    let result = &replay["result"];
+    assert_eq!(result["payloadCount"], 7);
+    let frames = result["frames"].as_array().unwrap();
+    assert_eq!(frames.len(), 7);
+    assert_eq!(frames[0]["localWatching"], true);
+    assert_eq!(frames[0]["spectatedName"], "spectated_player");
+    assert_eq!(frames[0]["spectatedMoney"], 3100);
+    assert_eq!(frames[1]["localWatching"], false);
+    assert_eq!(frames[1]["localActivity"], "playing");
+    assert_eq!(frames[1]["localObserverSlot"], 18);
+    assert_eq!(frames[1]["localMoney"], 200);
+    assert_eq!(frames[4]["localActivity"], "menu");
+    assert!(frames[4]["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|e| e == "player.activity"));
+    assert!(frames[5]["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|e| e == "map.removed"));
+    assert!(frames[5]["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|e| e == "round.removed"));
+    let event_types: Vec<&str> = result["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|e| e["type"].as_str())
+        .collect();
+    assert!(event_types.contains(&"map.removed"));
+    assert!(event_types.contains(&"round.removed"));
+
+    let (code, stderr, _history) = engine.finish();
+    assert_eq!(code, 0, "stderr: {stderr}");
+}

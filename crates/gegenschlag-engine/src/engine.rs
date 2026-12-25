@@ -713,16 +713,17 @@ impl Engine {
     pub fn process_payload(&mut self, payload: RawGsiPayload) {
         self.payload_count = self.payload_count.saturating_add(1);
         self.last_payload_at_ms = Some(payload.received_at_ms);
-        let raw_value: Value = match serde_json::from_slice(&payload.raw) {
-            Ok(value) => value,
-            Err(err) => {
-                self.queue_warning(WarningItem::new(
-                    "GSI_MALFORMED_PAYLOAD",
-                    format!("failed to parse accepted payload JSON: {err}"),
-                ));
-                return;
-            }
-        };
+        let raw_value: Value =
+            match serde_json::from_slice(gegenschlag_gsi::strip_utf8_bom(&payload.raw)) {
+                Ok(value) => value,
+                Err(err) => {
+                    self.queue_warning(WarningItem::new(
+                        "GSI_MALFORMED_PAYLOAD",
+                        format!("failed to parse accepted payload JSON: {err}"),
+                    ));
+                    return;
+                }
+            };
         let cleaned_raw = redact_raw_payload(&raw_value);
         self.ensure_session(&payload, &cleaned_raw);
 

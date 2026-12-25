@@ -1,0 +1,92 @@
+{
+  "provider": {
+    "name": "local_player",
+    "appid": 730,
+    "version": 14096,
+    "steamid": "76561198000000001",
+    "timestamp": 1755705748
+  },
+  "map": {
+    "mode": "casual",
+    "name": "de_dust2",
+    "phase": "live",
+    "round": 0,
+    "team_ct": {
+      "score": 0,
+      "consecutive_round_losses": 0,
+      "timeouts_remaining": 1,
+      "matches_won_this_series": 0
+    },
+    "team_t": {
+      "score": 0,
+      "consecutive_round_losses": 0,
+      "timeouts_remaining": 1,
+      "matches_won_this_series": 0
+    },
+    "num_matches_to_win_series": 0
+  },
+  "round": {
+    "phase": "live",
+    "bomb": "planted"
+  },
+  "player": {
+    "steamid": "76561198000000001",
+    "name": "local_player",
+    "observer_slot": 16,
+    "team": "T",
+    "activity": "playing",
+    "match_stats": {
+      "kills": 0,
+      "assists": 3,
+      "deaths": 0,
+      "mvps": 0,
+      "score": 3
+    },
+    "state": {
+      "health": 68,
+      "armor": 86,
+      "helmet": true,
+      "flashed": 0,
+      "smoked": 0,
+      "burning": 0,
+      "money": 0,
+      "round_kills": 0,
+      "round_killhs": 0,
+      "equip_value": 2000
+    },
+    "weapons": {
+      "weapon_0": {
+        "name": "weapon_knife_t",
+        "paintkit": "default",
+        "type": "Knife",
+        "state": "holstered"
+      },
+      "weapon_1": {
+        "name": "weapon_deagle",
+        "paintkit": "default",
+        "type": "Pistol",
+        "ammo_clip": 7,
+        "ammo_clip_max": 7,
+        "ammo_reserve": 21,
+        "state": "active"
+      }
+    }
+  },
+  "added": {
+    "round": {
+      "bomb": true
+    }
+  },
+  "previously": {
+    "player": {
+      "weapons": {
+        "weapon_0": {
+          "state": "active"
+        },
+        "weapon_1": {
+          "state": "holstered"
+        }
+      }
+    }
+  }
+}

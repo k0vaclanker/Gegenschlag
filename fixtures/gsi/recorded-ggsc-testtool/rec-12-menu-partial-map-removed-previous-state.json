@@ -1,0 +1,41 @@
+{
+  "provider": {
+    "name": "local_player",
+    "appid": 730,
+    "version": 14096,
+    "steamid": "76561198000000001",
+    "timestamp": 1755707870
+  },
+  "player": {
+    "steamid": "76561198000000001",
+    "name": "local_player",
+    "activity": "menu"
+  },
+  "previously": {
+    "map": true,
+    "player": {
+      "observer_slot": 18,
+      "team": "T",
+      "match_stats": {
+        "kills": 3,
+        "assists": 1,
+        "deaths": 1,
+        "mvps": 0,
+        "score": 7
+      },
+      "state": {
+        "health": 0,
+        "armor": 0,
+        "helmet": false,
+        "flashed": 0,
+        "smoked": 0,
+        "burning": 0,
+        "money": 6400,
+        "round_kills": 3,
+        "round_killhs": 1,
+        "equip_value": 4400
+      },
+      "weapons": {}
+    }
+  }
+}

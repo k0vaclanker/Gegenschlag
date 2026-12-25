@@ -17,4 +17,4 @@ pub use crate::listener::{
     now_ms, raw_payload_channel, GameStateListener, ListenerConfig, ListenerStatsSnapshot,
     RawGsiPayload, DEFAULT_QUEUE_CAPACITY, MAX_BODY_BYTES,
 };
-pub use crate::model::GameState;
+pub use crate::model::{strip_utf8_bom, strip_utf8_bom_str, GameState};

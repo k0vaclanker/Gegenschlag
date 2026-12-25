@@ -1,0 +1,93 @@
+{
+  "provider": {
+    "name": "local_player",
+    "appid": 730,
+    "version": 14096,
+    "steamid": "76561198000000001",
+    "timestamp": 1755707452
+  },
+  "map": {
+    "mode": "casual",
+    "name": "de_dust2",
+    "phase": "live",
+    "round": 8,
+    "team_ct": {
+      "score": 7,
+      "consecutive_round_losses": 0,
+      "timeouts_remaining": 1,
+      "matches_won_this_series": 0
+    },
+    "team_t": {
+      "score": 1,
+      "consecutive_round_losses": 7,
+      "timeouts_remaining": 1,
+      "matches_won_this_series": 0
+    },
+    "num_matches_to_win_series": 0
+  },
+  "round": {
+    "phase": "over",
+    "win_team": "CT"
+  },
+  "player": {
+    "steamid": "76561198000000002",
+    "name": "spectated_player",
+    "xpoverload": 3,
+    "observer_slot": 1,
+    "team": "CT",
+    "activity": "playing",
+    "match_stats": {
+      "kills": 7,
+      "assists": 4,
+      "deaths": 7,
+      "mvps": 0,
+      "score": 24
+    },
+    "state": {
+      "health": 90,
+      "armor": 94,
+      "helmet": true,
+      "defusekit": true,
+      "flashed": 0,
+      "smoked": 0,
+      "burning": 0,
+      "money": 3100,
+      "round_kills": 2,
+      "round_killhs": 0,
+      "equip_value": 6350
+    },
+    "weapons": {
+      "weapon_0": {
+        "name": "weapon_knife",
+        "paintkit": "default",
+        "type": "Knife",
+        "state": "active"
+      },
+      "weapon_1": {
+        "name": "weapon_usp_silencer",
+        "paintkit": "cu_usp_cyrex",
+        "type": "Pistol",
+        "ammo_clip": 12,
+        "ammo_clip_max": 12,
+        "ammo_reserve": 24,
+        "state": "holstered"
+      },
+      "weapon_2": {
+        "name": "weapon_awp",
+        "paintkit": "am_awp_glory",
+        "type": "SniperRifle",
+        "ammo_clip": 0,
+        "ammo_clip_max": 5,
+        "ammo_reserve": 30,
+        "state": "holstered"
+      }
+    }
+  },
+  "previously": {
+    "player": {
+      "state": {
+        "money": 2950
+      }
+    }
+  }
+}

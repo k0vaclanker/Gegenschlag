@@ -1296,3 +1296,27 @@ session artifacts.
   `VisionCapabilities` layout/model/warnings fields. Offline `gegenschlag-vision`
   CLI and fixtures are validation-only; `vision.status` remains the disabled
   stub. See [`vision-extraction-validation.md`](vision-extraction-validation.md).
+
+- 2026-12-25/26: recorded-GGSC_TestTool ingestion hardening (additive, all
+  prior fields/events preserved): `GameState::from_slice`/`from_str` and engine
+  raw payload parsing tolerate a leading UTF-8 BOM; `player.xpoverload` is
+  mapped to `Player.xp_overload_level` (alias `xp_overload_level` accepted);
+  raw `previously`/`added` blocks remain persisted verbatim in
+  `payloads.ndjson` and are now also surfaced as transition events when a
+  delta payload explicitly removes a top-level section (`map.removed`,
+  `round.removed`, `player.removed`, `provider.removed` when
+  `previously.<section> == true` and the section is absent);
+  `player.activity` changes emit `player.activity`; `SnapshotLocalPlayer`
+  gains optional additive `activity`, `observerSlot`, and `spectated`
+  (`SpectatedPlayerSnapshot`: separate observation of the currently spectated
+  `player` block when `player.steamid != provider.steamid`; it may be a
+  teammate or an enemy depending on the spectator camera and is never merged
+  into local facts); replay frames gain optional `localActivity`,
+  `localObserverSlot`, `spectatedSteamId`, `spectatedName`, `spectatedMoney`,
+  `spectatedEquipmentValue`. Transient `round_winner`/`bomb`/planted/defused
+  state is cleared on round rollover (new round number or over->freezetime/live
+  when the delta payload omits `win_team`/`bomb`), preventing stale values from
+  leaking into the next round; absent/delta `allplayers` entries merge field
+  presence-aware instead of replacing the map. No schema version bump (format
+  0 mutable); fixtures `fixtures/gsi/recorded-ggsc-testtool/` and derived
+  handoff notes added.

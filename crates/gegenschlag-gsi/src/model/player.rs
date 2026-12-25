@@ -19,8 +19,14 @@ pub struct Player {
     /// Observer slot number (0..=9 in standard 5v5).
     #[serde(default, deserialize_with = "de_opt_num_or_str")]
     pub observer_slot: Option<u8>,
-    /// XP overload level (CS2 progression).
-    #[serde(default, deserialize_with = "de_opt_num_or_str")]
+    /// XP overload level (CS2 progression). Real CS2 payloads use the key
+    /// `xpoverload`; `xp_overload_level` is accepted as an alias.
+    #[serde(
+        default,
+        rename = "xpoverload",
+        alias = "xp_overload_level",
+        deserialize_with = "de_opt_num_or_str"
+    )]
     pub xp_overload_level: Option<u32>,
     /// Side the player belongs to.
     #[serde(default)]

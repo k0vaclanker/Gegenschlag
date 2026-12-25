@@ -9,7 +9,8 @@
 use gegenschlag_core::ledger::infer_reason;
 use gegenschlag_core::rules::{LossBonusTracker, RoundEndReason, RuleTable, Side};
 use gegenschlag_gsi::model::{
-    BombRoundState, BombState, GameState, MapPhase, Player, PlayerTeam, RoundPhase, WinningTeam,
+    BombRoundState, BombState, GameState, MapPhase, Player, PlayerActivity, PlayerTeam, RoundPhase,
+    WinningTeam,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -38,6 +39,10 @@ pub struct PlayerObservation {
     pub steam_id: Option<String>,
     /// Display name.
     pub name: Option<String>,
+    /// Player activity (`playing`/`menu`/`textinput`/`unknown`) when observed.
+    pub activity: Option<String>,
+    /// Observer slot when observed (0..=9 standard; casual captures use 1..=18).
+    pub observer_slot: Option<u32>,
     /// Side.
     pub side: Option<Side>,
     /// Alive flag.
@@ -82,6 +87,8 @@ impl PlayerObservation {
         Self {
             steam_id: non_empty(&player.steamid),
             name: non_empty(&player.name),
+            activity: Some(activity_str(player.activity).to_string()),
+            observer_slot: player.observer_slot.map(u32::from),
             side: side_from_team(player.team),
             alive: state_block_present.then_some(player.state.health > 0),
             health: state_block_present.then_some(player.state.health),
@@ -114,6 +121,12 @@ impl PlayerObservation {
         }
         if key("name") {
             out.name = non_empty(&player.name);
+        }
+        if key("activity") {
+            out.activity = Some(activity_str(player.activity).to_string());
+        }
+        if key("observer_slot") {
+            out.observer_slot = player.observer_slot.map(u32::from);
         }
         if key("team") {
             out.side = side_from_team(player.team);
@@ -193,6 +206,16 @@ fn non_empty(value: &str) -> Option<String> {
         None
     } else {
         Some(trimmed.to_string())
+    }
+}
+
+/// Canonical lowercase activity label for an observed player block.
+pub fn activity_str(activity: PlayerActivity) -> &'static str {
+    match activity {
+        PlayerActivity::Menu => "menu",
+        PlayerActivity::Playing => "playing",
+        PlayerActivity::Textinput => "textinput",
+        PlayerActivity::Unknown => "unknown",
     }
 }
 
@@ -350,6 +373,10 @@ pub struct LiveTracker {
     pub local_steam_id: Option<String>,
     /// Last directly observed local player state.
     pub local_observation: Option<PlayerObservation>,
+    /// Last directly observed player block while spectating another player
+    /// (`player.steamid != provider.steamid`). May be a teammate or an enemy
+    /// seen through the spectator camera; kept separately from local state.
+    pub spectated_observation: Option<PlayerObservation>,
     /// Whether the current player block is a spectated player/dead local anchor.
     pub watching: bool,
     /// Whether the latest payload lacked a player block (last-known state used).
@@ -470,6 +497,10 @@ impl LiveTracker {
         let prev_bomb = self.bomb_state.clone();
         let prev_watching = self.watching;
         let prev_local_alive = self.local_observation.as_ref().and_then(|o| o.alive);
+        let prev_local_activity = self
+            .local_observation
+            .as_ref()
+            .and_then(|o| o.activity.clone());
         let prev_score = (self.score_ct, self.score_t);
 
         // Provider anchor.
@@ -477,6 +508,22 @@ impl LiveTracker {
             if provider_raw.get("steamid").is_some() {
                 if let Some(steamid) = non_empty(&state.provider.steamid) {
                     self.local_steam_id = Some(steamid);
+                }
+            }
+        }
+
+        // Top-level sections explicitly removed in a delta payload
+        // (`previously.<section> == true` and the section is absent).
+        if let Some(previous_obj) = raw.get("previously").and_then(Value::as_object) {
+            for section in ["map", "round", "player", "provider"] {
+                if previous_obj.get(section) == Some(&Value::Bool(true))
+                    && raw.get(section).is_none()
+                {
+                    self.last_events.push(TransitionEvent::new(
+                        format!("{section}.removed"),
+                        self.round_number,
+                        Some("previously=true".to_string()),
+                    ));
                 }
             }
         }
@@ -547,6 +594,11 @@ impl LiveTracker {
                     self.round_number = Some(map.round);
                     self.rounds_seen.insert(map.round);
                     if changed {
+                        // New round: clear previous-round transient state so a
+                        // delta payload that omits win_team/bomb cannot leak the
+                        // previous round's winner/bomb into the new round.
+                        self.round_winner = None;
+                        self.bomb_state = None;
                         self.current_round_planted = None;
                         self.current_round_defused = None;
                         if is_half_start_round(map.round) {
@@ -582,10 +634,22 @@ impl LiveTracker {
         }
 
         // Round block.
+        let round_changed = prev_round_number != self.round_number;
+        let mut transient_reset = round_changed;
         if let Some(raw_round) = raw.get("round") {
             if let Some(round) = state.round.as_ref() {
+                let phase = round_phase_str(round.phase);
+                if round_changed
+                    || (prev_round_phase.as_deref() == Some("over")
+                        && matches!(round.phase, RoundPhase::Freezetime | RoundPhase::Live))
+                {
+                    self.round_winner = None;
+                    self.bomb_state = None;
+                    self.current_round_planted = None;
+                    self.current_round_defused = None;
+                    transient_reset = true;
+                }
                 if raw_round.get("phase").is_some() || !matches!(round.phase, RoundPhase::Unknown) {
-                    let phase = round_phase_str(round.phase);
                     if prev_round_phase.as_deref() != Some(phase) {
                         self.last_events.push(TransitionEvent::new(
                             "round.phase",
@@ -607,7 +671,9 @@ impl LiveTracker {
                 }
                 if raw_round.get("win_team").is_some() {
                     self.round_winner = winner_from_gsi(round.win_team);
-                    if self.round_winner.is_some() && self.round_winner != prev_winner {
+                    if self.round_winner.is_some()
+                        && (self.round_winner != prev_winner || transient_reset)
+                    {
                         self.last_events.push(TransitionEvent::new(
                             "round.winner",
                             self.round_number,
@@ -668,7 +734,7 @@ impl LiveTracker {
                 }
             }
         }
-        if self.bomb_state != prev_bomb {
+        if self.bomb_state != prev_bomb || transient_reset {
             if let Some(state_text) = self.bomb_state.as_deref() {
                 match state_text {
                     "planted" => self.last_events.push(TransitionEvent::new(
@@ -713,9 +779,15 @@ impl LiveTracker {
                 };
                 self.watching = is_watching;
                 if is_watching {
-                    if self.local_observation.is_none() {
-                        self.local_observation = None;
-                    }
+                    // Keep the last known local observation; track the
+                    // spectated player's own block separately (spectated
+                    // player may be a teammate or an enemy).
+                    let existing = self
+                        .spectated_observation
+                        .as_ref()
+                        .filter(|obs| obs.steam_id.as_deref() == player_steamid.as_deref());
+                    let merged = PlayerObservation::merge_from_gsi(existing, player, raw_player);
+                    self.spectated_observation = Some(merged);
                 } else {
                     let merged = PlayerObservation::merge_from_gsi(
                         self.local_observation.as_ref(),
@@ -723,6 +795,7 @@ impl LiveTracker {
                         raw_player,
                     );
                     self.local_observation = Some(merged);
+                    self.spectated_observation = None;
                 }
             }
         } else {
@@ -740,6 +813,19 @@ impl LiveTracker {
                 Some(self.watching.to_string()),
             ));
         }
+        if !self.watching {
+            let local_activity = self
+                .local_observation
+                .as_ref()
+                .and_then(|o| o.activity.clone());
+            if local_activity.is_some() && local_activity != prev_local_activity {
+                self.last_events.push(TransitionEvent::new(
+                    "player.activity",
+                    self.round_number,
+                    local_activity.clone(),
+                ));
+            }
+        }
         let local_alive = self.local_observation.as_ref().and_then(|o| o.alive);
         if prev_local_alive.is_some() && local_alive.is_some() && prev_local_alive != local_alive {
             self.last_events.push(TransitionEvent::new(
@@ -753,23 +839,25 @@ impl LiveTracker {
             ));
         }
 
-        // allplayers (observer mode) - replace/merge when block present.
+        // allplayers (observer mode) - merge entries field-presence aware;
+        // empty object clears, absent block keeps previous observations.
         if let Some(raw_allplayers) = raw.get("allplayers") {
-            let mut map = BTreeMap::new();
-            if let Some(raw_object) = raw_allplayers.as_object() {
+            if raw_object_empty(raw_allplayers) {
+                self.allplayers.clear();
+            } else if let Some(raw_object) = raw_allplayers.as_object() {
+                let mut updates: Vec<(String, PlayerObservation)> = Vec::new();
                 for (steamid, raw_player) in raw_object {
                     if let Some(player) = state.allplayers.get(steamid) {
                         let existing = self.allplayers.get(steamid);
                         let merged =
                             PlayerObservation::merge_from_gsi(existing, player, raw_player);
-                        map.insert(steamid.clone(), merged);
+                        updates.push((steamid.clone(), merged));
                     }
                 }
+                for (steamid, merged) in updates {
+                    self.allplayers.insert(steamid, merged);
+                }
             }
-            if raw_object_empty(raw_allplayers) {
-                map.clear();
-            }
-            self.allplayers = map;
         }
 
         // Capture per-round player snapshots.
@@ -984,6 +1072,24 @@ pub struct ReplayFrame {
     pub local_money: Option<i32>,
     /// Local equipment value observed.
     pub local_equipment_value: Option<i32>,
+    /// Local player activity label (`playing`/`menu`/...) when observed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local_activity: Option<String>,
+    /// Local observer slot when observed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local_observer_slot: Option<u32>,
+    /// SteamID of the currently spectated player block (when `localWatching`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spectated_steam_id: Option<String>,
+    /// Display name of the currently spectated player block.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spectated_name: Option<String>,
+    /// Money of the currently spectated player block (if present).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spectated_money: Option<i32>,
+    /// Equipment value of the currently spectated player block (if present).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spectated_equipment_value: Option<i32>,
     /// Event codes emitted on this payload.
     pub events: Vec<String>,
 }
@@ -1017,6 +1123,27 @@ impl ReplayFrame {
             local_money: tracker.local_observation.as_ref().and_then(|o| o.money),
             local_equipment_value: tracker
                 .local_observation
+                .as_ref()
+                .and_then(|o| o.equipment_value),
+            local_activity: tracker
+                .local_observation
+                .as_ref()
+                .and_then(|o| o.activity.clone()),
+            local_observer_slot: tracker
+                .local_observation
+                .as_ref()
+                .and_then(|o| o.observer_slot),
+            spectated_steam_id: tracker
+                .spectated_observation
+                .as_ref()
+                .and_then(|o| o.steam_id.clone()),
+            spectated_name: tracker
+                .spectated_observation
+                .as_ref()
+                .and_then(|o| o.name.clone()),
+            spectated_money: tracker.spectated_observation.as_ref().and_then(|o| o.money),
+            spectated_equipment_value: tracker
+                .spectated_observation
                 .as_ref()
                 .and_then(|o| o.equipment_value),
             events,
@@ -1318,6 +1445,161 @@ mod tests {
         let mut tracker2 = LiveTracker::new();
         tracker2.apply(&live_state, &live_raw);
         assert!(tracker2.needs_new_session(&reset_state, &reset_raw));
+    }
+
+    fn recorded_fixture(name: &str) -> (GameState, serde_json::Value) {
+        let path = format!(
+            "{}/../../fixtures/gsi/recorded-ggsc-testtool/{name}",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let text = std::fs::read_to_string(path).unwrap();
+        let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let state: GameState = serde_json::from_str(&text).unwrap();
+        (state, value)
+    }
+
+    #[test]
+    fn recorded_ggsc_testtool_sequence_tracks_delta_spectating_activity_and_removals() {
+        let mut tracker = LiveTracker::new();
+        let apply = |tracker: &mut LiveTracker, name: &str| -> Vec<TransitionEvent> {
+            let (state, raw) = recorded_fixture(name);
+            tracker.apply(&state, &raw);
+            tracker.last_events().to_vec()
+        };
+
+        // 1: spectating another player; local observation is not fabricated.
+        let events = apply(&mut tracker, "rec-01-round-over-spectating-other.json");
+        assert_eq!(tracker.local_steam_id.as_deref(), Some("76561198000000001"));
+        assert!(tracker.watching);
+        assert!(tracker.local_observation.is_none());
+        let spectated = tracker.spectated_observation.as_ref().unwrap();
+        assert_eq!(spectated.steam_id.as_deref(), Some("76561198000000002"));
+        assert_eq!(spectated.name.as_deref(), Some("spectated_player"));
+        assert_eq!(spectated.money, Some(3100));
+        assert_eq!(spectated.equipment_value, Some(6350));
+        assert_eq!(spectated.observer_slot, Some(1));
+        assert_eq!(spectated.activity.as_deref(), Some("playing"));
+        assert_eq!(tracker.round_phase.as_deref(), Some("over"));
+        assert_eq!(tracker.round_winner, Some(Side::CT));
+        assert!(events.iter().any(|e| e.code == "spectating.started"));
+        assert!(tracker.recorded_rounds.contains_key(&8));
+
+        // 2: freezetime local block; previous over winner is cleared even
+        // though the real payload omits win_team/bomb.
+        let events = apply(&mut tracker, "rec-02-freezetime-local-added-weapon.json");
+        assert!(!tracker.watching);
+        assert!(tracker.spectated_observation.is_none());
+        assert_eq!(tracker.round_winner, None);
+        assert_eq!(tracker.bomb_state, None);
+        let local = tracker.local_observation.as_ref().unwrap();
+        assert_eq!(local.name.as_deref(), Some("local_player"));
+        assert_eq!(local.activity.as_deref(), Some("playing"));
+        assert_eq!(local.observer_slot, Some(18));
+        assert_eq!(local.money, Some(200));
+        assert_eq!(local.equipment_value, Some(4400));
+        assert_eq!(local.weapons.len(), 5);
+        assert!(events.iter().any(|e| e.code == "spectating.ended"));
+        assert!(events.iter().any(|e| e.code == "player.activity"));
+
+        // 3: delta payload omits weapons -> previous weapons are preserved.
+        apply(&mut tracker, "rec-03-live-unchanged-weapons-delta.json");
+        assert_eq!(
+            tracker.local_observation.as_ref().unwrap().weapons.len(),
+            5,
+            "omitted delta field must not clear weapons"
+        );
+        assert_eq!(tracker.local_observation.as_ref().unwrap().money, Some(200));
+
+        // 4: observer_slot changed 18 -> 17.
+        apply(&mut tracker, "rec-04-live-observer-slot-change.json");
+        assert_eq!(
+            tracker.local_observation.as_ref().unwrap().observer_slot,
+            Some(17)
+        );
+
+        // 5: round 9 live; activity menu, health 0, money 0, empty weapons.
+        let events = apply(&mut tracker, "rec-05-live-menu-activity-dead-zeroed.json");
+        assert_eq!(tracker.round_number, Some(9));
+        assert_eq!(tracker.round_phase.as_deref(), Some("live"));
+        let local = tracker.local_observation.as_ref().unwrap();
+        assert_eq!(local.activity.as_deref(), Some("menu"));
+        assert_eq!(local.health, Some(0));
+        assert_eq!(local.alive, Some(false));
+        assert_eq!(local.money, Some(0));
+        assert!(local.weapons.is_empty());
+        assert!(events.iter().any(|e| e.code == "player.activity"));
+        assert!(events.iter().any(|e| e.code == "local.death"));
+        assert_eq!(tracker.loss_streak_ct, Some(1));
+        assert_eq!(tracker.loss_streak_t, Some(3));
+
+        // 6: menu partial payload removes map/round sections; sticky state is
+        // kept and removal events are emitted; activity is menu.
+        let events = apply(&mut tracker, "rec-06-menu-partial-sections-removed.json");
+        assert_eq!(tracker.map_name.as_deref(), Some("de_dust2"));
+        assert_eq!(tracker.round_number, Some(9));
+        assert!(events.iter().any(|e| e.code == "map.removed"));
+        assert!(events.iter().any(|e| e.code == "round.removed"));
+        assert_eq!(
+            tracker
+                .local_observation
+                .as_ref()
+                .unwrap()
+                .activity
+                .as_deref(),
+            Some("menu")
+        );
+        assert_eq!(
+            tracker.local_observation.as_ref().unwrap().money,
+            Some(0),
+            "partial player block without state keeps last known state"
+        );
+
+        // 7: menu partial payload removes map only (player block still present).
+        let events = apply(
+            &mut tracker,
+            "rec-12-menu-partial-map-removed-previous-state.json",
+        );
+        assert!(events.iter().any(|e| e.code == "map.removed"));
+        assert_eq!(tracker.map_name.as_deref(), Some("de_dust2"));
+        assert_eq!(tracker.round_number, Some(9));
+    }
+
+    #[test]
+    fn stale_winner_and_bomb_are_cleared_on_new_round_when_fields_are_omitted() {
+        let (live_state, live_raw) = fixture("live_player");
+        let (over_state, over_raw) = fixture("round_over_ct_defuse");
+        let mut tracker = LiveTracker::new();
+        tracker.apply(&live_state, &live_raw);
+        tracker.apply(&over_state, &over_raw);
+        assert_eq!(tracker.round_winner, Some(Side::CT));
+        assert_eq!(tracker.bomb_state.as_deref(), Some("defused"));
+        // Delta-style next-round freezetime payload that omits win_team/bomb.
+        let raw = serde_json::json!({
+            "map": {"round": "6", "phase": "live"},
+            "round": {"phase": "freezetime"}
+        });
+        let state = GameState::from_str(&raw.to_string()).unwrap();
+        tracker.apply(&state, &raw);
+        assert_eq!(tracker.round_number, Some(6));
+        assert_eq!(tracker.round_winner, None);
+        assert_eq!(tracker.bomb_state, None);
+        assert_eq!(tracker.current_round_planted, None);
+        assert_eq!(tracker.current_round_defused, None);
+    }
+
+    #[test]
+    fn recorded_bomb_quirk_fixture_sets_planted_while_live() {
+        let (state, raw) = recorded_fixture("curated-02-bomb-planted-and-win-team.json");
+        let mut tracker = LiveTracker::new();
+        tracker.apply(&state, &raw);
+        assert_eq!(tracker.round_phase.as_deref(), Some("live"));
+        assert_eq!(tracker.bomb_state.as_deref(), Some("planted"));
+        assert_eq!(tracker.current_round_planted, Some(true));
+        assert_eq!(tracker.round_winner, Some(Side::T));
+        assert!(tracker
+            .last_events()
+            .iter()
+            .any(|e| e.code == "bomb.planted"));
     }
 
     #[test]
