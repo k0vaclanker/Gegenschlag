@@ -11,6 +11,7 @@ use gegenschlag_core::economy::{
     project_next_round_with_rules, LedgerEntry, LedgerSummary, LocalProjectionSummary,
     NextRoundProjection, ProjectionInput, RoundProjectionContext,
 };
+use gegenschlag_core::enemy_economy::EnemyTeamEstimate;
 use gegenschlag_core::ledger::{
     build_ledger_entry, build_local_projection_summary, infer_reason, summarize_ledger,
     PlayerRoundLedgerInput, RoundLedgerInput,
@@ -419,8 +420,12 @@ pub struct EconomySnapshot {
     pub projection: SnapshotProjection,
     /// Transparent suggestions.
     pub suggestions: Vec<Suggestion>,
-    /// Enemy estimates.
+    /// Enemy estimates (legacy manual/priors summary).
     pub enemy_estimates: EnemyEstimates,
+    /// Detailed causal enemy-economy estimate (additive; estimator/calibration
+    /// versions, intervals, players, evidence and unknowns).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enemy_economy: Option<EnemyTeamEstimate>,
     /// Active overrides summary.
     pub overrides: SnapshotOverrides,
     /// Explicit unknowns.
@@ -455,6 +460,8 @@ pub struct SnapshotInput<'a> {
     pub warnings: Vec<WarningItem>,
     /// Active pure economy model (rules/prices/calibration).
     pub model: &'a EconomyModel,
+    /// Optional precomputed enemy-economy estimate (engine adapter/cache).
+    pub enemy_economy: Option<EnemyTeamEstimate>,
 }
 
 fn merge_field<T>(
@@ -1666,6 +1673,7 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
         projection: snapshot_projection,
         suggestions,
         enemy_estimates,
+        enemy_economy: input.enemy_economy,
         overrides: snapshot_overrides,
         unknowns,
         warnings: input.warnings,
@@ -1801,6 +1809,7 @@ mod tests {
             overrides_updated_at_ms: None,
             warnings: Vec::new(),
             model: &model,
+            enemy_economy: None,
         })
     }
 
@@ -1895,6 +1904,7 @@ mod tests {
             overrides_updated_at_ms: Some(1_766_657_700_000),
             warnings: Vec::new(),
             model: &EconomyModel::builtin(),
+            enemy_economy: None,
         });
         // GSI direct fact wins for local money/helmet and conflicts recorded.
         assert_eq!(snapshot.local_player.money.value, Some(3500));
@@ -2027,6 +2037,7 @@ mod tests {
             overrides_updated_at_ms: Some(1000),
             warnings: Vec::new(),
             model: &EconomyModel::builtin(),
+            enemy_economy: None,
         });
         assert_eq!(snapshot.local_player.money.value, Some(4200));
         assert_eq!(snapshot.local_player.money.source, Source::Manual);

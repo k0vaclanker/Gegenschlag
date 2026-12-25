@@ -62,6 +62,10 @@ pub struct SessionRuntime {
     pub overrides_parsed: ManualOverrides,
     /// Latest built snapshot.
     pub snapshot: Option<EconomySnapshot>,
+    /// Cached enemy-economy estimate fingerprint.
+    pub enemy_estimate_key: Option<u64>,
+    /// Cached enemy-economy estimate.
+    pub enemy_estimate: Option<gegenschlag_core::enemy_economy::EnemyTeamEstimate>,
 }
 
 /// Main engine object.
@@ -412,7 +416,7 @@ impl Engine {
             "engineVersion": ENGINE_VERSION,
             "protocol": PROTOCOL_VERSION,
             "rulesetVersion": RULESET_VERSION,
-            "features": ["gsi", "sessions", "economy-ledger", "suggestions", "manual-overrides", "vision-stub", "rules-parity", "replay-frames", "enemy-priors", "calibration", "obs-capture"],
+            "features": ["gsi", "sessions", "economy-ledger", "suggestions", "manual-overrides", "vision-stub", "rules-parity", "replay-frames", "enemy-priors", "calibration", "enemy-economy", "obs-capture"],
             "modes": ["live"]
         })
     }
@@ -705,6 +709,8 @@ impl Engine {
                 overrides_raw: json!({}),
                 overrides_parsed: ManualOverrides::default(),
                 snapshot: None,
+                enemy_estimate_key: None,
+                enemy_estimate: None,
             });
         }
     }
@@ -847,6 +853,20 @@ impl Engine {
         let at_ms = now_ms();
         let model = &self.model;
         let session = self.session.as_mut()?;
+        let fingerprint = crate::enemy_runtime::enemy_estimate_fingerprint(
+            &session.tracker,
+            &session.overrides_raw,
+            model,
+        );
+        if session.enemy_estimate_key != Some(fingerprint) {
+            session.enemy_estimate = crate::enemy_runtime::estimate_enemy_economy(
+                &session.tracker,
+                model,
+                &session.overrides_parsed,
+            );
+            session.enemy_estimate_key = Some(fingerprint);
+        }
+        let enemy_economy = session.enemy_estimate.clone();
         let snapshot = build_snapshot(SnapshotInput {
             session_id: &session.meta.session_id,
             seq,
@@ -860,6 +880,7 @@ impl Engine {
             overrides_updated_at_ms,
             warnings,
             model,
+            enemy_economy,
         });
         session.snapshot = Some(snapshot.clone());
         Some(snapshot)
@@ -1082,6 +1103,11 @@ impl Engine {
             }
         };
         let at_ms = meta.last_payload_at_ms.unwrap_or(meta.updated_at_ms);
+        let enemy_economy = crate::enemy_runtime::estimate_enemy_economy(
+            &derivation.tracker,
+            &self.model,
+            &overrides_parsed,
+        );
         let snapshot = build_snapshot(SnapshotInput {
             session_id: &meta.session_id,
             seq: entries.len() as u64,
@@ -1095,6 +1121,7 @@ impl Engine {
             overrides_updated_at_ms: self.store.overrides_updated_at_ms(session_id),
             warnings,
             model: &self.model,
+            enemy_economy,
         });
         let rounds = serde_json::to_value(&snapshot.projection.ledger).unwrap_or(json!([]));
         let summary = snapshot

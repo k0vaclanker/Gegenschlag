@@ -506,6 +506,26 @@ fn auth_payload_snapshot_manual_roundtrip_and_no_token_leaks() {
         snapshot["enemyTeam"]["estimatedAverageMoney"]["source"],
         "unknown"
     );
+    // Additive detailed enemy-economy estimate from public tracker replay.
+    let enemy_economy = &snapshot["enemyEconomy"];
+    assert_eq!(enemy_economy["round"], 5);
+    assert_eq!(enemy_economy["enemySide"], "T");
+    assert_eq!(enemy_economy["rulesetVersion"], "cs2-2025.12");
+    assert!(enemy_economy["estimatorVersion"].is_string());
+    assert!(enemy_economy["teamPreBuyMoney"]["point"].is_i64());
+    assert!(enemy_economy["teamPreBuyMoney"]["low"].is_i64());
+    assert!(enemy_economy["teamPreBuyMoney"]["high"].is_i64());
+    assert_eq!(enemy_economy["teamPreBuyMoney"]["source"], "inferred");
+    assert!(enemy_economy["evidence"]["sources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|v| v == "public"));
+    assert!(enemy_economy["unknowns"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|u| u["path"] == "enemyTeam.teamPreBuyMoney"));
     assert_eq!(
         snapshot["projection"]["nextRound"]["ifWin"]["totalMoney"]["value"],
         6750
@@ -596,6 +616,21 @@ fn auth_payload_snapshot_manual_roundtrip_and_no_token_leaks() {
         "manual"
     );
     assert_eq!(updated["enemyTeam"]["buyTag"]["value"], "full");
+    let updated_enemy_economy = &updated["enemyEconomy"];
+    assert_eq!(updated_enemy_economy["teamPostBuyMoney"]["point"], 22500);
+    assert_eq!(
+        updated_enemy_economy["teamPostBuyMoney"]["source"],
+        "manual"
+    );
+    assert_eq!(updated_enemy_economy["teamEquipValue"]["point"], 25500);
+    assert_eq!(updated_enemy_economy["teamEquipValue"]["source"], "manual");
+    assert_eq!(updated_enemy_economy["teamBuyTag"]["point"], "full");
+    assert_eq!(updated_enemy_economy["teamBuyTag"]["source"], "manual");
+    assert!(updated_enemy_economy["evidence"]["sources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|v| v == "manual"));
     assert_eq!(
         updated["suggestions"][0]["inputs"]["enemyBuyTag"]["value"],
         "full"
@@ -622,6 +657,10 @@ fn auth_payload_snapshot_manual_roundtrip_and_no_token_leaks() {
         3500
     );
     assert_eq!(replay["result"]["snapshot"]["overrides"]["active"], true);
+    assert_eq!(
+        replay["result"]["snapshot"]["enemyEconomy"]["teamPostBuyMoney"]["source"],
+        "manual"
+    );
     let replay_get = engine.send_request("economy.getState", json!({"sessionId": session_id}));
     assert_eq!(replay_get["result"]["sessionId"], session_id);
     assert_eq!(

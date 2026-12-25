@@ -438,6 +438,11 @@ pub fn validate_protocol_fixture_slice3() -> Result<usize, String> {
     validate_protocol_fixture_file("slice3.jsonl")
 }
 
+/// Validate the published slice-4 (enemy-economy estimator) fixture JSONL.
+pub fn validate_protocol_fixture_slice4() -> Result<usize, String> {
+    validate_protocol_fixture_file("slice4.jsonl")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -455,6 +460,55 @@ mod tests {
         assert_eq!(value["details"]["port"], 3791);
         let err = ProtocolError::invalid_request("bad");
         assert_eq!(err.to_value()["code"], "INVALID_REQUEST");
+    }
+
+    #[test]
+    fn protocol_fixture_slice4_enemy_economy_shape() {
+        let count = validate_protocol_fixture_slice4().unwrap();
+        assert!(count >= 4);
+        let path = format!(
+            "{}/../../fixtures/protocol/slice4.jsonl",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let text = std::fs::read_to_string(path).unwrap();
+        let messages: Vec<Value> = text
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .map(|line| serde_json::from_str::<Value>(line).unwrap())
+            .collect();
+        let hello = messages
+            .iter()
+            .find(|line| line["msg"]["id"] == 1 && line["dir"] == "s2c")
+            .unwrap();
+        let features = hello["msg"]["result"]["features"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>();
+        assert!(features.contains(&"enemy-economy"));
+        let snapshot = messages
+            .iter()
+            .find(|line| line["msg"]["id"] == 2 && line["dir"] == "s2c")
+            .unwrap();
+        let enemy = &snapshot["msg"]["result"]["enemyEconomy"];
+        assert_eq!(enemy["enemySide"], "T");
+        assert_eq!(enemy["method"], "particle_filter");
+        assert!(enemy["teamPreBuyMoney"]["point"].is_i64());
+        assert!(enemy["teamPreBuyMoney"]["low"].is_i64());
+        assert!(enemy["teamBuyTag"]["distribution"]["full"].is_number());
+        assert!(enemy["evidence"]["sources"].is_array());
+        assert!(enemy["unknowns"].is_array());
+        assert!(enemy["estimatorVersion"].is_string());
+        assert!(enemy["calibrationVersion"].is_string());
+        let manual = messages
+            .iter()
+            .find(|line| line["msg"]["id"] == 3 && line["dir"] == "s2c")
+            .unwrap();
+        let manual_enemy = &manual["msg"]["result"]["enemyEconomy"];
+        assert_eq!(manual_enemy["teamPostBuyMoney"]["source"], "manual");
+        assert_eq!(manual_enemy["teamBuyTag"]["point"], "force");
+        assert_eq!(manual_enemy["players"][0]["buyTag"]["source"], "manual");
     }
 
     #[test]
