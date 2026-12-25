@@ -7,6 +7,8 @@
 # (validated 1.100.1). Optional: uv/.venv with scripts/ocr/requirements.lock
 # for HF CLI inspection and fixture regeneration (committed fixtures/goldens
 # work without Python packages).
+#
+# Usage: scripts/ocr/validate-ocr.sh [--quick] [--with-screenshots]
 set -euo pipefail
 
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null || true)"
@@ -16,14 +18,16 @@ if [ -z "$ROOT" ]; then
 fi
 
 QUICK=0
+WITH_SCREENSHOTS=0
 for arg in "$@"; do
   case "$arg" in
     --quick) QUICK=1 ;;
+    --with-screenshots) WITH_SCREENSHOTS=1 ;;
     -h|--help)
-      sed -n '2,12p' "$0"
+      sed -n '2,18p' "$0"
       exit 0
       ;;
-    *) echo "error: unknown argument: $arg (use --quick)" >&2; exit 2 ;;
+    *) echo "error: unknown argument: $arg (use --quick / --with-screenshots)" >&2; exit 2 ;;
   esac
 done
 
@@ -187,6 +191,21 @@ for name, meta in pins['baselines']['fixtures'].items():
         sys.exit(1)
 PY
 
+# 3b. Verify committed reference screenshots (quick static HUD checks).
+"$PYTHON_BIN" - "$PINS" "$ROOT" <<'PY' || exit 1
+import hashlib, json, pathlib, sys
+pins = json.load(open(sys.argv[1]))
+root = pathlib.Path(sys.argv[2])
+for name, meta in pins.get('reference_screenshots', {}).get('files', {}).items():
+    path = root / meta['path']
+    if not path.is_file():
+        print(f"error: missing reference screenshot {path}", file=sys.stderr)
+        sys.exit(1)
+    if hashlib.sha256(path.read_bytes()).hexdigest() != meta['sha256']:
+        print(f"error: reference screenshot sha256 mismatch: {path}", file=sys.stderr)
+        sys.exit(1)
+PY
+
 # 4. Build the probe with committed exact Cargo.lock and run golden cases.
 mkdir -p "$PROBE_DIR/src" "$RESULTS_DIR"
 sync_file() {
@@ -286,3 +305,22 @@ for case in checked:
           f"results={d['result_count']}")
 print('validation assertions passed')
 PY
+# 6. Optional quick checks on committed reference CS2 HUD screenshots.
+if [ "$WITH_SCREENSHOTS" = "1" ]; then
+  SCREENSHOT_DIR="$ROOT/scripts/ocr/baselines/screenshots"
+  for name in csscreen1.jpg 1080p-2kills-cs2-screen.jpg 3kills-1080p-screen.jpg; do
+    out="$RESULTS_DIR/screenshot_${name%.jpg}.json"
+    run_case "screenshot_${name%.jpg}" small "$SCREENSHOT_DIR/$name" --threads 2 --min-conf 0.5 --warmup 0 --runs 1
+  done
+  "$PYTHON_BIN" - "$RESULTS_DIR" <<'PY'
+import json, pathlib, sys
+root = pathlib.Path(sys.argv[1])
+for name in ['screenshot_csscreen1', 'screenshot_1080p-2kills-cs2-screen', 'screenshot_3kills-1080p-screen']:
+    d = json.loads((root / f'{name}.json').read_text())
+    assert d['result_count'] >= 5, (name, 'expected HUD text results', d['result_count'])
+    top = sorted(d['results'], key=lambda r: -r['confidence'])[:8]
+    print(f"{name}: {d['result_count']} results, cold={d['cold_run_ms']:.1f}ms; sample: " +
+          ' | '.join(r['text'] for r in top))
+print('reference screenshot checks passed (non-golden quick check)')
+PY
+fi

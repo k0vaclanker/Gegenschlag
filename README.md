@@ -73,10 +73,13 @@ messages only and logs go to stderr.
 The local PP-OCRv6 small/medium OCR inference baseline is validated and
 documented in this repository: [`docs/ocr-inference-validation.md`](docs/ocr-inference-validation.md)
 plus `scripts/ocr/` (`MODEL_PINS.json`, validation scripts, Rust probe,
-deterministic fixtures and golden outputs). It uses the clean-room `ocr-rs`
+deterministic fixtures/golden outputs and 3 committed static CS2 HUD reference
+screenshots for quick OCR/vision smoke checks). It uses the clean-room `ocr-rs`
 fork + published `mnn-runtime` 0.1.0 with the pinned prebuilt MNN 3.6.1 archive
 (build-time only; runtime local/offline). Model binaries stay in the
 `k0vaclanker/ocr-rs` fork/Hugging Face source repos and are not committed here.
+Run `scripts/ocr/validate-ocr.sh --quick --with-screenshots` for the quick
+baseline + reference-screenshot smoke check.
 
 ## License
 

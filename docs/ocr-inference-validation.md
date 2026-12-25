@@ -73,6 +73,9 @@ scripts/ocr/validate-ocr.sh --quick
 # 3. Full validation (adds small 720p HUD + medium two-line labels golden cases).
 scripts/ocr/validate-ocr.sh
 
+# 3b. Optional quick smoke on committed reference CS2 HUD screenshots (small model).
+scripts/ocr/validate-ocr.sh --quick --with-screenshots
+
 # Optional: verify downloaded/inspected HF provenance files (needs .venv above).
 scripts/ocr/fetch-hf-models.sh            # downloads pinned HF repos to prior-art/hf-models/
 SKIP_DOWNLOAD=1 scripts/ocr/fetch-hf-models.sh  # offline hash verification of existing files
@@ -111,6 +114,7 @@ Committed under `scripts/ocr/` (small, reviewable, reproducible baseline):
 | `probe/Cargo.toml`, `probe/Cargo.lock`, `probe/src/main.rs` | Validation CLI and exact transitive Rust lock; probe path is rewritten to `$OCR_RS` by the script. |
 | `baselines/fixtures/*.png` | 7 deterministic synthetic fixtures (labels, killfeed, RGBA killfeed, scoreboard, 720p HUD, blank, tight line). |
 | `baselines/golden/*.json` | Golden small/medium OCR outputs (texts exact, confidence/bbox with tolerance); no timings/paths. |
+| `baselines/screenshots/*.jpg` | 3 user-provided static 1366×768 CS2 HUD reference screenshots + README/hashes for quick OCR/vision smoke checks until real Windows/CS2 captures exist; not golden assertions yet. |
 
 Generated locally and gitignored (never commit): `prior-art/ocr-rs/`,
 `prior-art/hf-models/`, `eval/ocr/probe/`, `eval/ocr/results/`.
@@ -278,6 +282,26 @@ download).
   Latin/Chinese/Japanese languages; the fork also contains PP-OCRv5 script
   models (e.g. Cyrillic/Korean) if later needed (not validated here). Real
   Windows/CS2 frame and ROI calibration validation remains deferred.
+
+## Reference CS2 HUD screenshots (quick checks)
+
+Three user-provided static CS2 gameplay screenshots (1366×768 RGB JPEGs,
+committed with permission) live in `scripts/ocr/baselines/screenshots/` with
+their own `README.md`, exact hashes and visible-HUD notes:
+
+- `csscreen1.jpg` — Dust II tunnel/stairs HUD: top economy/equipment bar,
+  `$2150`, AK-47, killfeed rows, 1:27 / 1-3.
+- `1080p-2kills-cs2-screen.jpg` — Lower Tunnel / Butterfly Knife, `$150`,
+  1:42 / 7-5, killfeed rows.
+- `3kills-1080p-screen.jpg` — Bombsite B / M4A1-S, `$550`, 8-5, killfeed rows.
+
+They give real-looking CS2 HUD text for quick OCR/vision smoke checks and ROI
+framing while Windows/CS2 capture is deferred. They are **not golden accuracy
+assertions** (filenames say `1080p` but frames are 1366×768; no ROI/UI-scale
+calibration yet). Run `scripts/ocr/validate-ocr.sh --quick --with-screenshots`
+to verify hashes and check the small model finds HUD text (>=5 results each;
+sample texts printed; raw JSON under gitignored `eval/ocr/results/`). Hashes are
+recorded in `MODEL_PINS.json` (`reference_screenshots`).
 
 ## Known limitations / remaining work
 

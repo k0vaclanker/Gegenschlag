@@ -287,5 +287,32 @@
         "sha256": "e95f78c7f8e08c503df8dc3b93007109090a71afe4f3ab0b38ada55109490517"
       }
     }
+  },
+  "reference_screenshots": {
+    "dir": "scripts/ocr/baselines/screenshots",
+    "note": "User-provided static CS2 HUD screenshots for quick OCR/vision smoke checks until real local Windows/CS2 captures are available; not golden accuracy assertions.",
+    "files": {
+      "csscreen1.jpg": {
+        "path": "scripts/ocr/baselines/screenshots/csscreen1.jpg",
+        "size": 87980,
+        "width": 1366,
+        "height": 768,
+        "sha256": "0a6d1f64b560aaf97f607704e3fe7a69b5812c19a8d42ea7bda5b4c86ea7680c"
+      },
+      "1080p-2kills-cs2-screen.jpg": {
+        "path": "scripts/ocr/baselines/screenshots/1080p-2kills-cs2-screen.jpg",
+        "size": 120731,
+        "width": 1366,
+        "height": 768,
+        "sha256": "daff57d1f211b0ea20635322352505f388b12453048b781e6f4cd723d6536729"
+      },
+      "3kills-1080p-screen.jpg": {
+        "path": "scripts/ocr/baselines/screenshots/3kills-1080p-screen.jpg",
+        "size": 144336,
+        "width": 1366,
+        "height": 768,
+        "sha256": "76c80fd93db6472410361bfb7954c41005cbd7500d03371d33177f5753c3e78f"
+      }
+    }
   }
 }
