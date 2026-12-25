@@ -16,7 +16,8 @@ status warnings; the protocol surface is version-checked at start.
 
 - **Display capture only.** The sidecar creates/uses an OBS source whose kind is
   in the display-capture allowlist (`monitor_capture` on Windows,
-  `xshm_input`/`xshm_input_v2` on X11, `display_capture`/`screen_capture` on
+  `xshm_input_v2` on X11 (legacy `xshm_input` also in allowlist but obsolete in
+  OBS 32+), `display_capture`/`screen_capture` on
   macOS, `pipewire-screen-capture-source` on Wayland when preconfigured).
   `game_capture` and `window_capture` are rejected with
   `CAPTURE_UNSAFE_SOURCE`.
@@ -168,9 +169,11 @@ crates/gegenschlag-capture/
               config.json rendering/preparation, executable discovery
   guard.rs    best-effort clean-game/HLAE preflight (Linux /proc, Windows
               ToolHelp process/module names); pure evaluate_guard() for tests
-  ws.rs       minimal RFC 6455 local WebSocket client/server codec + obs-websocket
-              v5 Hello/Identify/Identified + SHA-256 challenge auth + correlated
-              requests; 32 MiB message guard; loopback connect only
+  ws.rs       minimal RFC 6455 local WebSocket client/server codec with role-aware
+              masking (client masks all frames incl. ping/pong/close; server
+              frames unmasked; invalid masking rejected) + obs-websocket v5
+              Hello/Identify/Identified + SHA-256 challenge auth + correlated
+              requests + clean close handshake; 32 MiB message guard; loopback
   obs.rs      CaptureProvider trait seam + ObsCaptureProvider: managed OBS
               process launch/wait/stop, existing-server connect, display-capture
               scene/source provisioning, GetSourceScreenshot capture, auth/version/
@@ -205,7 +208,7 @@ implement the same trait without touching protocol/storage/correlation.
 
 ## 4. Managed OBS launch, isolation and configuration
 
-### Linux (validated by unit tests; real-OBS launch blocked on this host CPU)
+### Linux (validated with real apt OBS 32.1.0 on X11; 33.0.3 blocked on this host CPU)
 
 - Config root: `<dataDir>/obs/config/obs-studio` via child env
   `XDG_CONFIG_HOME=<dataDir>/obs/config` (no user `~/.config` pollution; works
@@ -215,10 +218,21 @@ implement the same trait without touching protocol/storage/correlation.
   Password is **not** passed on the command line; it lives only in the private
   plugin config file.
 - Precreated isolated files:
+  - The controller queries `GetInputKindList` and chooses the current OBS
+    display-capture kind (`xshm_input_v2` on Linux X11; legacy `xshm_input` is
+    rejected by OBS 32+ `CreateInput` with code 605). `sourceKind` is
+    validated before `CreateInput` (`CAPTURE_SOURCE_KIND_UNSUPPORTED`).
+  - OBS's WebSocket server starts during plugin load, before the frontend is
+    ready; requests can return status `207 NotReady` while the scene collection
+    loads. Provisioning retries `207` until `startTimeoutMs` (`request_ready`).
   - `<config>/obs-studio/user.ini` (if missing): `[General] FirstRun=true`
     (avoids auto-config wizard), `[Basic] Profile=GegenschlagCapture
     SceneCollection=GegenschlagCapture`, `[BasicWindow] SysTrayEnabled=true
     SysTrayWhenStarted=true`.
+  - XSHM `GetInputPropertiesListPropertyItems` prepends a disabled
+    "Select a Display" placeholder (`itemValue -1`); the controller filters
+    disabled/placeholder entries before mapping `displayIndex` and selects by
+    numeric value where applicable.
   - `<config>/obs-studio/plugin_config/obs-websocket/config.json`:
     `server_enabled=true`, `server_port=<port>`, `auth_required=true`,
     `alerts_enabled=false`, `first_load=false`, `server_password=<generated>`.
@@ -394,7 +408,77 @@ are ever issued.
   `capture.json`.
 - Protocol fixture `fixtures/protocol/slice3.jsonl` validated by tests/selftest.
 
-### Real OBS 33.0.3 Linux artifact inspection (blocked at execution)
+### Real OBS Linux X11 runtime validation (passed with apt OBS 32.1.0)
+
+Validated on the dev host (Ubuntu 26.04, X11 `DISPLAY=:0`, 1366x768,
+Intel i5-3337U, Firefox fullscreen playing a CS2 YouTube video):
+
+- OBS: `/usr/bin/obs` = **32.1.0-0ubuntu3** with obs-websocket **5.7.2** (apt
+  package; not the 33.0.3 target, so `OBS_VERSION_UNEXPECTED` was emitted as a
+  status warning and start/stop continued gracefully).
+- Reproducible script: `scripts/obs-real-smoke.py` (real engine binary, managed
+  OBS launch with isolated `<tmp>/data/obs/config` via `XDG_CONFIG_HOME`,
+  auth-enabled GSI fixture POST, preflight, configure, start, timed + manual
+  screenshot, frames/frame.get, replay, status, stop/shutdown, password/token
+  non-leak assertions, optional `--save-frame` with ffmpeg luma check).
+- Command used for the release check:
+  `python3 scripts/obs-real-smoke.py --engine target/release/gegenschlag-engine --save-frame /tmp/real-smoke-release.jpg`
+  (frame not committed).
+- Results (release run): `guard.cleanGame=true`,
+  `obsVersion=32.1.0`, `obsWebSocketVersion=5.7.2`,
+  `sourceKind=xshm_input_v2`, `displaySelected=eDP-1 (1366x768 @ 0,0)`,
+  `warnings=["OBS_VERSION_UNEXPECTED"]`; timed frame 1 and manual frame 2 were
+  **1366x768 JPEG** (`bytes=136354/136080`, request latency `59/79 ms`),
+  manifest/session persisted under `sessions/<id>/capture/`, `capture.frames`
+  and `capture.frame.get` (`imageData` data URI) worked, `session.replay`
+  returned 2 `captureFrames`, `capture.status` showed `state=running` then
+  `capture.stop` returned `state=stopped`. GSI correlation for the single
+  posted fixture payload was explicit: `payloadSeq=1`, `deltaMs=2039`,
+  `skewToleranceMs=500`, `withinTolerance=false`,
+  `matchQuality=outside_tolerance` (expected because the fixture was posted
+  ~2 s before the screenshot; the synthetic test did not simulate a stream of
+  payloads). No password or GSI token appeared in stdout protocol/stderr.
+  OBS log confirmed `User added source 'GegenschlagDisplay' (xshm_input_v2)`,
+  `xshm-input: Geometry 1366x768 @ 0,0`, WebSocket close code `1000`
+  (`gegenschlag done`), and clean OBS shutdown; no OBS/engine processes were
+  left running.
+- Frame evidence (release run): `/tmp/real-smoke-release.jpg`, SHA-256
+  `baeea0f1103eab15b29b176957b4659ae05f1cfcff01515382637e9a82c2c6cc`,
+  `ffprobe` mjpeg 1366x768; `ffmpeg signalstats` YMIN=0, YAVG≈46.19, YMAX=255
+  (nonblank); visually inspected and confirmed to show the Firefox window/
+  YouTube CS2 video page on the captured desktop (earlier debug run captured
+  Firefox fullscreen CS2 gameplay, also visually confirmed). No screenshots
+  committed.
+- Earlier real failures found and fixed during this pass:
+  1. WebSocket client sent **unmasked Close/Pong** frames (`write_close` and
+     auto-Pong hardcoded `mask=false`); real OBS closed the session with code
+     `1002 Clients may not send unmasked frames`. Fixed role-aware masking in
+     `WsConn` (client masks all frames; server frames unmasked; invalid masking
+     rejected) and mock server now enforces the same; added tests for ping/pong/
+     close masking, >125/>65535 extended lengths, mock rejection of unmasked
+     client frames, and client rejection of masked server frames.
+  2. Linux default source kind `xshm_input` is obsolete in OBS 32.1.0; OBS
+     `CreateInput` returned code 605 (`input kind is not supported`). Fixed
+     default to `xshm_input_v2`, added `GetInputKindList` validation/selection
+     and `CAPTURE_SOURCE_KIND_UNSUPPORTED` error.
+  3. XSHM v2 property list starts with disabled "Select a Display" (`-1`), so
+     `displayIndex:0` was read as disabled (`CAPTURE_DISPLAY_NOT_FOUND`). Fixed
+     by filtering disabled items/value matching (mock reproduces placeholder).
+  4. OBS WebSocket server may be listening before frontend/scene collection is
+     ready (`GetVersion` returned `207 NotReady` in early-connect trace).
+     Added `request_ready` retry on status 207 until `startTimeoutMs`; managed
+     runs then provisioned reliably. Original `CreateScene` timeout was not
+     reproduced after the readiness/masking/kind fixes; managed smoke repeated
+     successfully across 3 real runs.
+- Caveats observed: OBS 32.1.0 logs a harmless portal warning on this host
+  (`Failed to register with host portal ... Connection already associated with
+  an application ID`) and in one of three runs logged an OBS-internal source
+  cleanup warning on SIGTERM shutdown (`Not all sources were cleared ...` /
+  `Double destroy`); the sidecar closed WebSocket cleanly (code 1000) and the
+  OBS process exited cleanly. These are external OBS behaviors; the official
+  33.0.3 target remains to be re-validated on a supported CPU.
+
+### Real OBS 33.0.3 Linux artifact inspection (still blocked at execution)
 
 - Downloaded official release asset
   `OBS-Studio-33.0.3-Ubuntu-26.04-x86_64.deb` (159,285,850 bytes, SHA-256
@@ -442,19 +526,21 @@ are ever issued.
    compiled for baseline):**
    - Install official 33.0.3 `.deb` on Ubuntu 26.04 (or build tag `33.0.3` from
      source); run under X11 or `xvfb-run` for headless validation; verify
-     `xshm_input` source, isolated `<dataDir>/obs/config` tree, screenshot
+     `xshm_input_v2` source, isolated `<dataDir>/obs/config` tree, screenshot
      correlation. Wayland: configure an existing display source via portal
      (`pipewire-screen-capture-source`) or use X11/Xvfb; unattended portal
      selection is not supported.
 3. Record exact OBS/obs-websocket versions, source kind selected, monitor/WGC
    vs DXGI method (OBS log), capture latency/delta stats, disk usage per minute,
    and any anti-cheat/Trusted Mode observations in a follow-up validation note.
+   Re-run `python3 scripts/obs-real-smoke.py --engine target/release/gegenschlag-engine`
+   against the pinned 33.0.3 binary on an x86-64-v3 capable host when available.
 
 ## 9. Alternatives, critique and recommendation
 
 | Approach | VAC/injection safety | Windows | Linux | Headless/background | Latency/skew | Cost/complexity |
 | --- | --- | --- | --- | --- | --- | --- |
-| **OBS display capture + obs-websocket `GetSourceScreenshot` (baseline)** | Clean (OS display duplication; no game injection); OBS external GPL process | Good (DXGI/WGC, works with CS2 Trusted Mode; portable config) | Good on X11 (`xshm_input`); Wayland portal needs user selection; official 33.0.3 bin requires x86-64-v3 | No true headless; minimized-to-tray on desktop; Xvfb on Linux | Request/response ~tens of ms + midpoint uncertainty exposed; GSI buffer/throttle lag dominates | Modest sidecar code; requires user-installed OBS 33.0.3; CPU cost of OBS render + monitor capture, low at 1 fps |
+| **OBS display capture + obs-websocket `GetSourceScreenshot` (baseline)** | Clean (OS display duplication; no game injection); OBS external GPL process | Good (DXGI/WGC, works with CS2 Trusted Mode; portable config) | Good on X11 (`xshm_input_v2`, real OBS 32.1.0 validated); Wayland portal needs user selection; official 33.0.3 bin requires x86-64-v3 | No true headless; minimized-to-tray on desktop; Xvfb on Linux | Request/response ~tens of ms + midpoint uncertainty exposed; GSI buffer/throttle lag dominates | Modest sidecar code; requires user-installed OBS 33.0.3; CPU cost of OBS render + monitor capture, low at 1 fps |
 | xcap / Rust WGC+DXGI (Linux X11/Wayland portal) | Clean OS capture, no OBS/GPL process | WGC/DXGI support available in modern crates; needs per-monitor/WGC work | x11rb/pipewire/portal complexity; Wayland permissions | Truly background/headless possible (Linux Xvfb; Windows service-like) | Direct capture likely lower latency than OBS request | Adds substantial capture/platform crate deps; must maintain Win/Linux backends; no OBS dependency |
 | Native DXGI Desktop Duplication (own C++/windows-rs) | Clean | Good cross-GPU caveats; fullscreen exclusive/display-change handling needed | N/A (X11 XSHM/portal separately) | Background capable | Low capture latency; still needs frame encode/IO | High maintenance/platform edge cases; Windows-only |
 | OBS recording (MKV/MP4) + ffmpeg frame extraction | Clean if display capture used | Good | Good | Same OBS GUI limitation | High: container/encoder buffering, frame PTS alignment harder; post-hoc not live | High disk/CPU (video stream), needs ffmpeg, more failure modes; unnecessary for low-rate snapshots |

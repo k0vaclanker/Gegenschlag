@@ -79,6 +79,7 @@ Failure:
 | `CAPTURE_UNSAFE_SOURCE` | Existing/configured OBS source kind is not an allowed display-capture kind (e.g. `game_capture`) |
 | `CAPTURE_DISPLAY_NOT_FOUND` | Configured `displayIndex` not available/enabled in OBS |
 | `CAPTURE_FORMAT_UNSUPPORTED` | Configured image format not supported by OBS |
+| `CAPTURE_SOURCE_KIND_UNSUPPORTED` | Configured display-capture source kind not available in this OBS build |
 | `CAPTURE_PLATFORM_UNSUPPORTED` | Managed launch unsupported on this platform (macOS in this slice) |
 | `CAPTURE_NOT_RUNNING` | Capture not started/connected |
 | `NO_ACTIVE_SESSION` | On-demand/frame query needs an active GSI session (or explicit existing `sessionId`) |
@@ -450,7 +451,7 @@ Params `{}`. Result: `CaptureStatus`:
   "collectionName": "GegenschlagCapture",
   "sceneName": "GegenschlagCapture",
   "sourceName": "GegenschlagDisplay",
-  "sourceKind": "monitor_capture|xshm_input|...",
+  "sourceKind": "monitor_capture|xshm_input_v2|...",
   "displayIndex": 0,
   "displaySelected": null,
   "intervalMs": 1000,
@@ -518,7 +519,7 @@ stopped/not connected, otherwise `CAPTURE_ALREADY_RUNNING`):
   "collectionName": "GegenschlagCapture",
   "sceneName": "GegenschlagCapture",
   "sourceName": "GegenschlagDisplay",
-  "sourceKind": "monitor_capture|xshm_input|xshm_input_v2|display_capture|screen_capture|pipewire-screen-capture-source or empty-string-to-clear",
+  "sourceKind": "monitor_capture|xshm_input_v2|xshm_input|display_capture|screen_capture|pipewire-screen-capture-source or empty-string-to-clear",
   "displayIndex": 0,
   "intervalMs": 1000,
   "captureOnTransitions": true,
@@ -604,7 +605,7 @@ when `includeImage` is true. Errors: `SESSION_*`, `NO_ACTIVE_SESSION`,
   "requestLatencyMs": 20,
   "trigger": "timed|manual|transition",
   "sourceName": "GegenschlagDisplay",
-  "sourceKind": "xshm_input|monitor_capture|...",
+  "sourceKind": "xshm_input_v2|monitor_capture|...",
   "displayIndex": 0,
   "roi": {"x": 0, "y": 0, "width": 1920, "height": 1080},
   "width": 1920,
@@ -1239,6 +1240,19 @@ session artifacts.
   `matchQuality`; best-effort clean-game/HLAE preflight guard
   (`CAPTURE_HLAE_DETECTED` refusal when required); display-capture-only source
   allowlist (game/window capture refused); all prior methods/fields preserved.
-  Real OBS 33.0.3 execution could not be validated on the local Ivy Bridge CPU
-  (official Ubuntu 26.04 binary requires x86-64-v3); mock obs-websocket v5
-  integration tests validate end-to-end behavior. Fixture `slice3.jsonl` added.
+  OBS 33.0.3 execution is still blocked on the local Ivy Bridge CPU (official
+  Ubuntu 26.04 binary requires x86-64-v3); real Linux X11 validation later
+  passed with apt OBS 32.1.0/obs-websocket 5.7.2 (see `docs/obs-capture.md`).
+  Fixture `slice3.jsonl` added.
+- 2026-12-25: real OBS Linux X11 validation fixes (additive/behavioral, no
+  protocol fields removed): role-aware RFC6455 masking (client masks ping/pong/
+  close; server frames unmasked; invalid masking rejected; mock enforces too)
+  and close handshake; Linux default display source kind `xshm_input_v2`
+  (legacy `xshm_input` obsolete in OBS 32+), `GetInputKindList` validation and
+  `CAPTURE_SOURCE_KIND_UNSUPPORTED`; ignore disabled XSHM "Select a Display"
+  placeholder; retry obs-websocket `207 NotReady` during startup until
+  `startTimeoutMs`; mock/integration coverage for OBS version mismatch warning,
+  extended frame lengths, masking enforcement. Validated with real OBS 32.1.0
+  on X11 (1366x768 display capture of Firefox) while `OBS_VERSION_UNEXPECTED`
+  warning is surfaced gracefully; official 33.0.3 target remains blocked on
+  this CPU. `sourceKind` examples/fixture updated to `xshm_input_v2`.

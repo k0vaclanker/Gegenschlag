@@ -95,11 +95,17 @@ baseline + reference-screenshot smoke check.
 OBS Studio is not bundled/downloaded. Target pin is OBS Studio **33.0.3** with
 bundled **obs-websocket 5.7.6**; Linux managed mode isolates config via
 `<dataDir>/obs/config`, Windows managed mode expects a writable portable OBS
-root (`--portable`). Local validation runs end-to-end against the in-process
-mock obs-websocket v5 server (`gegenschlag_capture::mock::MockObsServer`) in
-unit/integration tests; the official OBS 33.0.3 Ubuntu 26.04 `.deb` binary
-requires x86-64-v3 (AVX2) and could not execute on the local Ivy Bridge dev
-host, so real OBS/CS2/Windows-VAC validation remains a documented checklist in
+root (`--portable`). Local unit/integration tests run end-to-end against the in-process mock
+obs-websocket v5 server (`gegenschlag_capture::mock::MockObsServer`), and a
+reproducible real-engine runnable smoke script is available at
+[`scripts/obs-real-smoke.py`](scripts/obs-real-smoke.py). Real Linux X11 display
+capture was validated with apt OBS **32.1.0** (obs-websocket 5.7.2) under the
+1366x768 `DISPLAY=:0` desktop (Firefox fullscreen CS2 video): managed launch,
+isolated config, xshm_input_v2 display source, timed/manual 1366x768 frames,
+manifest/correlation/replay/status, clean WS close and OBS stop, and graceful
+`OBS_VERSION_UNEXPECTED` warning. The official OBS 33.0.3 Ubuntu 26.04 `.deb`
+binary still requires x86-64-v3 (AVX2) and cannot execute on the local Ivy
+Bridge CPU; Windows/CS2/VAC runtime validation remains a documented checklist in
 [`docs/obs-capture.md`](docs/obs-capture.md).
 
 ## License

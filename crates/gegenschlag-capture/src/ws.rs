@@ -35,19 +35,32 @@ pub enum WsMessage {
     },
 }
 
+/// Role of a local WebSocket endpoint (controls RFC 6455 masking rules).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum WsRole {
+    /// Local socket speaks as a client: outgoing frames MUST be masked,
+    /// incoming frames MUST be unmasked.
+    Client,
+    /// Local socket speaks as a server: outgoing frames MUST be unmasked,
+    /// incoming frames MUST be masked.
+    Server,
+}
+
 /// A connected WebSocket transport (client or server side).
 pub(crate) struct WsConn {
     stream: TcpStream,
     buf: Vec<u8>,
     pos: usize,
+    role: WsRole,
 }
 
 impl WsConn {
-    fn new(stream: TcpStream, leftover: Vec<u8>) -> Self {
+    fn new(stream: TcpStream, leftover: Vec<u8>, role: WsRole) -> Self {
         Self {
             stream,
             buf: leftover,
             pos: 0,
+            role,
         }
     }
 
@@ -86,12 +99,8 @@ impl WsConn {
         Ok(())
     }
 
-    pub(crate) async fn write_frame(
-        &mut self,
-        opcode: u8,
-        payload: &[u8],
-        mask: bool,
-    ) -> CaptureResult<()> {
+    pub(crate) async fn write_frame(&mut self, opcode: u8, payload: &[u8]) -> CaptureResult<()> {
+        let mask = self.role == WsRole::Client;
         let mut frame = Vec::with_capacity(payload.len() + 14);
         frame.push(0x80 | (opcode & 0x0F));
         let len = payload.len();
@@ -119,14 +128,18 @@ impl WsConn {
     }
 
     pub(crate) async fn write_text(&mut self, text: &str) -> CaptureResult<()> {
-        self.write_frame(0x1, text.as_bytes(), true).await
+        self.write_frame(0x1, text.as_bytes()).await
+    }
+
+    pub(crate) async fn write_ping(&mut self, payload: &[u8]) -> CaptureResult<()> {
+        self.write_frame(0x9, payload).await
     }
 
     pub(crate) async fn write_close(&mut self, code: u16, reason: &str) -> CaptureResult<()> {
         let mut payload = Vec::with_capacity(2 + reason.len());
         payload.extend_from_slice(&code.to_be_bytes());
         payload.extend_from_slice(reason.as_bytes());
-        self.write_frame(0x8, &payload, false).await
+        self.write_frame(0x8, &payload).await
     }
 
     async fn read_raw_frame(&mut self) -> CaptureResult<(bool, u8, Vec<u8>)> {
@@ -134,6 +147,14 @@ impl WsConn {
         let fin = (head[0] & 0x80) != 0;
         let opcode = head[0] & 0x0F;
         let masked = (head[1] & 0x80) != 0;
+        let expected_masked = self.role == WsRole::Server;
+        if masked != expected_masked {
+            return Err(CaptureError::ObsProtocol(if expected_masked {
+                "received unmasked WebSocket frame from client".to_string()
+            } else {
+                "received masked WebSocket frame from server".to_string()
+            }));
+        }
         let len_code = head[1] & 0x7F;
         let len = match len_code {
             0..=125 => len_code as usize,
@@ -180,8 +201,8 @@ impl WsConn {
             let (fin, opcode, payload) = self.read_raw_frame().await?;
             match opcode {
                 0x9 => {
-                    // Ping -> Pong.
-                    self.write_frame(0xA, &payload, false).await?;
+                    // Ping -> Pong (masked when local endpoint is the client).
+                    self.write_frame(0xA, &payload).await?;
                     continue;
                 }
                 0xA => continue,
@@ -289,7 +310,7 @@ impl WsConn {
                     "invalid WebSocket upgrade accept key".to_string(),
                 ));
             }
-            Ok(Self::new(stream, leftover))
+            Ok(Self::new(stream, leftover, WsRole::Client))
         };
         match tokio::time::timeout(timeout, connect).await {
             Ok(result) => result,
@@ -339,7 +360,7 @@ impl WsConn {
             );
             stream.write_all(response.as_bytes()).await?;
             stream.flush().await?;
-            Ok(Self::new(stream, leftover))
+            Ok(Self::new(stream, leftover, WsRole::Server))
         };
         match tokio::time::timeout(timeout, handshake).await {
             Ok(result) => result,
@@ -567,7 +588,14 @@ impl ObsWsClient {
                 "requestData": request_data,
             }
         });
-        self.conn.write_text(&payload.to_string()).await?;
+        let payload_text = payload.to_string();
+        tracing::debug!(
+            request = request_type,
+            request_id = request_id.as_str(),
+            bytes = payload_text.len(),
+            "obs-websocket request send"
+        );
+        self.conn.write_text(&payload_text).await?;
         let exchange = async {
             loop {
                 match self.conn.read_message().await? {
@@ -595,6 +623,11 @@ impl ObsWsClient {
                                     .and_then(Value::as_bool)
                                     .unwrap_or(false);
                                 if ok {
+                                    tracing::debug!(
+                                        request = request_type,
+                                        request_id = request_id.as_str(),
+                                        "obs-websocket request ok"
+                                    );
                                     return Ok(data
                                         .get("responseData")
                                         .cloned()
@@ -606,6 +639,13 @@ impl ObsWsClient {
                                     .and_then(Value::as_str)
                                     .unwrap_or("")
                                     .to_string();
+                                tracing::debug!(
+                                    request = request_type,
+                                    request_id = request_id.as_str(),
+                                    code,
+                                    comment = comment.as_str(),
+                                    "obs-websocket request failed"
+                                );
                                 return Err(CaptureError::ObsRequestFailed {
                                     request: request_type.to_string(),
                                     code,
@@ -647,9 +687,26 @@ impl ObsWsClient {
         }
     }
 
-    /// Best-effort close frame and socket shutdown.
+    /// Best-effort close handshake: send masked Close (client role), briefly
+    /// wait for the server Close response, then drop the socket.
     pub async fn close(mut self) {
-        let _ = self.conn.write_close(1000, "gegenschlag done").await;
+        if self
+            .conn
+            .write_close(1000, "gegenschlag done")
+            .await
+            .is_err()
+        {
+            return;
+        }
+        let _ = tokio::time::timeout(Duration::from_millis(500), async {
+            loop {
+                match self.conn.read_message().await {
+                    Ok(WsMessage::Close { .. }) | Err(_) => break,
+                    Ok(_) => continue,
+                }
+            }
+        })
+        .await;
     }
 }
 
@@ -673,5 +730,146 @@ mod tests {
             ws_accept_value("dGhlIHNhbXBsZSBub25jZQ=="),
             "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
         );
+    }
+
+    #[tokio::test]
+    async fn ws_extended_lengths_masking_ping_and_close_round_trip() {
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+            .await
+            .unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut conn = WsConn::accept(stream, Duration::from_secs(3), "obswebsocket.json")
+                .await
+                .unwrap();
+            for expected_len in [300usize, 70_000usize] {
+                match conn.read_message().await.unwrap() {
+                    WsMessage::Text(text) => assert_eq!(text.len(), expected_len),
+                    other => panic!("unexpected message: {other:?}"),
+                }
+                let reply = "y".repeat(expected_len);
+                conn.write_text(&reply).await.unwrap();
+            }
+            conn.write_ping(b"p").await.unwrap();
+            match conn.read_message().await.unwrap() {
+                WsMessage::Text(text) => assert_eq!(text, "after-ping"),
+                other => panic!("unexpected message: {other:?}"),
+            }
+            conn.write_text("done").await.unwrap();
+            match conn.read_message().await.unwrap() {
+                WsMessage::Close {
+                    code: Some(1000), ..
+                } => {}
+                other => panic!("expected masked close, got {other:?}"),
+            }
+        });
+        let mut client = WsConn::connect(
+            "127.0.0.1",
+            addr.port(),
+            Duration::from_secs(3),
+            "obswebsocket.json",
+        )
+        .await
+        .unwrap();
+        for size in [300usize, 70_000usize] {
+            let msg = "x".repeat(size);
+            client.write_text(&msg).await.unwrap();
+            match client.read_message().await.unwrap() {
+                WsMessage::Text(reply) => assert_eq!(reply.len(), size),
+                other => panic!("unexpected reply: {other:?}"),
+            }
+        }
+        client.write_text("after-ping").await.unwrap();
+        match client.read_message().await.unwrap() {
+            WsMessage::Text(reply) => assert_eq!(reply, "done"),
+            other => panic!("unexpected reply: {other:?}"),
+        }
+        client.write_close(1000, "done").await.unwrap();
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn mock_server_accepts_masked_ping_pong_and_close() {
+        let server = crate::mock::MockObsServer::start("pw").await.unwrap();
+        server.enable_ping_after_identify();
+        let mut client = ObsWsClient::connect(server.port(), "pw", Duration::from_secs(2))
+            .await
+            .unwrap();
+        let data = client
+            .request("GetVersion", json!({}), Duration::from_secs(2))
+            .await
+            .unwrap();
+        assert_eq!(data["obsVersion"], "33.0.3");
+        client.close().await;
+        tokio::time::sleep(Duration::from_millis(150)).await;
+        let errors = server.errors();
+        assert!(errors.is_empty(), "mock server protocol errors: {errors:?}");
+    }
+
+    #[tokio::test]
+    async fn mock_server_rejects_unmasked_client_frame() {
+        let server = crate::mock::MockObsServer::start("pw").await.unwrap();
+        let stream = tokio::net::TcpStream::connect(("127.0.0.1", server.port()))
+            .await
+            .unwrap();
+        let (mut reader, mut writer) = stream.into_split();
+        writer
+            .write_all(
+                b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n",
+            )
+            .await
+            .unwrap();
+        writer.flush().await.unwrap();
+        let mut buf = [0u8; 1024];
+        let _ = reader.read(&mut buf).await.unwrap();
+        // Deliberately invalid: client->server frame with mask bit clear.
+        let payload = br#"{"op":1,"d":{"rpcVersion":1}}"#;
+        let mut frame = vec![0x81, payload.len() as u8];
+        frame.extend_from_slice(payload);
+        writer.write_all(&frame).await.unwrap();
+        writer.flush().await.unwrap();
+        tokio::time::sleep(Duration::from_millis(150)).await;
+        let errors = server.errors();
+        assert!(
+            errors.iter().any(|e| e.contains("unmasked")),
+            "expected masking error, got {errors:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn client_rejects_masked_server_frame() {
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+            .await
+            .unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut conn = WsConn::accept(stream, Duration::from_secs(3), "obswebsocket.json")
+                .await
+                .unwrap();
+            // Deliberately invalid: server->client frame with mask bit set.
+            let payload = b"{\"op\":0}";
+            let key = [1u8, 2, 3, 4];
+            let mut frame = vec![0x81, 0x80 | payload.len() as u8];
+            frame.extend_from_slice(&key);
+            for (i, byte) in payload.iter().enumerate() {
+                frame.push(byte ^ key[i % 4]);
+            }
+            conn.write_raw(&frame).await.unwrap();
+            tokio::time::sleep(Duration::from_millis(150)).await;
+        });
+        let mut client = WsConn::connect(
+            "127.0.0.1",
+            addr.port(),
+            Duration::from_secs(3),
+            "obswebsocket.json",
+        )
+        .await
+        .unwrap();
+        let err = client.read_message().await.unwrap_err();
+        assert!(matches!(err, CaptureError::ObsProtocol(_)), "{err:?}");
+        assert!(err.to_string().contains("masked"), "{err}");
+        server.await.unwrap();
     }
 }

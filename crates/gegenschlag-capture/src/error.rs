@@ -54,6 +54,14 @@ pub enum CaptureError {
     /// Requested image format is not supported by OBS.
     #[error("unsupported image format: {0}")]
     UnsupportedFormat(String),
+    /// Configured/requested display-capture source kind is not available in OBS.
+    #[error("OBS does not support display source kind '{kind}' (available display kinds: {available:?})")]
+    SourceKindUnsupported {
+        /// Requested kind.
+        kind: String,
+        /// Available display-capture kinds reported by OBS.
+        available: Vec<String>,
+    },
     /// Platform/launch mode is not supported.
     #[error("unsupported platform/mode: {0}")]
     UnsupportedPlatform(String),
@@ -99,6 +107,7 @@ impl CaptureError {
             CaptureError::UnsafeSource { .. } => "CAPTURE_UNSAFE_SOURCE",
             CaptureError::DisplayNotFound(_) => "CAPTURE_DISPLAY_NOT_FOUND",
             CaptureError::UnsupportedFormat(_) => "CAPTURE_FORMAT_UNSUPPORTED",
+            CaptureError::SourceKindUnsupported { .. } => "CAPTURE_SOURCE_KIND_UNSUPPORTED",
             CaptureError::UnsupportedPlatform(_) => "CAPTURE_PLATFORM_UNSUPPORTED",
             CaptureError::NotRunning => "CAPTURE_NOT_RUNNING",
             CaptureError::NoActiveSession => "NO_ACTIVE_SESSION",
@@ -123,6 +132,11 @@ impl CaptureError {
                 "allowedDisplayCaptureKinds": crate::config::DISPLAY_CAPTURE_KINDS,
             })),
             CaptureError::UnsupportedFormat(format) => Some(json!({"format": format})),
+            CaptureError::SourceKindUnsupported { kind, available } => Some(json!({
+                "kind": kind,
+                "availableDisplayKinds": available,
+                "allowedDisplayCaptureKinds": crate::config::DISPLAY_CAPTURE_KINDS,
+            })),
             CaptureError::ObsRequestFailed {
                 request,
                 code,

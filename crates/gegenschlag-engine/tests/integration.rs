@@ -990,8 +990,7 @@ fn slice2_multi_payload_replay_events_ledger_and_calibration() {
             let current = sessions
                 .iter()
                 .find(|s| s["payloadCount"] == 1 && s["endedAtMs"].is_null())
-                .expect("new active same-map session")
-                ["sessionId"]
+                .expect("new active same-map session")["sessionId"]
                 .as_str()
                 .unwrap()
                 .to_string();
@@ -1361,7 +1360,7 @@ fn capture_obs_mock_end_to_end_correlation_retention_replay_and_timed_capture() 
     let expected_kind = if cfg!(windows) {
         "monitor_capture"
     } else {
-        "xshm_input"
+        "xshm_input_v2"
     };
 
     let tmp = TempDir::new().unwrap();
@@ -1694,6 +1693,57 @@ fn capture_auth_failure_is_coded_and_never_leaks_password() {
         !hist_text.contains(wrong_password),
         "password leaked to stdout protocol"
     );
+    drop(mock);
+    rt.shutdown_background();
+}
+
+#[test]
+fn capture_older_obs_version_starts_with_unexpected_version_warning() {
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+        .unwrap();
+    let mock = rt
+        .block_on(gegenschlag_capture::mock::MockObsServer::start("pw-old"))
+        .unwrap();
+    mock.set_obs_version("32.1.0");
+    let mock_port = mock.port();
+    let tmp = TempDir::new().unwrap();
+    let mut engine = EngineProcess::spawn(&data_args(&tmp, true));
+    let configured = engine.send_request(
+        "capture.configure",
+        json!({
+            "launchMode": "existing",
+            "obsWebSocketPort": mock_port,
+            "webSocketPassword": "pw-old",
+            "requestTimeoutMs": 1000,
+            "startTimeoutMs": 2000
+        }),
+    );
+    assert_eq!(configured["ok"], true, "{configured}");
+    let started = engine.send_request("capture.start", json!({}));
+    assert_eq!(started["ok"], true, "start: {started}");
+    assert_eq!(started["result"]["obsVersion"], "32.1.0");
+    assert_eq!(started["result"]["running"], true);
+    let warnings = started["result"]["warnings"].as_array().unwrap();
+    assert!(
+        warnings
+            .iter()
+            .any(|w| w["code"] == "OBS_VERSION_UNEXPECTED"),
+        "expected OBS_VERSION_UNEXPECTED warning, got {warnings:?}"
+    );
+    let warning_event = engine.wait_for_event_where("warning", Duration::from_secs(3), |e| {
+        e["params"]["code"] == "OBS_VERSION_UNEXPECTED"
+    });
+    assert!(warning_event["params"]["message"]
+        .as_str()
+        .unwrap()
+        .contains("32.1.0"));
+    let stopped = engine.send_request("capture.stop", json!({}));
+    assert_eq!(stopped["ok"], true);
+    let (code, stderr, _history) = engine.finish();
+    assert_eq!(code, 0, "stderr: {stderr}");
     drop(mock);
     rt.shutdown_background();
 }

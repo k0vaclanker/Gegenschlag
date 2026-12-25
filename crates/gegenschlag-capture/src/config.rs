@@ -53,8 +53,8 @@ pub const DEFAULT_SOURCE_NAME: &str = "GegenschlagDisplay";
 /// (and any hook/injection-based source) are intentionally rejected.
 pub const DISPLAY_CAPTURE_KINDS: &[&str] = &[
     "monitor_capture",
-    "xshm_input",
     "xshm_input_v2",
+    "xshm_input",
     "display_capture",
     "screen_capture",
     "pipewire-screen-capture-source",
@@ -102,7 +102,10 @@ impl ObsTarget {
     pub fn default_display_capture_kind(self) -> &'static str {
         match self {
             ObsTarget::Windows => "monitor_capture",
-            ObsTarget::Linux => "xshm_input",
+            // OBS 32+/33 registers xshm_input_v2 as the current X11 display
+            // capture kind; legacy xshm_input is obsolete and rejected by
+            // obs-websocket CreateInput on current OBS packages.
+            ObsTarget::Linux => "xshm_input_v2",
             ObsTarget::MacOs => "display_capture",
         }
     }
@@ -797,7 +800,10 @@ mod tests {
             config.effective_source_kind(ObsTarget::Windows),
             "monitor_capture"
         );
-        assert_eq!(config.effective_source_kind(ObsTarget::Linux), "xshm_input");
+        assert_eq!(
+            config.effective_source_kind(ObsTarget::Linux),
+            "xshm_input_v2"
+        );
     }
 
     #[test]

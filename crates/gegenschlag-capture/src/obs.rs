@@ -144,6 +144,8 @@ impl ObsCaptureProvider {
     async fn provision(&mut self, request: &ProvisionRequest) -> CaptureResult<ProvisionedObs> {
         let config = &request.config;
         let timeout = Duration::from_millis(config.request_timeout_ms);
+        let deadline = tokio::time::Instant::now()
+            + Duration::from_millis(config.start_timeout_ms.max(config.request_timeout_ms));
         let target = ObsTarget::host();
         let source_kind_expected = config.effective_source_kind(target);
         if !is_display_capture_kind(&source_kind_expected) {
@@ -156,7 +158,8 @@ impl ObsCaptureProvider {
             CaptureError::ObsConnectFailed("OBS WebSocket is not connected".to_string())
         })?;
 
-        let version_data = client.request("GetVersion", json!({}), timeout).await?;
+        let version_data =
+            request_ready(client, "GetVersion", json!({}), timeout, deadline).await?;
         let obs_version = version_data
             .get("obsVersion")
             .and_then(Value::as_str)
@@ -198,7 +201,8 @@ impl ObsCaptureProvider {
         }
 
         // Scene provisioning.
-        let scenes_data = client.request("GetSceneList", json!({}), timeout).await?;
+        let scenes_data =
+            request_ready(client, "GetSceneList", json!({}), timeout, deadline).await?;
         let scene_exists = scenes_data
             .get("scenes")
             .and_then(Value::as_array)
@@ -209,17 +213,69 @@ impl ObsCaptureProvider {
             })
             .unwrap_or(false);
         if !scene_exists {
-            client
-                .request(
-                    "CreateScene",
-                    json!({"sceneName": config.scene_name}),
-                    timeout,
-                )
-                .await?;
+            request_ready(
+                client,
+                "CreateScene",
+                json!({"sceneName": config.scene_name}),
+                timeout,
+                deadline,
+            )
+            .await?;
         }
 
+        // Verify the display-capture input kind is actually available in this
+        // OBS build (OBS 32+ lists xshm_input_v2 and rejects obsolete kinds).
+        let kinds_data = request_ready(
+            client,
+            "GetInputKindList",
+            json!({"unversioned": false}),
+            timeout,
+            deadline,
+        )
+        .await?;
+        let obs_input_kinds: Vec<String> = kinds_data
+            .get("inputKinds")
+            .and_then(Value::as_array)
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(Value::as_str)
+                    .map(str::to_string)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let available_display_kinds: Vec<String> = obs_input_kinds
+            .iter()
+            .filter(|kind| is_display_capture_kind(kind))
+            .cloned()
+            .collect();
+        let preferred_kind = if let Some(explicit) = &config.source_kind {
+            explicit.clone()
+        } else {
+            let candidates: &[&str] = match target {
+                ObsTarget::Windows => &["monitor_capture"],
+                ObsTarget::Linux => &["xshm_input_v2", "xshm_input"],
+                ObsTarget::MacOs => &["display_capture", "screen_capture"],
+            };
+            candidates
+                .iter()
+                .find(|candidate| obs_input_kinds.iter().any(|k| k == *candidate))
+                .map(|s| (*s).to_string())
+                .unwrap_or_else(|| source_kind_expected.clone())
+        };
+        if !obs_input_kinds.contains(&preferred_kind) {
+            return Err(CaptureError::SourceKindUnsupported {
+                kind: preferred_kind,
+                available: available_display_kinds,
+            });
+        }
+        tracing::debug!(
+            source_kind = preferred_kind.as_str(),
+            "obs display capture input kind selected"
+        );
+
         // Input provisioning and display-capture kind validation.
-        let inputs_data = client.request("GetInputList", json!({}), timeout).await?;
+        let inputs_data =
+            request_ready(client, "GetInputList", json!({}), timeout, deadline).await?;
         let existing_input = inputs_data
             .get("inputs")
             .and_then(Value::as_array)
@@ -243,31 +299,33 @@ impl ObsCaptureProvider {
             }
             kind
         } else {
-            let kind = source_kind_expected;
-            client
-                .request(
-                    "CreateInput",
-                    json!({
-                        "sceneName": config.scene_name,
-                        "inputName": config.source_name,
-                        "inputKind": kind,
-                        "inputSettings": {},
-                        "sceneItemEnabled": true,
-                    }),
-                    timeout,
-                )
-                .await?;
+            let kind = preferred_kind.clone();
+            request_ready(
+                client,
+                "CreateInput",
+                json!({
+                    "sceneName": config.scene_name,
+                    "inputName": config.source_name,
+                    "inputKind": kind,
+                    "inputSettings": {},
+                    "sceneItemEnabled": true,
+                }),
+                timeout,
+                deadline,
+            )
+            .await?;
             kind
         };
 
         // Ensure the display source is part of our scene, then make it the program scene.
-        let items_data = client
-            .request(
-                "GetSceneItemList",
-                json!({"sceneName": config.scene_name}),
-                timeout,
-            )
-            .await?;
+        let items_data = request_ready(
+            client,
+            "GetSceneItemList",
+            json!({"sceneName": config.scene_name}),
+            timeout,
+            deadline,
+        )
+        .await?;
         let in_scene = items_data
             .get("sceneItems")
             .and_then(Value::as_array)
@@ -279,25 +337,27 @@ impl ObsCaptureProvider {
             })
             .unwrap_or(false);
         if !in_scene {
-            client
-                .request(
-                    "CreateSceneItem",
-                    json!({
-                        "sceneName": config.scene_name,
-                        "sourceName": config.source_name,
-                        "sceneItemEnabled": true,
-                    }),
-                    timeout,
-                )
-                .await?;
-        }
-        client
-            .request(
-                "SetCurrentProgramScene",
-                json!({"sceneName": config.scene_name}),
+            request_ready(
+                client,
+                "CreateSceneItem",
+                json!({
+                    "sceneName": config.scene_name,
+                    "sourceName": config.source_name,
+                    "sceneItemEnabled": true,
+                }),
                 timeout,
+                deadline,
             )
             .await?;
+        }
+        request_ready(
+            client,
+            "SetCurrentProgramScene",
+            json!({"sceneName": config.scene_name}),
+            timeout,
+            deadline,
+        )
+        .await?;
 
         // Select the target display via OBS properties list (display index) and
         // disable cursor capture where supported.
@@ -307,16 +367,17 @@ impl ObsCaptureProvider {
             json!({})
         } else {
             let property = Self::display_property_name(&source_kind);
-            let prop_result = client
-                .request(
-                    "GetInputPropertiesListPropertyItems",
-                    json!({
-                        "inputName": config.source_name,
-                        "propertyName": property,
-                    }),
-                    timeout,
-                )
-                .await;
+            let prop_result = request_ready(
+                client,
+                "GetInputPropertiesListPropertyItems",
+                json!({
+                    "inputName": config.source_name,
+                    "propertyName": property,
+                }),
+                timeout,
+                deadline,
+            )
+            .await;
             let selected_value: Option<Value> = match prop_result {
                 Ok(data) => {
                     let items = data
@@ -324,25 +385,52 @@ impl ObsCaptureProvider {
                         .and_then(Value::as_array)
                         .cloned()
                         .unwrap_or_default();
-                    if let Some(item) = items.get(config.display_index as usize) {
-                        if item.get("itemEnabled").and_then(Value::as_bool) == Some(false) {
-                            return Err(CaptureError::DisplayNotFound(format!(
-                                "display index {} is disabled in OBS",
-                                config.display_index
-                            )));
-                        }
+                    // OBS XSHM v2 prepends a disabled "Select a Display" placeholder
+                    // (value -1) while the source still uses its default; ignore
+                    // disabled entries when mapping displayIndex to a real display.
+                    let enabled_items: Vec<&Value> = items
+                        .iter()
+                        .filter(|item| {
+                            item.get("itemEnabled").and_then(Value::as_bool) != Some(false)
+                        })
+                        .collect();
+                    let numeric_value = |item: &Value| -> Option<i64> {
+                        let value = item.get("itemValue")?;
+                        value
+                            .as_i64()
+                            .or_else(|| value.as_u64().and_then(|v| i64::try_from(v).ok()))
+                            .or_else(|| value.as_str().and_then(|s| s.parse::<i64>().ok()))
+                    };
+                    let chosen = if matches!(
+                        source_kind.as_str(),
+                        "xshm_input" | "xshm_input_v2" | "display_capture" | "screen_capture"
+                    ) {
+                        enabled_items
+                            .iter()
+                            .find(|item| {
+                                numeric_value(item) == Some(i64::from(config.display_index))
+                            })
+                            .copied()
+                            .or_else(|| enabled_items.get(config.display_index as usize).copied())
+                    } else {
+                        enabled_items.get(config.display_index as usize).copied()
+                    };
+                    if let Some(item) = chosen {
                         display_selected = item
                             .get("itemName")
                             .and_then(Value::as_str)
                             .map(str::to_string);
                         item.get("itemValue").cloned()
-                    } else if source_kind == "xshm_input" || source_kind == "xshm_input_v2" {
-                        // X11 screen index is directly usable even if property list is empty.
+                    } else if (source_kind == "xshm_input" || source_kind == "xshm_input_v2")
+                        && enabled_items.is_empty()
+                    {
+                        // X11 screen index is directly usable if the property list is empty.
                         Some(json!(config.display_index))
                     } else {
                         return Err(CaptureError::DisplayNotFound(format!(
-                            "displayIndex {} not available ({} listed)",
+                            "displayIndex {} not available ({} enabled of {} listed)",
                             config.display_index,
+                            enabled_items.len(),
                             items.len()
                         )));
                     }
@@ -377,17 +465,18 @@ impl ObsCaptureProvider {
                 _ => json!({}),
             }
         };
-        client
-            .request(
-                "SetInputSettings",
-                json!({
-                    "inputName": config.source_name,
-                    "inputSettings": settings,
-                    "overlay": true,
-                }),
-                timeout,
-            )
-            .await?;
+        request_ready(
+            client,
+            "SetInputSettings",
+            json!({
+                "inputName": config.source_name,
+                "inputSettings": settings,
+                "overlay": true,
+            }),
+            timeout,
+            deadline,
+        )
+        .await?;
 
         Ok(ProvisionedObs {
             obs_version,
@@ -454,6 +543,34 @@ async fn terminate_child(child: &mut Child) {
     }
     let _ = child.kill();
     let _ = child.wait();
+}
+
+/// Send a request, retrying while OBS reports `NotReady` (status 207 during
+/// frontend startup/scene-collection loading) until `deadline`.
+async fn request_ready(
+    client: &mut ObsWsClient,
+    request_type: &str,
+    request_data: Value,
+    timeout: Duration,
+    deadline: tokio::time::Instant,
+) -> CaptureResult<Value> {
+    loop {
+        match client
+            .request(request_type, request_data.clone(), timeout)
+            .await
+        {
+            Err(CaptureError::ObsRequestFailed { code: 207, .. }) => {
+                let now = tokio::time::Instant::now();
+                if now >= deadline {
+                    return Err(CaptureError::ObsConnectFailed(format!(
+                        "OBS was not ready for {request_type} before start timeout"
+                    )));
+                }
+                tokio::time::sleep((deadline - now).min(Duration::from_millis(100))).await;
+            }
+            other => return other,
+        }
+    }
 }
 
 impl Drop for ObsCaptureProvider {
@@ -689,6 +806,10 @@ mod tests {
             ObsTarget::host().default_display_capture_kind()
         );
         assert!(!provisioned.managed_process);
+        assert_eq!(
+            provisioned.display_selected.as_deref(),
+            Some("Mock Display 1")
+        );
         assert_eq!(
             server.current_program_scene().as_deref(),
             Some(config.scene_name.as_str())

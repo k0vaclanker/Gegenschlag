@@ -28,6 +28,9 @@ struct MockState {
     inputs: HashMap<String, MockInput>,
     current_program_scene: Option<String>,
     requests: Vec<String>,
+    ping_after_identify: bool,
+    obs_version: String,
+    errors: Vec<String>,
 }
 
 /// In-process mock OBS WebSocket v5 server bound to `127.0.0.1:<ephemeral>`.
@@ -49,15 +52,25 @@ impl MockObsServer {
     pub async fn start(password: &str) -> CaptureResult<Self> {
         let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await?;
         let port = listener.local_addr()?.port();
-        let state = Arc::new(Mutex::new(MockState::default()));
+        let state = Arc::new(Mutex::new(MockState {
+            obs_version: "33.0.3".to_string(),
+            ..MockState::default()
+        }));
         let password_owned = password.to_string();
         let state_clone = state.clone();
         let task = tokio::spawn(async move {
             while let Ok((stream, _)) = listener.accept().await {
                 let password = password_owned.clone();
                 let state = state_clone.clone();
+                let state_for_errors = state_clone.clone();
                 tokio::spawn(async move {
-                    let _ = handle_connection(stream, &password, state).await;
+                    if let Err(err) = handle_connection(stream, &password, state).await {
+                        state_for_errors
+                            .lock()
+                            .unwrap()
+                            .errors
+                            .push(err.to_string());
+                    }
                 });
             }
         });
@@ -116,6 +129,22 @@ impl MockObsServer {
     pub fn current_program_scene(&self) -> Option<String> {
         self.state.lock().unwrap().current_program_scene.clone()
     }
+
+    /// Ask the mock server to send a Ping right after `Identified` (tests
+    /// client pong masking/flow control).
+    pub fn enable_ping_after_identify(&self) {
+        self.state.lock().unwrap().ping_after_identify = true;
+    }
+
+    /// Protocol errors recorded while handling client connections.
+    pub fn errors(&self) -> Vec<String> {
+        self.state.lock().unwrap().errors.clone()
+    }
+
+    /// Override the OBS Studio version reported by `GetVersion`/`Hello`.
+    pub fn set_obs_version(&self, version: &str) {
+        self.state.lock().unwrap().obs_version = version.to_string();
+    }
 }
 
 async fn send_json(conn: &mut WsConn, value: &Value) -> CaptureResult<()> {
@@ -135,10 +164,11 @@ async fn handle_connection(
     let salt = base64::engine::general_purpose::STANDARD.encode(salt_bytes);
     let challenge = base64::engine::general_purpose::STANDARD.encode(challenge_bytes);
     let auth_required = !password.is_empty();
+    let obs_version = state.lock().unwrap().obs_version.clone();
     let mut hello = json!({
         "op": 0,
         "d": {
-            "obsStudioVersion": "33.0.3",
+            "obsStudioVersion": obs_version,
             "obsWebSocketVersion": "5.7.6",
             "rpcVersion": 1,
         }
@@ -181,13 +211,23 @@ async fn handle_connection(
         &json!({"op": 2, "d": {"negotiatedRpcVersion": 1}}),
     )
     .await?;
+    if state.lock().unwrap().ping_after_identify {
+        conn.write_ping(b"gegenschlag-ping").await?;
+    }
 
     loop {
         let message = match conn.read_message().await {
             Ok(msg) => msg,
-            Err(_) => return Ok(()),
+            Err(err) => {
+                state.lock().unwrap().errors.push(err.to_string());
+                let _ = conn.write_close(1002, "protocol error").await;
+                return Ok(());
+            }
         };
         let WsMessage::Text(text) = message else {
+            if let WsMessage::Close { .. } = message {
+                let _ = conn.write_close(1000, "").await;
+            }
             return Ok(());
         };
         let value: Value =
@@ -241,11 +281,21 @@ fn handle_request(
     let mut state = state.lock().unwrap();
     match request_type {
         "GetVersion" => Ok(json!({
-            "obsVersion": "33.0.3",
+            "obsVersion": state.obs_version,
             "obsWebSocketVersion": "5.7.6",
             "rpcVersion": 1,
             "supportedImageFormats": ["png", "jpg", "jpeg", "bmp"],
             "platform": "mock",
+        })),
+        "GetInputKindList" => Ok(json!({
+            "inputKinds": [
+                "monitor_capture",
+                "xshm_input_v2",
+                "xshm_input",
+                "display_capture",
+                "screen_capture",
+                "pipewire-screen-capture-source"
+            ]
         })),
         "GetSceneList" => {
             let scenes: Vec<Value> = state
@@ -400,8 +450,9 @@ fn handle_request(
                     {"itemName": "Mock Display 2", "itemValue": r"\\?\DISPLAY#MOCK#2", "itemEnabled": true}
                 ]),
                 "screen" => json!([
-                    {"itemName": "Display 1", "itemValue": 0, "itemEnabled": true},
-                    {"itemName": "Display 2", "itemValue": 1, "itemEnabled": true}
+                    {"itemName": "Select a Display", "itemValue": -1, "itemEnabled": false},
+                    {"itemName": "Mock Display 1", "itemValue": 0, "itemEnabled": true},
+                    {"itemName": "Mock Display 2", "itemValue": 1, "itemEnabled": true}
                 ]),
                 "display" => json!([
                     {"itemName": "Display 1", "itemValue": 0, "itemEnabled": true},

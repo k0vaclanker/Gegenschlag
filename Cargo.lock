@@ -116,6 +116,7 @@ dependencies = [
  "tempfile",
  "thiserror",
  "tokio",
+ "tracing",
  "windows",
 ]
 

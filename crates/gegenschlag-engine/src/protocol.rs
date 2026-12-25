@@ -632,7 +632,7 @@ mod tests {
             frame["msg"]["result"]["correlation"]["matchQuality"],
             "within_tolerance"
         );
-        assert_eq!(frame["msg"]["result"]["sourceKind"], "xshm_input");
+        assert_eq!(frame["msg"]["result"]["sourceKind"], "xshm_input_v2");
         assert_eq!(frame["msg"]["result"]["roi"]["width"], 1920);
     }
 
