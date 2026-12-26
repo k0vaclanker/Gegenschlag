@@ -146,6 +146,13 @@ pub struct StrategyContext {
     pub model_source: String,
     /// Optional online behavior overlay.
     pub overlay: Option<OnlineBehaviorOverlay>,
+    /// Optional calibrated future-outcome probability model override (None
+    /// uses the embedded built-in fixture in the forecaster).
+    pub future_outcome_model: Option<crate::economy_estimation::FutureOutcomeModel>,
+    /// Optional forecast interval conformal calibration override (None uses
+    /// the embedded built-in fixture in the forecaster).
+    pub forecast_interval_calibration:
+        Option<crate::economy_estimation::ForecastIntervalCalibration>,
 }
 
 impl StrategyContext {
@@ -162,6 +169,8 @@ impl StrategyContext {
             behavior,
             model_source: model.source.clone(),
             overlay,
+            future_outcome_model: model.future_outcome_model.clone(),
+            forecast_interval_calibration: model.forecast_interval_calibration.clone(),
         }
     }
 }
@@ -3041,17 +3050,29 @@ impl ForecasterFactory for ScenarioForecastFactory {
     }
 
     fn create(&self, context: &StrategyContext) -> Box<dyn EconomyForecaster> {
-        Box::new(RuleScenarioForecaster::new(
-            context.rules.clone(),
-            context.behavior.clone(),
-            ModelVersions {
-                strategy_id: "scenario-rules".to_string(),
-                estimator_version: SCENARIO_FORECAST_VERSION.to_string(),
-                calibration_version: context.calibration_version.clone(),
-                ruleset_version: context.ruleset_version.clone(),
-            },
-            context.overlay.clone(),
-        ))
+        let outcome_model = context
+            .future_outcome_model
+            .clone()
+            .or_else(|| Some(crate::economy_estimation::FutureOutcomeModel::builtin()));
+        let interval_calibration = context
+            .forecast_interval_calibration
+            .clone()
+            .or_else(|| Some(crate::economy_estimation::ForecastIntervalCalibration::builtin()));
+        Box::new(
+            RuleScenarioForecaster::new(
+                context.rules.clone(),
+                context.behavior.clone(),
+                ModelVersions {
+                    strategy_id: "scenario-rules".to_string(),
+                    estimator_version: SCENARIO_FORECAST_VERSION.to_string(),
+                    calibration_version: context.calibration_version.clone(),
+                    ruleset_version: context.ruleset_version.clone(),
+                },
+                context.overlay.clone(),
+            )
+            .with_outcome_model(outcome_model)
+            .with_forecast_interval_calibration(interval_calibration),
+        )
     }
 }
 
@@ -3092,6 +3113,8 @@ mod tests {
             ruleset_version: "cs2-2025.12".into(),
             model_source: "test".into(),
             overlay: None,
+            future_outcome_model: None,
+            forecast_interval_calibration: None,
         }
     }
 

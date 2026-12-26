@@ -650,6 +650,58 @@ fn oracle_future_scenario(
     })
 }
 
+fn forecast_outcome_probabilities_json(
+    forecast: &EconomyForecast,
+    target_side: Side,
+) -> Option<Value> {
+    let mut sum = 0.0;
+    let mut win = 0.0;
+    let mut objective = 0.0;
+    let mut win_objective = 0.0;
+    let mut win_elimination = 0.0;
+    let mut loss_objective = 0.0;
+    let mut loss_elimination = 0.0;
+    for branch in &forecast.branches {
+        let probability = branch.scenario.probability.unwrap_or(0.0);
+        if !probability.is_finite() || probability <= 0.0 {
+            continue;
+        }
+        let target_won = branch.scenario.winner == Some(target_side);
+        let is_objective =
+            branch.scenario.defused.unwrap_or(false) || branch.scenario.exploded.unwrap_or(false);
+        sum += probability;
+        if is_objective {
+            objective += probability;
+        }
+        if target_won {
+            win += probability;
+            if is_objective {
+                win_objective += probability;
+            } else {
+                win_elimination += probability;
+            }
+        } else if is_objective {
+            loss_objective += probability;
+        } else {
+            loss_elimination += probability;
+        }
+    }
+    if sum <= 0.0 || !sum.is_finite() {
+        return None;
+    }
+    let norm = |value: f64| value / sum;
+    Some(json!({
+        "targetWin": norm(win),
+        "objective": norm(objective),
+        "targetWinObjective": norm(win_objective),
+        "targetWinElimination": norm(win_elimination),
+        "targetLossObjective": norm(loss_objective),
+        "targetLossElimination": norm(loss_elimination),
+        "outcomeRound": forecast.target_round.saturating_sub(1),
+        "modelVersion": forecast.outcome_model_version,
+    }))
+}
+
 fn main() {
     let raw_args: Vec<String> = std::env::args().skip(1).collect();
     let mut map = BTreeMap::new();
@@ -740,8 +792,10 @@ fn main() {
         })
         .unwrap_or_else(|| vec!["speculative".to_string(), "oracle".to_string()]);
     for policy in &forecast_policies {
-        if policy != "speculative" && policy != "oracle" {
-            eprintln!("unknown forecast policy '{policy}' (expected speculative or oracle)");
+        if policy != "speculative" && policy != "calibrated" && policy != "oracle" {
+            eprintln!(
+                "unknown forecast policy '{policy}' (expected calibrated, speculative or oracle)"
+            );
             std::process::exit(2);
         }
     }
@@ -755,6 +809,26 @@ fn main() {
                 .collect()
         })
         .unwrap_or_else(|| arms.clone());
+    let forecast_interval_mode: String = map
+        .get("forecast-interval-mode")
+        .cloned()
+        .unwrap_or_else(|| "quantile_mixture".to_string());
+    let forecast_interval_mode = match forecast_interval_mode.as_str() {
+        "quantile_mixture" => {
+            gegenschlag_core::economy_estimation::ExpectedIntervalMode::QuantileMixture
+        }
+        "envelope" => gegenschlag_core::economy_estimation::ExpectedIntervalMode::Envelope,
+        other => {
+            eprintln!(
+                "unknown forecast interval mode '{other}' (expected quantile_mixture or envelope)"
+            );
+            std::process::exit(2);
+        }
+    };
+    let use_forecast_interval_calibration: bool = map
+        .get("forecast-interval-calibration")
+        .map(|value| value != "false")
+        .unwrap_or(true);
     let model = EconomyModel::builtin();
     let behavior = model
         .enemy_behavior
@@ -767,6 +841,8 @@ fn main() {
         ruleset_version: model.rules.ruleset_version.clone(),
         model_source: model.source.clone(),
         overlay: None,
+        future_outcome_model: model.future_outcome_model.clone(),
+        forecast_interval_calibration: model.forecast_interval_calibration.clone(),
     };
     let registry = StrategyRegistry::builtin();
 
@@ -804,6 +880,13 @@ fn main() {
         eprintln!("create {}: {err}", out_dir.display());
         std::process::exit(1);
     }
+    let outcome_model = model
+        .future_outcome_model
+        .clone()
+        .or_else(|| Some(gegenschlag_core::economy_estimation::FutureOutcomeModel::builtin()));
+    let interval_calibration = model.forecast_interval_calibration.clone().or_else(|| {
+        Some(gegenschlag_core::economy_estimation::ForecastIntervalCalibration::builtin())
+    });
     let forecaster = RuleScenarioForecaster::new(
         model.rules.clone(),
         behavior.clone(),
@@ -815,7 +898,9 @@ fn main() {
             ruleset_version: model.rules.ruleset_version.clone(),
         },
         None,
-    );
+    )
+    .with_outcome_model(outcome_model)
+    .with_forecast_interval_calibration(interval_calibration);
     for mode in &modes {
         let mode_dir = out_dir.join(mode);
         if let Err(err) = std::fs::create_dir_all(&mode_dir) {
@@ -956,7 +1041,11 @@ fn main() {
                         history: history.clone(),
                         current_observations: frame.clone(),
                         estimates: response.estimates.clone(),
-                        options: ForecastOptions::default(),
+                        options: ForecastOptions {
+                            expected_interval_mode: forecast_interval_mode,
+                            use_forecast_interval_calibration,
+                            ..Default::default()
+                        },
                         evidence: response.evidence.clone(),
                     };
                     let forecast_response = forecaster.forecast(&forecast_request).ok();
@@ -1032,18 +1121,26 @@ fn main() {
                             }
                             let mut options = ForecastOptions {
                                 horizon: *horizon,
+                                expected_interval_mode: forecast_interval_mode,
+                                use_forecast_interval_calibration,
                                 ..Default::default()
                             };
-                            if policy == "oracle" {
-                                let mut future = Vec::new();
-                                for step in 2..=*horizon {
-                                    let future_round = record.round + step - 1;
-                                    let scenario = frames_by_round
-                                        .get(&future_round)
-                                        .and_then(|f| oracle_future_scenario(f, future_round));
-                                    future.push(scenario.into_iter().collect::<Vec<_>>());
+                            match policy.as_str() {
+                                "oracle" => {
+                                    let mut future = Vec::new();
+                                    for step in 2..=*horizon {
+                                        let future_round = record.round + step - 1;
+                                        let scenario = frames_by_round
+                                            .get(&future_round)
+                                            .and_then(|f| oracle_future_scenario(f, future_round));
+                                        future.push(scenario.into_iter().collect::<Vec<_>>());
+                                    }
+                                    options.future_step_scenarios = future;
                                 }
-                                options.future_step_scenarios = future;
+                                "speculative" => {
+                                    options.future_outcome_model = gegenschlag_core::economy_estimation::FutureOutcomeProbabilitySource::Speculative;
+                                }
+                                _ => {}
                             }
                             let horizon_request = ForecastRequest {
                                 options,
@@ -1095,6 +1192,8 @@ fn main() {
                                         "forecastHorizon": horizon,
                                         "forecastFromRound": record.round,
                                         "forecastBasis": forecast.basis.as_str(),
+                                        "forecastOutcomeModelVersion": forecast.outcome_model_version,
+                                        "forecastOutcomeProbabilities": forecast_outcome_probabilities_json(forecast, record.enemy_side),
                                     });
                                     let _ = writeln!(enemy_writer, "{}", line);
                                     forecast_counts.entry(writer_key.clone()).or_default().0 += 1;
@@ -1117,6 +1216,8 @@ fn main() {
                                             "forecastHorizon": horizon,
                                             "forecastFromRound": record.round,
                                             "forecastBasis": own_horizon_forecast.basis.as_str(),
+                                            "forecastOutcomeModelVersion": own_horizon_forecast.outcome_model_version,
+                                            "forecastOutcomeProbabilities": forecast_outcome_probabilities_json(own_horizon_forecast, local_side),
                                         });
                                         let _ = writeln!(own_writer, "{}", line);
                                         forecast_counts.entry(writer_key).or_default().1 += 1;

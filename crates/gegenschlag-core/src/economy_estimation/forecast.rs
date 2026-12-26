@@ -16,9 +16,12 @@ use super::estimates::{
     METRIC_NEXT_ROUND_PRE_BUY_MONEY, METRIC_NEXT_ROUND_SPENT, METRIC_POST_BUY_MONEY,
     METRIC_PRE_BUY_MONEY, METRIC_ROUND_END_CASH, METRIC_SPENT, TAG_PLAYER_BUY, TAG_TEAM_BUY,
 };
+use super::forecast_calibration::{forecast_target_key, ForecastIntervalCalibration};
+use super::interval_calibration::IntervalRegime;
 use super::observations::{
     BombObservation, KillObservation, RoundObservationSnapshot, MOMENT_FREEZE_END,
 };
+use super::outcome_model::{FutureOutcomeContext, FutureOutcomeModel, FutureOutcomeProbabilities};
 use super::strategy::{StrategyDescriptor, StrategyError, StrategyKind};
 use super::subjects::{
     normalize_identity_key, EconomyPerspective, EconomySubject, ResolvedSubject,
@@ -36,6 +39,32 @@ pub const FORECAST_METHOD: &str = "rule_scenario";
 /// Maximum supported multi-round forecast horizon (branch tree is bounded to
 /// keep payloads/evaluation deterministic and small).
 pub const MAX_FORECAST_HORIZON: u32 = 4;
+
+/// Source of unobserved future-round outcome probabilities.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum FutureOutcomeProbabilitySource {
+    /// Use the embedded/overridden calibrated [`FutureOutcomeModel`] when
+    /// available; fall back to transparent defaults if unavailable.
+    #[default]
+    Calibrated,
+    /// Force transparent default scenario probabilities (unconditioned
+    /// `default_win_probability` / `default_objective_probability`).
+    Speculative,
+}
+
+/// Interval construction mode for the probability-weighted expected branch.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ExpectedIntervalMode {
+    /// Deterministic probability-weighted quantile mixture of branch metric
+    /// distributions at the requested interval quantile levels.
+    #[default]
+    QuantileMixture,
+    /// Conservative union envelope across branch intervals (legacy behavior,
+    /// nominal coverage 100%).
+    Envelope,
+}
 
 /// Forecast scenario branch input/output.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -114,6 +143,19 @@ pub struct ForecastOptions {
     /// Default split of wins into objective vs elimination.
     #[serde(default)]
     pub default_objective_probability: Option<f64>,
+    /// Source of unobserved future-round outcome probabilities. Explicit
+    /// `default_win_probability`/`default_objective_probability` values or
+    /// explicit `future_step_scenarios` take precedence over this model.
+    #[serde(default)]
+    pub future_outcome_model: FutureOutcomeProbabilitySource,
+    /// Interval construction mode for `expected` bands.
+    #[serde(default)]
+    pub expected_interval_mode: ExpectedIntervalMode,
+    /// Apply the versioned forecast interval conformal calibration fixture
+    /// to quantile-mixture expected bands (default true; envelope mode is
+    /// never recalibrated).
+    #[serde(default = "default_true")]
+    pub use_forecast_interval_calibration: bool,
     /// Include expected next-round purchase/equipment/buy-tag estimates.
     #[serde(default = "default_true")]
     pub include_next_buy: bool,
@@ -146,6 +188,9 @@ impl Default for ForecastOptions {
             future_step_scenarios: Vec::new(),
             default_win_probability: None,
             default_objective_probability: None,
+            future_outcome_model: FutureOutcomeProbabilitySource::Calibrated,
+            expected_interval_mode: ExpectedIntervalMode::QuantileMixture,
+            use_forecast_interval_calibration: true,
             include_next_buy: true,
             interval_low_quantile: 0.1,
             interval_high_quantile: 0.9,
@@ -275,6 +320,10 @@ pub struct EconomyForecast {
     pub evidence: EvidenceSummary,
     /// Method label.
     pub method: String,
+    /// Version of the calibrated future-outcome model used for any
+    /// unobserved future round probabilities, when active.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outcome_model_version: Option<String>,
     /// Versions.
     pub versions: ModelVersions,
     /// Assumptions.
@@ -317,6 +366,8 @@ pub struct RuleScenarioForecaster {
     behavior: EnemyBehaviorCalibration,
     versions: ModelVersions,
     overlay: Option<OnlineBehaviorOverlay>,
+    outcome_model: Option<FutureOutcomeModel>,
+    forecast_interval_calibration: Option<ForecastIntervalCalibration>,
 }
 
 /// Bounded numeric band used internally for deterministic interval propagation.
@@ -457,7 +508,33 @@ impl RuleScenarioForecaster {
             behavior,
             versions,
             overlay,
+            outcome_model: Some(FutureOutcomeModel::builtin()),
+            forecast_interval_calibration: Some(ForecastIntervalCalibration::builtin()),
         }
+    }
+
+    /// Override the calibrated future-outcome probability model (None keeps
+    /// transparent fallback defaults only).
+    pub fn with_outcome_model(mut self, model: Option<FutureOutcomeModel>) -> Self {
+        self.outcome_model = model;
+        self
+    }
+
+    /// Override the versioned forecast interval calibration fixture (None
+    /// disables post-hoc forecast interval calibration).
+    pub fn with_forecast_interval_calibration(
+        mut self,
+        calibration: Option<ForecastIntervalCalibration>,
+    ) -> Self {
+        self.forecast_interval_calibration = calibration;
+        self
+    }
+
+    /// Active calibrated future-outcome model version, when available.
+    pub fn outcome_model_version(&self) -> Option<&str> {
+        self.outcome_model
+            .as_ref()
+            .map(|model| model.version.as_str())
     }
 
     /// Strategy descriptor for registry/protocol.
@@ -591,24 +668,22 @@ impl RuleScenarioForecaster {
                 hint: Some("Supply causal round history or join from half start".to_string()),
             });
         }
-        if !request
+        let current_outcome_observed = request
             .current_observations
             .outcome
             .as_ref()
             .and_then(|outcome| outcome.winner)
             .is_some()
-            && outcome_winner(&request.current_observations).is_none()
-        {
-            // Explicit scenario probabilities are the only way to avoid
-            // default speculation.
+            || outcome_winner(&request.current_observations).is_some();
+        if !current_outcome_observed {
             common_assumptions.push(
-                "current round outcome not observed; scenario branches generated/consumed from options"
+                "current round outcome not observed; scenario branches generated from explicit options or future-outcome probability model/defaults"
                     .to_string(),
             );
         }
         if horizon > 1 {
             common_assumptions.push(format!(
-                "multi-round forecast horizon {horizon}: future rounds propagate through explicit/speculative scenario paths; deterministic rules (half/OT resets, loss ladder, win rewards, caps) remain exact conditioned on each path"
+                "multi-round forecast horizon {horizon}: future rounds propagate through explicit, calibrated-model or speculative scenario paths; deterministic rules (half/OT resets, loss ladder, win rewards, caps) remain exact conditioned on each path"
             ));
             common_unknowns.push(EstimationUnknown {
                 path: "forecast.horizonFutureRounds".to_string(),
@@ -617,14 +692,25 @@ impl RuleScenarioForecaster {
                     horizon - 1
                 ),
                 hint: Some(
-                    "Supply futureStepScenarios for explicit/scenario-aware multi-round forecasts; defaults are transparent speculative branches"
+                    "Supply futureStepScenarios for explicit forecasts; otherwise calibrated future-outcome probabilities (or transparent defaults when disabled/unavailable) weight scenario paths"
                         .to_string(),
                 ),
             });
         }
 
-        let (scenarios, scenario_basis) =
-            self.scenarios_for(&request.options, &request.current_observations, target_side)?;
+        let (scenarios, scenario_basis, mut used_outcome_model) = self.scenarios_for(
+            &request.options,
+            &request.current_observations,
+            estimate,
+            target_side,
+            from_round,
+        )?;
+        if current_outcome_observed {
+            common_assumptions.push(
+                "current round outcome observed; future unobserved rounds use the active future-outcome probability source"
+                    .to_string(),
+            );
+        }
 
         // Each node carries the state needed to recursively expand the next
         // unobserved round. Step 1 expands from the request's current estimate.
@@ -645,6 +731,12 @@ impl RuleScenarioForecaster {
             path_probability: Some(1.0),
         }];
 
+        let evidence_regime = IntervalRegime::from_frame(&request.current_observations);
+        let role = if request.perspective.local_side == Some(target_side) {
+            "own"
+        } else {
+            "enemy"
+        };
         let mut steps: Vec<ForecastStep> = Vec::with_capacity(horizon as usize);
         let mut worst_basis = scenario_basis;
         let mut final_branches: Vec<ForecastBranch> = Vec::new();
@@ -654,13 +746,25 @@ impl RuleScenarioForecaster {
             let step_target = from_round + step;
             let mut step_branches = Vec::new();
             let mut next_nodes = Vec::new();
-            let step_scenarios = if step == 1 {
-                scenarios.clone()
-            } else {
-                self.future_scenarios_for(&request.options, step, target_side)?
-            };
+            let mut step_scenario_count = 0usize;
             for node in &nodes {
-                for scenario in &step_scenarios {
+                let (node_scenarios, _node_basis, node_used_model) = if step == 1 {
+                    (scenarios.clone(), scenario_basis, false)
+                } else {
+                    self.future_scenarios_for_node(
+                        &request.options,
+                        step,
+                        target_side,
+                        &node.frame,
+                        &node.estimate,
+                        node.round,
+                    )?
+                };
+                if node_used_model {
+                    used_outcome_model = true;
+                }
+                step_scenario_count = node_scenarios.len();
+                for scenario in &node_scenarios {
                     let mut effective = scenario.clone();
                     let parent_probability = node.path_probability;
                     let child_name = effective.label.clone();
@@ -718,7 +822,13 @@ impl RuleScenarioForecaster {
                     "no forecast scenario branches were generated".to_string(),
                 ));
             }
-            let step_expected = self.expected_branch(&step_branches);
+            let step_expected = self.expected_branch(
+                step,
+                evidence_regime,
+                role,
+                &step_branches,
+                &request.options,
+            );
             let mut step_assumptions = Vec::new();
             if step > 1 {
                 step_assumptions.push(format!(
@@ -728,10 +838,10 @@ impl RuleScenarioForecaster {
             }
             if nodes.len() > 1 {
                 step_assumptions.push(format!(
-                    "horizon step {step} contains {} path branches ({} parent state(s) x {} scenario(s))",
+                    "horizon step {step} contains {} path branches ({} parent state(s) x {} scenario(s) per state)",
                     step_branches.len(),
                     nodes.len(),
-                    step_scenarios.len()
+                    step_scenario_count
                 ));
             }
             steps.push(ForecastStep {
@@ -820,6 +930,13 @@ impl RuleScenarioForecaster {
             basis: worst_basis,
             evidence,
             method: FORECAST_METHOD.to_string(),
+            outcome_model_version: if used_outcome_model {
+                self.outcome_model
+                    .as_ref()
+                    .map(|model| model.version.clone())
+            } else {
+                None
+            },
             versions: self.versions.clone(),
             assumptions: common_assumptions,
             unknowns: common_unknowns,
@@ -834,8 +951,10 @@ impl RuleScenarioForecaster {
         &self,
         options: &ForecastOptions,
         current: &RoundObservationSnapshot,
+        estimate: &EconomyEstimate,
         target_side: Side,
-    ) -> Result<(Vec<ForecastScenario>, EstimateBasis), StrategyError> {
+        target_round: u32,
+    ) -> Result<(Vec<ForecastScenario>, EstimateBasis, bool), StrategyError> {
         let observed_winner = current
             .outcome
             .as_ref()
@@ -878,19 +997,275 @@ impl RuleScenarioForecaster {
                         .to_string(),
                 ],
             };
-            return Ok((vec![scenario], EstimateBasis::DirectObservation));
+            return Ok((vec![scenario], EstimateBasis::DirectObservation, false));
         }
         if !options.scenarios.is_empty() {
             let mut scenarios = options.scenarios.clone();
             self.validate_scenarios(&mut scenarios, "options.scenarios")?;
-            return Ok((scenarios, EstimateBasis::Speculative));
+            return Ok((scenarios, EstimateBasis::Speculative, false));
+        }
+        if self.uses_speculative_future_outcomes(options) {
+            let scenarios = Self::default_scenarios(
+                options.default_win_probability,
+                options.default_objective_probability,
+                target_side,
+            )?;
+            return Ok((scenarios, EstimateBasis::Speculative, false));
+        }
+        if let Some(model) = &self.outcome_model {
+            let scenarios =
+                self.calibrated_scenarios(model, target_side, current, estimate, target_round);
+            return Ok((scenarios, EstimateBasis::CalibratedPrior, true));
         }
         let scenarios = Self::default_scenarios(
             options.default_win_probability,
             options.default_objective_probability,
             target_side,
         )?;
-        Ok((scenarios, EstimateBasis::Speculative))
+        Ok((scenarios, EstimateBasis::Speculative, false))
+    }
+
+    fn uses_speculative_future_outcomes(&self, options: &ForecastOptions) -> bool {
+        options.future_outcome_model == FutureOutcomeProbabilitySource::Speculative
+            || options.default_win_probability.is_some()
+            || options.default_objective_probability.is_some()
+            || self.outcome_model.is_none()
+    }
+
+    fn future_scenarios_for_node(
+        &self,
+        options: &ForecastOptions,
+        step: u32,
+        target_side: Side,
+        frame: &RoundObservationSnapshot,
+        estimate: &EconomyEstimate,
+        target_round: u32,
+    ) -> Result<(Vec<ForecastScenario>, EstimateBasis, bool), StrategyError> {
+        let index = step.saturating_sub(2) as usize;
+        if let Some(provided) = options.future_step_scenarios.get(index) {
+            if !provided.is_empty() {
+                let mut scenarios = provided.clone();
+                self.validate_scenarios(
+                    &mut scenarios,
+                    &format!("options.futureStepScenarios[{index}]"),
+                )?;
+                let basis = scenarios
+                    .iter()
+                    .map(|scenario| scenario.basis)
+                    .fold(EstimateBasis::DeterministicRules, |acc, basis| {
+                        acc.combine(basis)
+                    });
+                return Ok((scenarios, basis, false));
+            }
+        }
+        if self.uses_speculative_future_outcomes(options) {
+            let scenarios = Self::default_scenarios(
+                options.default_win_probability,
+                options.default_objective_probability,
+                target_side,
+            )?;
+            return Ok((scenarios, EstimateBasis::Speculative, false));
+        }
+        if let Some(model) = &self.outcome_model {
+            let scenarios =
+                self.calibrated_scenarios(model, target_side, frame, estimate, target_round);
+            return Ok((scenarios, EstimateBasis::CalibratedPrior, true));
+        }
+        let scenarios = Self::default_scenarios(
+            options.default_win_probability,
+            options.default_objective_probability,
+            target_side,
+        )?;
+        Ok((scenarios, EstimateBasis::Speculative, false))
+    }
+
+    fn outcome_context(
+        &self,
+        target_side: Side,
+        frame: &RoundObservationSnapshot,
+        estimate: &EconomyEstimate,
+        target_round: u32,
+    ) -> FutureOutcomeContext {
+        let public = frame.public.as_ref();
+        let start_money = public
+            .and_then(|public| public.start_money)
+            .or_else(|| self.rules.start_money_for_round(target_round));
+        let half_start = public
+            .and_then(|public| public.half_start)
+            .unwrap_or_else(|| self.rules.is_half_start(target_round));
+        let overtime = public
+            .and_then(|public| public.overtime)
+            .unwrap_or(target_round >= 25);
+        let opponent_side = target_side.opposite();
+        let (score_diff, loss_streak) = match public {
+            Some(public) => {
+                let score = |side: Side| match side {
+                    Side::CT => public.score_ct.unwrap_or(0) as f64,
+                    Side::T => public.score_t.unwrap_or(0) as f64,
+                };
+                let streak = |side: Side| match side {
+                    Side::CT => public.loss_streak_ct.unwrap_or(0) as f64,
+                    Side::T => public.loss_streak_t.unwrap_or(0) as f64,
+                };
+                (
+                    score(target_side) - score(opponent_side),
+                    streak(target_side),
+                )
+            }
+            None => (0.0, 0.0),
+        };
+        let pre_buy_money = estimate
+            .metrics
+            .get(METRIC_PRE_BUY_MONEY)
+            .and_then(|metric| metric.point)
+            .filter(|value| value.is_finite());
+        let equip_value = estimate
+            .metrics
+            .get(METRIC_EQUIP_VALUE)
+            .and_then(|metric| metric.point)
+            .filter(|value| value.is_finite());
+        FutureOutcomeContext {
+            side: target_side,
+            round: target_round,
+            half_start,
+            overtime,
+            start_money,
+            score_diff,
+            loss_streak,
+            pre_buy_money,
+            equip_value,
+        }
+    }
+
+    fn calibrated_scenarios(
+        &self,
+        model: &FutureOutcomeModel,
+        target_side: Side,
+        frame: &RoundObservationSnapshot,
+        estimate: &EconomyEstimate,
+        target_round: u32,
+    ) -> Vec<ForecastScenario> {
+        let context = self.outcome_context(target_side, frame, estimate, target_round);
+        let probabilities = model.predict(&context);
+        let assumption = format!(
+            "probabilities from calibrated future-outcome model {} using causal public context + estimated target pre-buy/equipment (basis calibrated_prior, not observed outcome)",
+            model.version
+        );
+        Self::scenario_quad_from_probabilities(
+            target_side,
+            &probabilities,
+            EstimateBasis::CalibratedPrior,
+            &assumption,
+        )
+    }
+
+    fn scenario_quad_from_probabilities(
+        target_side: Side,
+        probabilities: &FutureOutcomeProbabilities,
+        basis: EstimateBasis,
+        assumption: &str,
+    ) -> Vec<ForecastScenario> {
+        let scenario_quad = |target_win: f64,
+                             objective_given_target_win: f64,
+                             objective_given_target_loss: f64|
+         -> (f64, f64, f64, f64) {
+            (
+                target_win * objective_given_target_win,
+                target_win * (1.0 - objective_given_target_win),
+                (1.0 - target_win) * objective_given_target_loss,
+                (1.0 - target_win) * (1.0 - objective_given_target_loss),
+            )
+        };
+        let (wp_obj, wp_elim, lp_obj, lp_no) = scenario_quad(
+            probabilities.target_win,
+            probabilities.objective_given_target_win,
+            probabilities.objective_given_target_loss,
+        );
+        Self::scenario_quad(
+            target_side,
+            wp_obj,
+            wp_elim,
+            lp_obj,
+            lp_no,
+            basis,
+            assumption,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn scenario_quad(
+        target_side: Side,
+        wp_obj: f64,
+        wp_elim: f64,
+        lp_obj: f64,
+        lp_no: f64,
+        basis: EstimateBasis,
+        assumption: &str,
+    ) -> Vec<ForecastScenario> {
+        let opp = target_side.opposite();
+        let objective_flags = |side: Side| -> (Option<bool>, Option<bool>, Option<bool>) {
+            match side {
+                Side::T => (Some(true), Some(false), Some(true)),
+                Side::CT => (Some(true), Some(true), Some(false)),
+            }
+        };
+        let elimination_flags = |_side: Side| -> (Option<bool>, Option<bool>, Option<bool>) {
+            (Some(false), Some(false), Some(false))
+        };
+        let mut scenarios = Vec::new();
+        if wp_obj > 1e-9 {
+            let (planted, defused, exploded) = objective_flags(target_side);
+            scenarios.push(ForecastScenario {
+                label: "target_win_objective".to_string(),
+                probability: Some(wp_obj),
+                winner: Some(target_side),
+                planted,
+                defused,
+                exploded,
+                basis,
+                assumptions: vec![assumption.to_string()],
+            });
+        }
+        if wp_elim > 1e-9 {
+            let (planted, defused, exploded) = elimination_flags(target_side);
+            scenarios.push(ForecastScenario {
+                label: "target_win_elimination".to_string(),
+                probability: Some(wp_elim),
+                winner: Some(target_side),
+                planted,
+                defused,
+                exploded,
+                basis,
+                assumptions: vec![assumption.to_string()],
+            });
+        }
+        if lp_obj > 1e-9 {
+            let (planted, defused, exploded) = objective_flags(opp);
+            scenarios.push(ForecastScenario {
+                label: "target_loss_objective".to_string(),
+                probability: Some(lp_obj),
+                winner: Some(opp),
+                planted,
+                defused,
+                exploded,
+                basis,
+                assumptions: vec![assumption.to_string()],
+            });
+        }
+        if lp_no > 1e-9 {
+            let (planted, defused, exploded) = elimination_flags(opp);
+            scenarios.push(ForecastScenario {
+                label: "target_loss_no_plant".to_string(),
+                probability: Some(lp_no),
+                winner: Some(opp),
+                planted,
+                defused,
+                exploded,
+                basis,
+                assumptions: vec![assumption.to_string()],
+            });
+        }
+        scenarios
     }
 
     fn validate_scenarios(
@@ -921,30 +1296,6 @@ impl RuleScenarioForecaster {
         Ok(())
     }
 
-    fn future_scenarios_for(
-        &self,
-        options: &ForecastOptions,
-        step: u32,
-        target_side: Side,
-    ) -> Result<Vec<ForecastScenario>, StrategyError> {
-        let index = step.saturating_sub(2) as usize;
-        if let Some(provided) = options.future_step_scenarios.get(index) {
-            if !provided.is_empty() {
-                let mut scenarios = provided.clone();
-                self.validate_scenarios(
-                    &mut scenarios,
-                    &format!("options.futureStepScenarios[{index}]"),
-                )?;
-                return Ok(scenarios);
-            }
-        }
-        Self::default_scenarios(
-            options.default_win_probability,
-            options.default_objective_probability,
-            target_side,
-        )
-    }
-
     fn default_scenarios(
         default_win_probability: Option<f64>,
         default_objective_probability: Option<f64>,
@@ -963,76 +1314,15 @@ impl RuleScenarioForecaster {
                 "defaultObjectiveProbability must be in 0..=1".to_string(),
             ));
         }
-        let opp = target_side.opposite();
-        let objective_flags = |side: Side| -> (Option<bool>, Option<bool>, Option<bool>) {
-            match side {
-                Side::T => (Some(true), Some(false), Some(true)),
-                Side::CT => (Some(true), Some(true), Some(false)),
-            }
-        };
-        let elimination_flags = |side: Side| -> (Option<bool>, Option<bool>, Option<bool>) {
-            let _ = side;
-            (Some(false), Some(false), Some(false))
-        };
-        let (wp_obj, wp_elim, lp_obj, lp_no) = (
+        let scenarios = Self::scenario_quad(
+            target_side,
             win_p * obj_p,
             win_p * (1.0 - obj_p),
             (1.0 - win_p) * obj_p,
             (1.0 - win_p) * (1.0 - obj_p),
+            EstimateBasis::Speculative,
+            "default transparent scenario probability; override with calibrated or explicit scenarios",
         );
-        let mut scenarios = Vec::new();
-        if wp_obj > 1e-9 {
-            let (planted, defused, exploded) = objective_flags(target_side);
-            scenarios.push(ForecastScenario {
-                label: "target_win_objective".to_string(),
-                probability: Some(wp_obj),
-                winner: Some(target_side),
-                planted,
-                defused,
-                exploded,
-                basis: EstimateBasis::Speculative,
-                assumptions: vec!["default transparent scenario probability; override with calibrated or explicit scenarios".to_string()],
-            });
-        }
-        if wp_elim > 1e-9 {
-            let (planted, defused, exploded) = elimination_flags(target_side);
-            scenarios.push(ForecastScenario {
-                label: "target_win_elimination".to_string(),
-                probability: Some(wp_elim),
-                winner: Some(target_side),
-                planted,
-                defused,
-                exploded,
-                basis: EstimateBasis::Speculative,
-                assumptions: vec!["default transparent scenario probability; override with calibrated or explicit scenarios".to_string()],
-            });
-        }
-        if lp_obj > 1e-9 {
-            let (planted, defused, exploded) = objective_flags(opp);
-            scenarios.push(ForecastScenario {
-                label: "target_loss_objective".to_string(),
-                probability: Some(lp_obj),
-                winner: Some(opp),
-                planted,
-                defused,
-                exploded,
-                basis: EstimateBasis::Speculative,
-                assumptions: vec!["default transparent scenario probability; override with calibrated or explicit scenarios".to_string()],
-            });
-        }
-        if lp_no > 1e-9 {
-            let (planted, defused, exploded) = elimination_flags(opp);
-            scenarios.push(ForecastScenario {
-                label: "target_loss_no_plant".to_string(),
-                probability: Some(lp_no),
-                winner: Some(opp),
-                planted,
-                defused,
-                exploded,
-                basis: EstimateBasis::Speculative,
-                assumptions: vec!["default transparent scenario probability; override with calibrated or explicit scenarios".to_string()],
-            });
-        }
         if scenarios.is_empty() {
             return Err(StrategyError::InvalidRequest(
                 "generated no scenarios from default probabilities".to_string(),
@@ -2534,7 +2824,14 @@ impl RuleScenarioForecaster {
         )
     }
 
-    fn expected_branch(&self, branches: &[ForecastBranch]) -> Option<ForecastBranch> {
+    fn expected_branch(
+        &self,
+        step: u32,
+        regime: IntervalRegime,
+        role: &str,
+        branches: &[ForecastBranch],
+        options: &ForecastOptions,
+    ) -> Option<ForecastBranch> {
         if branches.is_empty() {
             return None;
         }
@@ -2554,6 +2851,20 @@ impl RuleScenarioForecaster {
         for weight in &mut weights {
             *weight /= sum;
         }
+        let interval_low_q = options.interval_low_quantile.clamp(0.0, 1.0);
+        let interval_high_q = options.interval_high_quantile.clamp(0.0, 1.0);
+        let mixture = options.expected_interval_mode == ExpectedIntervalMode::QuantileMixture;
+        let interval_assumption = if mixture {
+            format!(
+                "probability-weighted quantile mixture of branch metric distributions at quantiles {:.2}/{:.2} (nominal coverage {:.2})",
+                interval_low_q,
+                interval_high_q,
+                (interval_high_q - interval_low_q).clamp(0.0, 1.0)
+            )
+        } else {
+            "probability-weighted mixture of scenario branch point estimates; interval envelope spans branch scenarios (nominal coverage 1.00)"
+                .to_string()
+        };
         let mut metric_keys: BTreeSet<String> = BTreeSet::new();
         let mut tag_keys: BTreeSet<String> = BTreeSet::new();
         for branch in branches {
@@ -2562,9 +2873,8 @@ impl RuleScenarioForecaster {
         }
         let mut metrics = BTreeMap::new();
         for key in metric_keys {
+            let mut components: Vec<MixtureComponent> = Vec::with_capacity(branches.len());
             let mut point = 0.0;
-            let mut low = f64::INFINITY;
-            let mut high = f64::NEG_INFINITY;
             let mut known = true;
             let mut basis = EstimateBasis::DeterministicRules;
             for (branch, weight) in branches.iter().zip(weights.iter()) {
@@ -2576,28 +2886,50 @@ impl RuleScenarioForecaster {
                     known = false;
                     break;
                 };
+                let low = metric
+                    .low
+                    .filter(|value| value.is_finite())
+                    .unwrap_or(p)
+                    .min(p);
+                let high = metric
+                    .high
+                    .filter(|value| value.is_finite())
+                    .unwrap_or(p)
+                    .max(p);
                 point += p * weight;
-                low = low.min(metric.low.unwrap_or(p));
-                high = high.max(metric.high.unwrap_or(p));
+                components.push(MixtureComponent {
+                    weight: *weight,
+                    point: p,
+                    low,
+                    high,
+                });
                 basis = basis.combine(metric.basis);
             }
-            if !known || !low.is_finite() || !high.is_finite() {
+            if !known || components.is_empty() {
                 continue;
             }
+            let (low, high, nominal) =
+                mixture_interval(&components, point, options, interval_low_q, interval_high_q);
             let mut estimate = NumericEstimate::new(
                 Some(point),
-                Some(low.min(point)),
-                Some(high.max(point)),
+                Some(low),
+                Some(high),
                 Source::Inferred,
                 Confidence::Low,
                 basis,
             );
-            estimate.nominal_coverage = Some(1.0);
-            estimate.assumptions.push(
-                "probability-weighted mixture of scenario branch point estimates; interval envelope spans branch scenarios"
-                    .to_string(),
-            );
+            estimate.nominal_coverage = Some(nominal);
+            estimate.assumptions.push(interval_assumption.clone());
             metrics.insert(key, estimate);
+        }
+        if mixture && options.use_forecast_interval_calibration {
+            if let Some(calibration) = &self.forecast_interval_calibration {
+                for (key, estimate) in metrics.iter_mut() {
+                    if let Some(target) = forecast_target_key(key) {
+                        calibration.apply_numeric(step, regime, role, target, estimate);
+                    }
+                }
+            }
         }
         let mut tags = BTreeMap::new();
         for key in tag_keys {
@@ -2665,9 +2997,8 @@ impl RuleScenarioForecaster {
                     continue;
                 };
                 for metric_key in player_metric_keys {
+                    let mut components: Vec<MixtureComponent> = Vec::with_capacity(branches.len());
                     let mut point = 0.0;
-                    let mut low = f64::INFINITY;
-                    let mut high = f64::NEG_INFINITY;
                     let mut known = true;
                     let mut basis = EstimateBasis::DeterministicRules;
                     for (branch, weight) in branches.iter().zip(weights.iter()) {
@@ -2690,21 +3021,56 @@ impl RuleScenarioForecaster {
                             known = false;
                             break;
                         };
+                        let low = metric
+                            .low
+                            .filter(|value| value.is_finite())
+                            .unwrap_or(p)
+                            .min(p);
+                        let high = metric
+                            .high
+                            .filter(|value| value.is_finite())
+                            .unwrap_or(p)
+                            .max(p);
                         point += p * weight;
-                        low = low.min(metric.low.unwrap_or(p));
-                        high = high.max(metric.high.unwrap_or(p));
+                        components.push(MixtureComponent {
+                            weight: *weight,
+                            point: p,
+                            low,
+                            high,
+                        });
                         basis = basis.combine(metric.basis);
                     }
-                    if known {
+                    if known && !components.is_empty() {
+                        let (low, high, nominal) = mixture_interval(
+                            &components,
+                            point,
+                            options,
+                            interval_low_q,
+                            interval_high_q,
+                        );
                         let mut estimate = NumericEstimate::new(
                             Some(point),
-                            Some(low.min(point)),
-                            Some(high.max(point)),
+                            Some(low),
+                            Some(high),
                             Source::Inferred,
                             Confidence::Low,
                             basis,
                         );
-                        estimate.nominal_coverage = Some(1.0);
+                        estimate.nominal_coverage = Some(nominal);
+                        estimate.assumptions.push(interval_assumption.clone());
+                        if mixture && options.use_forecast_interval_calibration {
+                            if let Some(calibration) = &self.forecast_interval_calibration {
+                                if let Some(target) = forecast_target_key(&metric_key) {
+                                    calibration.apply_numeric(
+                                        step,
+                                        regime,
+                                        role,
+                                        target,
+                                        &mut estimate,
+                                    );
+                                }
+                            }
+                        }
                         player_metrics.insert(metric_key, estimate);
                     }
                 }
@@ -2761,12 +3127,22 @@ impl RuleScenarioForecaster {
         } else {
             Confidence::Low
         };
-        let mut assumptions = vec![
-            "expected branch is probability-weighted across scenarios; intervals span branch outcomes"
-                .to_string(),
-            "scenario probabilities are supplied/transparent assumptions, not learned win probability"
-                .to_string(),
-        ];
+        let scenario_has_speculative = branches
+            .iter()
+            .any(|branch| branch.scenario.basis == EstimateBasis::Speculative);
+        let scenario_has_calibrated = branches
+            .iter()
+            .any(|branch| branch.scenario.basis == EstimateBasis::CalibratedPrior);
+        let probability_assumption = if scenario_has_speculative {
+            "scenario probabilities include transparent speculative/default assumptions; treat as illustrative"
+                .to_string()
+        } else if scenario_has_calibrated {
+            "scenario probabilities use calibrated future-outcome model/context probabilities (causal estimates, not observed outcomes)"
+                .to_string()
+        } else {
+            "scenario probabilities come from observed outcomes or explicit scenarios".to_string()
+        };
+        let mut assumptions = vec![interval_assumption, probability_assumption];
         if basis == EstimateBasis::Speculative {
             assumptions.push(
                 "expected branch includes speculative scenario probabilities; treat as illustrative"
@@ -2794,6 +3170,153 @@ impl RuleScenarioForecaster {
             assumptions,
             unknowns: Vec::new(),
         })
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+struct MixtureComponent {
+    weight: f64,
+    point: f64,
+    low: f64,
+    high: f64,
+}
+
+fn mixture_interval(
+    components: &[MixtureComponent],
+    point: f64,
+    options: &ForecastOptions,
+    low_q: f64,
+    high_q: f64,
+) -> (f64, f64, f64) {
+    match options.expected_interval_mode {
+        ExpectedIntervalMode::Envelope => {
+            let mut low = f64::INFINITY;
+            let mut high = f64::NEG_INFINITY;
+            for component in components {
+                low = low.min(component.low.min(component.point));
+                high = high.max(component.high.max(component.point));
+            }
+            if !low.is_finite() || !high.is_finite() {
+                return (point.max(0.0), point.max(0.0), 1.0);
+            }
+            (low.min(point).max(0.0), high.max(point).max(0.0), 1.0)
+        }
+        ExpectedIntervalMode::QuantileMixture => {
+            let mut samples = mixture_quantile_samples(components, low_q, high_q);
+            if samples.is_empty() {
+                return (point.max(0.0), point.max(0.0), 0.0);
+            }
+            samples.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+            let total: f64 = samples.iter().map(|(_, weight)| *weight).sum();
+            if total <= 0.0 || !total.is_finite() {
+                return (point.max(0.0), point.max(0.0), 0.0);
+            }
+            let quantile = |q: f64| -> f64 {
+                let target = q.clamp(0.0, 1.0) * total;
+                let mut acc = 0.0;
+                for (value, weight) in &samples {
+                    acc += weight;
+                    if acc >= target - 1e-12 {
+                        return *value;
+                    }
+                }
+                samples.last().map(|(value, _)| *value).unwrap_or(point)
+            };
+            let low = quantile(low_q).min(point).max(0.0);
+            let high = quantile(high_q).max(point).max(0.0);
+            (low, high, (high_q - low_q).clamp(0.0, 1.0))
+        }
+    }
+}
+
+/// Deterministic weighted samples approximating the mixture of branch
+/// quantile functions under asymmetric-normal branch assumptions.
+fn mixture_quantile_samples(
+    components: &[MixtureComponent],
+    low_q: f64,
+    high_q: f64,
+) -> Vec<(f64, f64)> {
+    const QUANTILE_SAMPLES: usize = 64;
+    let z_low = inv_norm_cdf(low_q.clamp(1e-4, 0.5 - 1e-6)).abs().max(0.1);
+    let z_high = inv_norm_cdf(high_q.clamp(0.5 + 1e-6, 1.0 - 1e-4)).max(0.1);
+    let mut samples = Vec::with_capacity(components.len() * QUANTILE_SAMPLES);
+    for component in components {
+        if !component.weight.is_finite() || component.weight <= 0.0 {
+            continue;
+        }
+        let sigma_low = (component.point - component.low).max(0.0) / z_low;
+        let sigma_high = (component.high - component.point).max(0.0) / z_high;
+        if sigma_low <= 1e-9 && sigma_high <= 1e-9 {
+            samples.push((component.point.max(0.0), component.weight));
+            continue;
+        }
+        let sample_weight = component.weight / QUANTILE_SAMPLES as f64;
+        for index in 0..QUANTILE_SAMPLES {
+            let u = (index as f64 + 0.5) / QUANTILE_SAMPLES as f64;
+            let z = inv_norm_cdf(u);
+            let value = if z < 0.0 {
+                component.point + sigma_low * z
+            } else {
+                component.point + sigma_high * z
+            };
+            samples.push((value.max(0.0), sample_weight));
+        }
+    }
+    samples
+}
+
+/// Inverse standard normal CDF (Acklam approximation; deterministic).
+fn inv_norm_cdf(p: f64) -> f64 {
+    const A: [f64; 6] = [
+        -3.969683028665376e+01,
+        2.209460984245205e+02,
+        -2.759285104469687e+02,
+        1.383_577_518_672_69e2,
+        -3.066479806614716e+01,
+        2.506628277459239e+00,
+    ];
+    const B: [f64; 5] = [
+        -5.447609879822406e+01,
+        1.615858368580409e+02,
+        -1.556989798598866e+02,
+        6.680131188771972e+01,
+        -1.328068155288572e+01,
+    ];
+    const C: [f64; 6] = [
+        -7.784894002430293e-03,
+        -3.223964580411365e-01,
+        -2.400758277161838e+00,
+        -2.549732539343734e+00,
+        4.374664141464968e+00,
+        2.938163982698783e+00,
+    ];
+    const D: [f64; 4] = [
+        7.784695709041462e-03,
+        3.224671290700398e-01,
+        2.445134137142996e+00,
+        3.754408661907416e+00,
+    ];
+    let plow = 0.02425;
+    let phigh = 1.0 - plow;
+    if !p.is_finite() || p <= 0.0 {
+        return -6.0;
+    }
+    if p >= 1.0 {
+        return 6.0;
+    }
+    if p < plow {
+        let q = (-2.0 * p.ln()).sqrt();
+        (((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
+            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0)
+    } else if p > phigh {
+        let q = (-2.0 * (1.0 - p).ln()).sqrt();
+        -(((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
+            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0)
+    } else {
+        let q = p - 0.5;
+        let r = q * q;
+        (((((A[0] * r + A[1]) * r + A[2]) * r + A[3]) * r + A[4]) * r + A[5]) * q
+            / (((((B[0] * r + B[1]) * r + B[2]) * r + B[3]) * r + B[4]) * r + 1.0)
     }
 }
 
@@ -3575,6 +4098,179 @@ mod tests {
             .label
             .ends_with("unit_round12"));
         assert!(explicit.expected.is_some());
+    }
+
+    #[test]
+    fn calibrated_future_outcome_model_drives_future_probabilities_and_can_be_disabled() {
+        let behavior = EnemyBehaviorCalibration::builtin();
+        let forecaster =
+            RuleScenarioForecaster::new(RuleTable::default(), behavior, versions(), None);
+        let estimate = team_estimate(5, Side::T, 5000.0, 15000.0, 22000.0);
+        let base = ForecastRequest {
+            from_round: 5,
+            perspective: EconomyPerspective::with_local_side(Side::CT),
+            subjects: vec![EconomySubject::team(Side::T)],
+            history: Vec::new(),
+            current_observations: RoundObservationSnapshot {
+                round: 5,
+                outcome: Some(RoundOutcomeObservation {
+                    winner: Some(Side::CT),
+                    planted: Some(false),
+                    defused: Some(false),
+                    exploded: Some(false),
+                    source: Source::Gsi,
+                    confidence: 1.0,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+            estimates: vec![estimate.clone()],
+            options: ForecastOptions {
+                horizon: 2,
+                ..Default::default()
+            },
+            evidence: EvidenceSummary::default(),
+        };
+        let calibrated = forecaster.forecast(&base).unwrap().forecasts.remove(0);
+        assert_eq!(
+            calibrated.outcome_model_version.as_deref(),
+            Some(super::super::outcome_model::FUTURE_OUTCOME_MODEL_VERSION)
+        );
+        assert_eq!(calibrated.basis, EstimateBasis::CalibratedPrior);
+        assert_eq!(calibrated.horizon_steps[1].branches.len(), 4);
+        let prob_sum: f64 = calibrated.horizon_steps[1]
+            .branches
+            .iter()
+            .filter_map(|branch| branch.scenario.probability)
+            .sum();
+        assert!((prob_sum - 1.0).abs() < 1e-6);
+        assert!(calibrated.horizon_steps[1].branches.iter().all(|branch| {
+            branch.scenario.basis == EstimateBasis::CalibratedPrior
+                && branch
+                    .scenario
+                    .assumptions
+                    .iter()
+                    .any(|a| a.contains("calibrated future-outcome model"))
+        }));
+
+        // Speculative option restores transparent defaults and basis.
+        let mut speculative_request = base.clone();
+        speculative_request.options.future_outcome_model =
+            super::FutureOutcomeProbabilitySource::Speculative;
+        let speculative = forecaster
+            .forecast(&speculative_request)
+            .unwrap()
+            .forecasts
+            .remove(0);
+        assert_eq!(speculative.outcome_model_version, None);
+        assert_eq!(speculative.basis, EstimateBasis::Speculative);
+        assert!(speculative.horizon_steps[1].branches.iter().all(|branch| {
+            branch.scenario.basis == EstimateBasis::Speculative
+                && (branch.scenario.probability.unwrap_or(0.0) - 0.35).abs() < 1e-6
+                || (branch.scenario.probability.unwrap_or(0.0) - 0.15).abs() < 1e-6
+        }));
+
+        // Explicit default probabilities still take precedence.
+        let mut explicit_default = base.clone();
+        explicit_default.options.default_win_probability = Some(0.7);
+        explicit_default.options.default_objective_probability = Some(0.4);
+        let defaulted = forecaster
+            .forecast(&explicit_default)
+            .unwrap()
+            .forecasts
+            .remove(0);
+        assert_eq!(defaulted.outcome_model_version, None);
+        assert!(defaulted.horizon_steps[1].branches.iter().any(|branch| {
+            branch.scenario.label.ends_with("target_win_objective")
+                && (branch.scenario.probability.unwrap_or(0.0) - 0.28).abs() < 1e-6
+        }));
+    }
+
+    #[test]
+    fn quantile_mixture_expected_interval_is_tighter_than_envelope_and_calibrated() {
+        let behavior = EnemyBehaviorCalibration::builtin();
+        let forecaster =
+            RuleScenarioForecaster::new(RuleTable::default(), behavior, versions(), None);
+        let estimate = team_estimate(5, Side::T, 5000.0, 15000.0, 22000.0);
+        let make_request = |mode, calibration| ForecastRequest {
+            from_round: 5,
+            perspective: EconomyPerspective::with_local_side(Side::CT),
+            subjects: vec![EconomySubject::team(Side::T)],
+            history: Vec::new(),
+            current_observations: RoundObservationSnapshot {
+                round: 5,
+                outcome: Some(RoundOutcomeObservation {
+                    winner: Some(Side::CT),
+                    planted: Some(false),
+                    defused: Some(false),
+                    exploded: Some(false),
+                    source: Source::Gsi,
+                    confidence: 1.0,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+            estimates: vec![estimate.clone()],
+            options: ForecastOptions {
+                horizon: 2,
+                expected_interval_mode: mode,
+                use_forecast_interval_calibration: calibration,
+                ..Default::default()
+            },
+            evidence: EvidenceSummary::default(),
+        };
+        let envelope = forecaster
+            .forecast(&make_request(ExpectedIntervalMode::Envelope, false))
+            .unwrap()
+            .forecasts
+            .remove(0);
+        let raw_mixture = forecaster
+            .forecast(&make_request(ExpectedIntervalMode::QuantileMixture, false))
+            .unwrap()
+            .forecasts
+            .remove(0);
+        let calibrated = forecaster
+            .forecast(&make_request(ExpectedIntervalMode::QuantileMixture, true))
+            .unwrap()
+            .forecasts
+            .remove(0);
+        let width = |forecast: &EconomyForecast| {
+            let metric = forecast
+                .expected
+                .as_ref()
+                .unwrap()
+                .metrics
+                .get(METRIC_NEXT_ROUND_PRE_BUY_MONEY)
+                .unwrap();
+            metric.high.unwrap() - metric.low.unwrap()
+        };
+        let env_width = width(&envelope);
+        let raw_width = width(&raw_mixture);
+        let cal_width = width(&calibrated);
+        assert!(raw_width <= env_width + 1e-6);
+        assert!(cal_width <= env_width + 1e-6);
+        assert!(
+            raw_mixture
+                .expected
+                .as_ref()
+                .unwrap()
+                .metrics
+                .get(METRIC_NEXT_ROUND_PRE_BUY_MONEY)
+                .unwrap()
+                .nominal_coverage
+                .unwrap()
+                < 1.0
+        );
+        assert!(calibrated
+            .expected
+            .as_ref()
+            .unwrap()
+            .metrics
+            .get(METRIC_NEXT_ROUND_PRE_BUY_MONEY)
+            .unwrap()
+            .assumptions
+            .iter()
+            .any(|a| a.contains("forecast interval calibrated")));
     }
 
     #[test]

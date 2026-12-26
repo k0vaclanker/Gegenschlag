@@ -1,6 +1,6 @@
 # Economy estimation/forecasting iteration 2: multi-round horizons, interval calibration and post-match smoothing
 
-Status: **iteration 2 complete on branch `feature/economy-estimation-iteration2`**
+Status: **iteration 2 complete on branch `feature/economy-estimation-iteration2`** (continued by [`economy-estimation-iteration3.md`](economy-estimation-iteration3.md): calibrated future-outcome model, quantile/conformal forecast intervals, causal-prior smoothing, refined interval regimes)
 (created from `main` at `f174ce9`), 2026-12-27. This slice extends the generic
 economy foundation ([`economy-estimation-foundation.md`](economy-estimation-foundation.md))
 and enemy-economy calibration/estimation with three additive improvements:

@@ -1,0 +1,2176 @@
+{
+  "version": "forecast-interval-conformal-2025.12.1",
+  "nominalCoverage": 0.8,
+  "targetCoverage": 0.8,
+  "widthRatioThresholds": [
+    1.2,
+    1.9,
+    2.7
+  ],
+  "levels": [
+    {
+      "name": "step_regime_role_bucket",
+      "scales": {
+        "1|killfeed|enemy|pre|0": {
+          "lower": 0.8247,
+          "upper": 0.5655,
+          "samples": 1704
+        },
+        "1|killfeed|enemy|post|3": {
+          "lower": 0.8612,
+          "upper": 0.2106,
+          "samples": 2896
+        },
+        "1|killfeed|enemy|spent|0": {
+          "lower": 1,
+          "upper": 0.5981,
+          "samples": 852
+        },
+        "1|killfeed|enemy|equip|1": {
+          "lower": 1.0306,
+          "upper": 0.544,
+          "samples": 888
+        },
+        "1|killfeed|enemy|equip|0": {
+          "lower": 0.3411,
+          "upper": 0.2247,
+          "samples": 2616
+        },
+        "1|killfeed|enemy|pre|1": {
+          "lower": 0.3136,
+          "upper": 0.5238,
+          "samples": 876
+        },
+        "1|killfeed|enemy|spent|3": {
+          "lower": 0.851,
+          "upper": 0.4282,
+          "samples": 372
+        },
+        "1|killfeed|enemy|equip|3": {
+          "lower": 0.8005,
+          "upper": 0.56,
+          "samples": 260
+        },
+        "1|killfeed|enemy|spent|2": {
+          "lower": 0.6875,
+          "upper": 0.5988,
+          "samples": 748
+        },
+        "1|killfeed|enemy|spent|1": {
+          "lower": 0.5846,
+          "upper": 0.5387,
+          "samples": 1820
+        },
+        "1|killfeed|enemy|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 224
+        },
+        "1|killfeed|enemy|post|2": {
+          "lower": 0.8217,
+          "upper": 0.4603,
+          "samples": 504
+        },
+        "1|killfeed|enemy|post|1": {
+          "lower": 0.7646,
+          "upper": 0.6435,
+          "samples": 168
+        },
+        "1|killfeed|enemy|pre|2": {
+          "lower": 0.5073,
+          "upper": 0.1597,
+          "samples": 520
+        },
+        "1|killfeed|own|pre|0": {
+          "lower": 0.7612,
+          "upper": 0.6538,
+          "samples": 1968
+        },
+        "1|killfeed|own|post|1": {
+          "lower": 0.2337,
+          "upper": 0.5527,
+          "samples": 296
+        },
+        "1|killfeed|own|spent|2": {
+          "lower": 0.6795,
+          "upper": 0.5935,
+          "samples": 752
+        },
+        "1|killfeed|own|equip|3": {
+          "lower": 0.7979,
+          "upper": 0.5642,
+          "samples": 280
+        },
+        "1|killfeed|own|post|3": {
+          "lower": 0.8603,
+          "upper": 0.1954,
+          "samples": 2736
+        },
+        "1|killfeed|own|spent|1": {
+          "lower": 0.5609,
+          "upper": 0.5367,
+          "samples": 1672
+        },
+        "1|killfeed|own|equip|1": {
+          "lower": 0.9056,
+          "upper": 0.5256,
+          "samples": 868
+        },
+        "1|killfeed|own|equip|0": {
+          "lower": 0.2646,
+          "upper": 0.2181,
+          "samples": 2608
+        },
+        "1|killfeed|own|spent|3": {
+          "lower": 0.851,
+          "upper": 0.4143,
+          "samples": 332
+        },
+        "1|killfeed|own|spent|0": {
+          "lower": 0.6998,
+          "upper": 0.5948,
+          "samples": 1036
+        },
+        "1|killfeed|own|post|2": {
+          "lower": 0.8391,
+          "upper": 0.4026,
+          "samples": 536
+        },
+        "1|killfeed|own|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 224
+        },
+        "1|killfeed|own|pre|1": {
+          "lower": 0.3057,
+          "upper": 0.3662,
+          "samples": 888
+        },
+        "1|killfeed|own|pre|2": {
+          "lower": 0.6313,
+          "upper": 0.1202,
+          "samples": 436
+        },
+        "1|killfeed|own|equip|2": {
+          "lower": 0.637,
+          "upper": 0.8128,
+          "samples": 36
+        },
+        "1|killfeed|enemy|pre|3": {
+          "lower": 0.7171,
+          "upper": 0.1005,
+          "samples": 468
+        },
+        "1|killfeed|own|pre|3": {
+          "lower": 0.3479,
+          "upper": 0.104,
+          "samples": 276
+        },
+        "1|public|enemy|pre|0": {
+          "lower": 0.6628,
+          "upper": 0.8152,
+          "samples": 1640
+        },
+        "1|public|enemy|post|3": {
+          "lower": 0.859,
+          "upper": 0.3853,
+          "samples": 3128
+        },
+        "1|public|enemy|spent|0": {
+          "lower": 1,
+          "upper": 0.456,
+          "samples": 844
+        },
+        "1|public|enemy|equip|1": {
+          "lower": 0.9553,
+          "upper": 0.8008,
+          "samples": 1120
+        },
+        "1|public|enemy|pre|1": {
+          "lower": 0.4105,
+          "upper": 0.6374,
+          "samples": 676
+        },
+        "1|public|enemy|post|2": {
+          "lower": 0.8837,
+          "upper": 0.7391,
+          "samples": 420
+        },
+        "1|public|enemy|spent|3": {
+          "lower": 0.8792,
+          "upper": 1.1395,
+          "samples": 296
+        },
+        "1|public|enemy|equip|3": {
+          "lower": 0.7921,
+          "upper": 0.9699,
+          "samples": 340
+        },
+        "1|public|enemy|spent|2": {
+          "lower": 0.7091,
+          "upper": 0.8687,
+          "samples": 632
+        },
+        "1|public|enemy|spent|1": {
+          "lower": 0.9311,
+          "upper": 0.4938,
+          "samples": 2020
+        },
+        "1|public|enemy|equip|0": {
+          "lower": 0.3021,
+          "upper": 0.3913,
+          "samples": 2252
+        },
+        "1|public|enemy|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 224
+        },
+        "1|public|enemy|equip|2": {
+          "lower": 0.0516,
+          "upper": 1.4854,
+          "samples": 80
+        },
+        "1|public|own|pre|0": {
+          "lower": 0.5973,
+          "upper": 0.7328,
+          "samples": 1760
+        },
+        "1|public|own|post|2": {
+          "lower": 0.8902,
+          "upper": 0.6187,
+          "samples": 448
+        },
+        "1|public|own|spent|2": {
+          "lower": 0.719,
+          "upper": 0.7275,
+          "samples": 524
+        },
+        "1|public|own|equip|3": {
+          "lower": 0.7861,
+          "upper": 0.9472,
+          "samples": 344
+        },
+        "1|public|own|post|3": {
+          "lower": 0.851,
+          "upper": 0.3805,
+          "samples": 3040
+        },
+        "1|public|own|spent|1": {
+          "lower": 0.8495,
+          "upper": 0.5311,
+          "samples": 2092
+        },
+        "1|public|own|equip|1": {
+          "lower": 0.8773,
+          "upper": 0.6205,
+          "samples": 1028
+        },
+        "1|public|own|equip|0": {
+          "lower": 0.2312,
+          "upper": 0.3772,
+          "samples": 2380
+        },
+        "1|public|own|spent|0": {
+          "lower": 1,
+          "upper": 0.4705,
+          "samples": 936
+        },
+        "1|public|own|post|1": {
+          "lower": 0,
+          "upper": 0.8632,
+          "samples": 80
+        },
+        "1|public|own|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 224
+        },
+        "1|public|own|pre|1": {
+          "lower": 0.3391,
+          "upper": 0.5193,
+          "samples": 772
+        },
+        "1|public|own|spent|3": {
+          "lower": 0.8975,
+          "upper": 0.8621,
+          "samples": 240
+        },
+        "1|public|own|equip|2": {
+          "lower": 0.6457,
+          "upper": 1.2298,
+          "samples": 40
+        },
+        "1|public|enemy|pre|3": {
+          "lower": 0.3557,
+          "upper": 0.4176,
+          "samples": 916
+        },
+        "1|public|enemy|pre|2": {
+          "lower": 0.5979,
+          "upper": 0.4502,
+          "samples": 336
+        },
+        "1|public|own|pre|2": {
+          "lower": 0.4943,
+          "upper": 0.3216,
+          "samples": 596
+        },
+        "1|public|own|pre|3": {
+          "lower": 0.2686,
+          "upper": 0.365,
+          "samples": 440
+        },
+        "2|killfeed|enemy|pre|2": {
+          "lower": 0.5096,
+          "upper": 0.265,
+          "samples": 1108
+        },
+        "2|killfeed|enemy|post|3": {
+          "lower": 0.8722,
+          "upper": 0.3381,
+          "samples": 3296
+        },
+        "2|killfeed|enemy|spent|2": {
+          "lower": 0.8774,
+          "upper": 0.3612,
+          "samples": 816
+        },
+        "2|killfeed|enemy|equip|2": {
+          "lower": 0.9882,
+          "upper": 0.6623,
+          "samples": 404
+        },
+        "2|killfeed|enemy|pre|1": {
+          "lower": 0.5001,
+          "upper": 0.3753,
+          "samples": 1292
+        },
+        "2|killfeed|enemy|spent|1": {
+          "lower": 0.9669,
+          "upper": 0.5144,
+          "samples": 2500
+        },
+        "2|killfeed|enemy|equip|1": {
+          "lower": 1.0572,
+          "upper": 0.5599,
+          "samples": 1446
+        },
+        "2|killfeed|enemy|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 224
+        },
+        "2|killfeed|enemy|spent|0": {
+          "lower": 1.372,
+          "upper": 0.9848,
+          "samples": 284
+        },
+        "2|killfeed|enemy|equip|0": {
+          "lower": 0.503,
+          "upper": 0.3932,
+          "samples": 1750
+        },
+        "2|killfeed|enemy|pre|0": {
+          "lower": 0.8946,
+          "upper": 0.6237,
+          "samples": 358
+        },
+        "2|killfeed|enemy|post|2": {
+          "lower": 0.1739,
+          "upper": 0.5417,
+          "samples": 80
+        },
+        "2|killfeed|enemy|pre|3": {
+          "lower": 0.548,
+          "upper": 0.1273,
+          "samples": 618
+        },
+        "2|killfeed|own|pre|0": {
+          "lower": 0.882,
+          "upper": 0.541,
+          "samples": 408
+        },
+        "2|killfeed|own|post|3": {
+          "lower": 0.8716,
+          "upper": 0.3502,
+          "samples": 3256
+        },
+        "2|killfeed|own|spent|1": {
+          "lower": 0.9598,
+          "upper": 0.484,
+          "samples": 2546
+        },
+        "2|killfeed|own|equip|1": {
+          "lower": 1.0607,
+          "upper": 0.5572,
+          "samples": 1416
+        },
+        "2|killfeed|own|pre|1": {
+          "lower": 0.4956,
+          "upper": 0.365,
+          "samples": 1482
+        },
+        "2|killfeed|own|equip|0": {
+          "lower": 0.4535,
+          "upper": 0.3788,
+          "samples": 1800
+        },
+        "2|killfeed|own|post|2": {
+          "lower": 0.4909,
+          "upper": 0.5246,
+          "samples": 116
+        },
+        "2|killfeed|own|pre|2": {
+          "lower": 0.5069,
+          "upper": 0.2368,
+          "samples": 1084
+        },
+        "2|killfeed|own|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 224
+        },
+        "2|killfeed|own|spent|0": {
+          "lower": 1.372,
+          "upper": 0.9848,
+          "samples": 304
+        },
+        "2|killfeed|own|spent|2": {
+          "lower": 0.8521,
+          "upper": 0.3462,
+          "samples": 750
+        },
+        "2|killfeed|own|equip|2": {
+          "lower": 0.9857,
+          "upper": 0.6621,
+          "samples": 384
+        },
+        "2|killfeed|own|pre|3": {
+          "lower": 0.5503,
+          "upper": 0.1349,
+          "samples": 402
+        },
+        "2|public|enemy|pre|2": {
+          "lower": 0.5584,
+          "upper": 0.3996,
+          "samples": 454
+        },
+        "2|public|enemy|post|3": {
+          "lower": 0.8637,
+          "upper": 0.434,
+          "samples": 3366
+        },
+        "2|public|enemy|spent|2": {
+          "lower": 0.7079,
+          "upper": 0.6103,
+          "samples": 1368
+        },
+        "2|public|enemy|equip|2": {
+          "lower": 0.927,
+          "upper": 0.6866,
+          "samples": 506
+        },
+        "2|public|enemy|pre|1": {
+          "lower": 0.4827,
+          "upper": 0.5817,
+          "samples": 1452
+        },
+        "2|public|enemy|spent|1": {
+          "lower": 1.0012,
+          "upper": 0.5887,
+          "samples": 1948
+        },
+        "2|public|enemy|equip|1": {
+          "lower": 0.8312,
+          "upper": 0.6558,
+          "samples": 2006
+        },
+        "2|public|enemy|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 224
+        },
+        "2|public|enemy|spent|0": {
+          "lower": 1.7042,
+          "upper": 1.0055,
+          "samples": 248
+        },
+        "2|public|enemy|equip|0": {
+          "lower": 0.9032,
+          "upper": 0.4242,
+          "samples": 1088
+        },
+        "2|public|enemy|pre|0": {
+          "lower": 0.8964,
+          "upper": 0.913,
+          "samples": 328
+        },
+        "2|public|enemy|spent|3": {
+          "lower": 0.6034,
+          "upper": 0.62,
+          "samples": 36
+        },
+        "2|public|own|pre|0": {
+          "lower": 0.8971,
+          "upper": 0.8314,
+          "samples": 302
+        },
+        "2|public|own|post|3": {
+          "lower": 0.8621,
+          "upper": 0.3853,
+          "samples": 3364
+        },
+        "2|public|own|spent|1": {
+          "lower": 0.9635,
+          "upper": 0.6012,
+          "samples": 2116
+        },
+        "2|public|own|equip|1": {
+          "lower": 0.941,
+          "upper": 0.6309,
+          "samples": 1876
+        },
+        "2|public|own|pre|1": {
+          "lower": 0.5082,
+          "upper": 0.3874,
+          "samples": 1146
+        },
+        "2|public|own|spent|2": {
+          "lower": 0.7481,
+          "upper": 0.5074,
+          "samples": 1184
+        },
+        "2|public|own|equip|0": {
+          "lower": 0.6618,
+          "upper": 0.4836,
+          "samples": 1254
+        },
+        "2|public|own|pre|2": {
+          "lower": 0.4917,
+          "upper": 0.4928,
+          "samples": 1052
+        },
+        "2|public|own|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 224
+        },
+        "2|public|own|spent|0": {
+          "lower": 1.7042,
+          "upper": 1.0055,
+          "samples": 254
+        },
+        "2|public|own|equip|2": {
+          "lower": 0.9776,
+          "upper": 0.6819,
+          "samples": 470
+        },
+        "2|public|enemy|pre|3": {
+          "lower": 0.3549,
+          "upper": 0.4447,
+          "samples": 1142
+        },
+        "2|public|own|pre|3": {
+          "lower": 0.3503,
+          "upper": 0.3817,
+          "samples": 876
+        },
+        "3|killfeed|enemy|pre|3": {
+          "lower": 0.5177,
+          "upper": 0.301,
+          "samples": 1374
+        },
+        "3|killfeed|enemy|post|3": {
+          "lower": 0.8836,
+          "upper": 0.3357,
+          "samples": 3166
+        },
+        "3|killfeed|enemy|spent|2": {
+          "lower": 0.8783,
+          "upper": 0.6216,
+          "samples": 1210
+        },
+        "3|killfeed|enemy|equip|2": {
+          "lower": 1.0128,
+          "upper": 0.6456,
+          "samples": 324
+        },
+        "3|killfeed|enemy|pre|2": {
+          "lower": 0.492,
+          "upper": 0.4101,
+          "samples": 1240
+        },
+        "3|killfeed|enemy|spent|1": {
+          "lower": 0.8027,
+          "upper": 0.5697,
+          "samples": 1950
+        },
+        "3|killfeed|enemy|equip|1": {
+          "lower": 0.7082,
+          "upper": 0.6119,
+          "samples": 2024
+        },
+        "3|killfeed|enemy|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 224
+        },
+        "3|killfeed|enemy|spent|0": {
+          "lower": 1.7042,
+          "upper": 1.0055,
+          "samples": 248
+        },
+        "3|killfeed|enemy|equip|0": {
+          "lower": 0.6618,
+          "upper": 0.4965,
+          "samples": 1060
+        },
+        "3|killfeed|enemy|pre|0": {
+          "lower": 0.8547,
+          "upper": 0.6933,
+          "samples": 196
+        },
+        "3|killfeed|enemy|pre|1": {
+          "lower": 0.5303,
+          "upper": 0.456,
+          "samples": 374
+        },
+        "3|killfeed|own|pre|1": {
+          "lower": 0.5642,
+          "upper": 0.4347,
+          "samples": 422
+        },
+        "3|killfeed|own|post|3": {
+          "lower": 0.8874,
+          "upper": 0.3424,
+          "samples": 3162
+        },
+        "3|killfeed|own|spent|2": {
+          "lower": 0.8661,
+          "upper": 0.6214,
+          "samples": 1226
+        },
+        "3|killfeed|own|equip|1": {
+          "lower": 0.7298,
+          "upper": 0.6122,
+          "samples": 1954
+        },
+        "3|killfeed|own|pre|2": {
+          "lower": 0.4957,
+          "upper": 0.4108,
+          "samples": 1420
+        },
+        "3|killfeed|own|spent|1": {
+          "lower": 0.8288,
+          "upper": 0.5639,
+          "samples": 1934
+        },
+        "3|killfeed|own|equip|0": {
+          "lower": 0.6618,
+          "upper": 0.4773,
+          "samples": 1130
+        },
+        "3|killfeed|own|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 224
+        },
+        "3|killfeed|own|spent|0": {
+          "lower": 1.7042,
+          "upper": 1.0055,
+          "samples": 248
+        },
+        "3|killfeed|own|pre|0": {
+          "lower": 0.8358,
+          "upper": 0.6933,
+          "samples": 196
+        },
+        "3|killfeed|own|pre|3": {
+          "lower": 0.5091,
+          "upper": 0.2888,
+          "samples": 1146
+        },
+        "3|killfeed|own|equip|2": {
+          "lower": 1.0128,
+          "upper": 0.6458,
+          "samples": 324
+        },
+        "3|public|enemy|pre|2": {
+          "lower": 0.4116,
+          "upper": 0.5011,
+          "samples": 1372
+        },
+        "3|public|enemy|post|3": {
+          "lower": 0.878,
+          "upper": 0.4038,
+          "samples": 3172
+        },
+        "3|public|enemy|spent|2": {
+          "lower": 0.8417,
+          "upper": 0.6523,
+          "samples": 1572
+        },
+        "3|public|enemy|equip|2": {
+          "lower": 1.0128,
+          "upper": 0.7036,
+          "samples": 402
+        },
+        "3|public|enemy|spent|1": {
+          "lower": 0.7616,
+          "upper": 0.6631,
+          "samples": 1600
+        },
+        "3|public|enemy|equip|1": {
+          "lower": 0.5867,
+          "upper": 0.6777,
+          "samples": 2384
+        },
+        "3|public|enemy|pre|3": {
+          "lower": 0.3174,
+          "upper": 0.4433,
+          "samples": 1268
+        },
+        "3|public|enemy|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 224
+        },
+        "3|public|enemy|spent|0": {
+          "lower": 1.7042,
+          "upper": 1.0055,
+          "samples": 236
+        },
+        "3|public|enemy|equip|0": {
+          "lower": 0.9032,
+          "upper": 0.5246,
+          "samples": 622
+        },
+        "3|public|enemy|pre|0": {
+          "lower": 0.8206,
+          "upper": 0.9255,
+          "samples": 220
+        },
+        "3|public|enemy|pre|1": {
+          "lower": 0.4557,
+          "upper": 0.3745,
+          "samples": 324
+        },
+        "3|public|own|pre|2": {
+          "lower": 0.391,
+          "upper": 0.4301,
+          "samples": 758
+        },
+        "3|public|own|post|3": {
+          "lower": 0.8799,
+          "upper": 0.3541,
+          "samples": 3176
+        },
+        "3|public|own|spent|2": {
+          "lower": 0.8549,
+          "upper": 0.6395,
+          "samples": 1510
+        },
+        "3|public|own|equip|1": {
+          "lower": 0.603,
+          "upper": 0.6524,
+          "samples": 2296
+        },
+        "3|public|own|spent|1": {
+          "lower": 0.7494,
+          "upper": 0.6696,
+          "samples": 1662
+        },
+        "3|public|own|pre|3": {
+          "lower": 0.3986,
+          "upper": 0.3812,
+          "samples": 2010
+        },
+        "3|public|own|equip|0": {
+          "lower": 0.9032,
+          "upper": 0.5239,
+          "samples": 726
+        },
+        "3|public|own|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 224
+        },
+        "3|public|own|spent|0": {
+          "lower": 1.7042,
+          "upper": 1.0055,
+          "samples": 236
+        },
+        "3|public|own|pre|0": {
+          "lower": 0.8357,
+          "upper": 0.8644,
+          "samples": 200
+        },
+        "3|public|own|pre|1": {
+          "lower": 0.5104,
+          "upper": 0.3553,
+          "samples": 216
+        },
+        "3|public|own|equip|2": {
+          "lower": 1.0127,
+          "upper": 0.7023,
+          "samples": 386
+        },
+        "4|killfeed|enemy|pre|3": {
+          "lower": 0.3654,
+          "upper": 0.3138,
+          "samples": 2122
+        },
+        "4|killfeed|enemy|post|3": {
+          "lower": 0.8873,
+          "upper": 0.343,
+          "samples": 2976
+        },
+        "4|killfeed|enemy|spent|2": {
+          "lower": 0.7845,
+          "upper": 0.576,
+          "samples": 1344
+        },
+        "4|killfeed|enemy|equip|2": {
+          "lower": 1.0127,
+          "upper": 0.6452,
+          "samples": 216
+        },
+        "4|killfeed|enemy|equip|1": {
+          "lower": 0.6229,
+          "upper": 0.6377,
+          "samples": 2250
+        },
+        "4|killfeed|enemy|spent|1": {
+          "lower": 0.8525,
+          "upper": 0.5884,
+          "samples": 1624
+        },
+        "4|killfeed|enemy|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 224
+        },
+        "4|killfeed|enemy|spent|0": {
+          "lower": 1.7042,
+          "upper": 1.0055,
+          "samples": 248
+        },
+        "4|killfeed|enemy|equip|0": {
+          "lower": 1.0343,
+          "upper": 0.4967,
+          "samples": 750
+        },
+        "4|killfeed|enemy|pre|0": {
+          "lower": 0.857,
+          "upper": 0.6933,
+          "samples": 196
+        },
+        "4|killfeed|enemy|pre|1": {
+          "lower": 0.4421,
+          "upper": 0.3451,
+          "samples": 230
+        },
+        "4|killfeed|enemy|pre|2": {
+          "lower": 0.4831,
+          "upper": 0.513,
+          "samples": 444
+        },
+        "4|killfeed|own|pre|2": {
+          "lower": 0.4937,
+          "upper": 0.501,
+          "samples": 462
+        },
+        "4|killfeed|own|post|3": {
+          "lower": 0.8868,
+          "upper": 0.344,
+          "samples": 2976
+        },
+        "4|killfeed|own|spent|2": {
+          "lower": 0.7826,
+          "upper": 0.578,
+          "samples": 1322
+        },
+        "4|killfeed|own|equip|1": {
+          "lower": 0.6229,
+          "upper": 0.6349,
+          "samples": 2230
+        },
+        "4|killfeed|own|pre|3": {
+          "lower": 0.3983,
+          "upper": 0.3203,
+          "samples": 2080
+        },
+        "4|killfeed|own|spent|1": {
+          "lower": 0.8803,
+          "upper": 0.5879,
+          "samples": 1646
+        },
+        "4|killfeed|own|equip|0": {
+          "lower": 0.9032,
+          "upper": 0.4956,
+          "samples": 776
+        },
+        "4|killfeed|own|pre|1": {
+          "lower": 0.4695,
+          "upper": 0.3515,
+          "samples": 254
+        },
+        "4|killfeed|own|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 224
+        },
+        "4|killfeed|own|spent|0": {
+          "lower": 1.7042,
+          "upper": 1.0055,
+          "samples": 248
+        },
+        "4|killfeed|own|pre|0": {
+          "lower": 0.8575,
+          "upper": 0.6933,
+          "samples": 196
+        },
+        "4|killfeed|own|equip|2": {
+          "lower": 1.0127,
+          "upper": 0.6452,
+          "samples": 210
+        },
+        "4|public|enemy|pre|3": {
+          "lower": 0.3257,
+          "upper": 0.4278,
+          "samples": 1946
+        },
+        "4|public|enemy|post|3": {
+          "lower": 0.8725,
+          "upper": 0.3906,
+          "samples": 2980
+        },
+        "4|public|enemy|spent|2": {
+          "lower": 0.7473,
+          "upper": 0.6453,
+          "samples": 1618
+        },
+        "4|public|enemy|equip|2": {
+          "lower": 1.009,
+          "upper": 0.6477,
+          "samples": 230
+        },
+        "4|public|enemy|equip|1": {
+          "lower": 0.603,
+          "upper": 0.6706,
+          "samples": 2510
+        },
+        "4|public|enemy|spent|1": {
+          "lower": 0.8695,
+          "upper": 0.7186,
+          "samples": 1362
+        },
+        "4|public|enemy|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 224
+        },
+        "4|public|enemy|spent|0": {
+          "lower": 1.7042,
+          "upper": 1.0055,
+          "samples": 236
+        },
+        "4|public|enemy|equip|0": {
+          "lower": 1.2225,
+          "upper": 0.562,
+          "samples": 476
+        },
+        "4|public|enemy|pre|0": {
+          "lower": 0.855,
+          "upper": 0.9255,
+          "samples": 216
+        },
+        "4|public|enemy|pre|1": {
+          "lower": 0.352,
+          "upper": 0.3906,
+          "samples": 252
+        },
+        "4|public|enemy|pre|2": {
+          "lower": 0.3198,
+          "upper": 0.515,
+          "samples": 578
+        },
+        "4|public|own|pre|3": {
+          "lower": 0.34,
+          "upper": 0.3665,
+          "samples": 2432
+        },
+        "4|public|own|post|3": {
+          "lower": 0.8772,
+          "upper": 0.3561,
+          "samples": 2984
+        },
+        "4|public|own|spent|2": {
+          "lower": 0.7721,
+          "upper": 0.6367,
+          "samples": 1528
+        },
+        "4|public|own|equip|1": {
+          "lower": 0.603,
+          "upper": 0.6512,
+          "samples": 2430
+        },
+        "4|public|own|spent|1": {
+          "lower": 0.8532,
+          "upper": 0.6816,
+          "samples": 1452
+        },
+        "4|public|own|pre|2": {
+          "lower": 0.2872,
+          "upper": 0.5179,
+          "samples": 160
+        },
+        "4|public|own|equip|0": {
+          "lower": 1.1488,
+          "upper": 0.5537,
+          "samples": 566
+        },
+        "4|public|own|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 224
+        },
+        "4|public|own|spent|0": {
+          "lower": 1.7042,
+          "upper": 1.0055,
+          "samples": 236
+        },
+        "4|public|own|pre|0": {
+          "lower": 0.8566,
+          "upper": 0.8639,
+          "samples": 200
+        },
+        "4|public|own|pre|1": {
+          "lower": 0.4697,
+          "upper": 0.285,
+          "samples": 200
+        },
+        "4|public|own|equip|2": {
+          "lower": 1.0127,
+          "upper": 0.6477,
+          "samples": 220
+        },
+        "2|public|own|spent|3": {
+          "lower": 0.4005,
+          "upper": 0.4256,
+          "samples": 46
+        }
+      }
+    },
+    {
+      "name": "step_regime_bucket",
+      "scales": {
+        "1|killfeed|pre|0": {
+          "lower": 0.798,
+          "upper": 0.6026,
+          "samples": 3672
+        },
+        "1|killfeed|post|3": {
+          "lower": 0.8599,
+          "upper": 0.2028,
+          "samples": 5632
+        },
+        "1|killfeed|spent|0": {
+          "lower": 0.8742,
+          "upper": 0.5948,
+          "samples": 1888
+        },
+        "1|killfeed|equip|1": {
+          "lower": 0.9768,
+          "upper": 0.5323,
+          "samples": 1756
+        },
+        "1|killfeed|equip|0": {
+          "lower": 0.3001,
+          "upper": 0.2198,
+          "samples": 5224
+        },
+        "1|killfeed|pre|1": {
+          "lower": 0.3057,
+          "upper": 0.4691,
+          "samples": 1764
+        },
+        "1|killfeed|spent|3": {
+          "lower": 0.851,
+          "upper": 0.4107,
+          "samples": 704
+        },
+        "1|killfeed|equip|3": {
+          "lower": 0.799,
+          "upper": 0.562,
+          "samples": 540
+        },
+        "1|killfeed|spent|2": {
+          "lower": 0.685,
+          "upper": 0.5935,
+          "samples": 1500
+        },
+        "1|killfeed|spent|1": {
+          "lower": 0.5812,
+          "upper": 0.5381,
+          "samples": 3492
+        },
+        "1|killfeed|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 448
+        },
+        "1|killfeed|post|2": {
+          "lower": 0.8373,
+          "upper": 0.4238,
+          "samples": 1040
+        },
+        "1|killfeed|post|1": {
+          "lower": 0.1987,
+          "upper": 0.5423,
+          "samples": 464
+        },
+        "1|killfeed|pre|2": {
+          "lower": 0.5944,
+          "upper": 0.1472,
+          "samples": 956
+        },
+        "1|killfeed|equip|2": {
+          "lower": 0.637,
+          "upper": 0.8128,
+          "samples": 64
+        },
+        "1|killfeed|pre|3": {
+          "lower": 0.6506,
+          "upper": 0.1031,
+          "samples": 744
+        },
+        "1|public|pre|0": {
+          "lower": 0.6249,
+          "upper": 0.7668,
+          "samples": 3400
+        },
+        "1|public|post|3": {
+          "lower": 0.8544,
+          "upper": 0.3812,
+          "samples": 6168
+        },
+        "1|public|spent|0": {
+          "lower": 1,
+          "upper": 0.456,
+          "samples": 1780
+        },
+        "1|public|equip|1": {
+          "lower": 0.8927,
+          "upper": 0.7005,
+          "samples": 2148
+        },
+        "1|public|pre|1": {
+          "lower": 0.3829,
+          "upper": 0.5572,
+          "samples": 1448
+        },
+        "1|public|post|2": {
+          "lower": 0.8845,
+          "upper": 0.6514,
+          "samples": 868
+        },
+        "1|public|spent|3": {
+          "lower": 0.8933,
+          "upper": 0.9541,
+          "samples": 536
+        },
+        "1|public|equip|3": {
+          "lower": 0.7894,
+          "upper": 0.9687,
+          "samples": 684
+        },
+        "1|public|spent|2": {
+          "lower": 0.7126,
+          "upper": 0.8416,
+          "samples": 1156
+        },
+        "1|public|spent|1": {
+          "lower": 0.8923,
+          "upper": 0.516,
+          "samples": 4112
+        },
+        "1|public|equip|0": {
+          "lower": 0.2608,
+          "upper": 0.3854,
+          "samples": 4632
+        },
+        "1|public|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 448
+        },
+        "1|public|post|1": {
+          "lower": 0,
+          "upper": 0.8235,
+          "samples": 100
+        },
+        "1|public|equip|2": {
+          "lower": 0.5373,
+          "upper": 1.4792,
+          "samples": 120
+        },
+        "1|public|pre|3": {
+          "lower": 0.3161,
+          "upper": 0.3946,
+          "samples": 1356
+        },
+        "1|public|pre|2": {
+          "lower": 0.5133,
+          "upper": 0.3465,
+          "samples": 932
+        },
+        "2|killfeed|pre|2": {
+          "lower": 0.5073,
+          "upper": 0.2508,
+          "samples": 2192
+        },
+        "2|killfeed|post|3": {
+          "lower": 0.8716,
+          "upper": 0.3433,
+          "samples": 6552
+        },
+        "2|killfeed|spent|2": {
+          "lower": 0.8512,
+          "upper": 0.3472,
+          "samples": 1566
+        },
+        "2|killfeed|equip|2": {
+          "lower": 0.9857,
+          "upper": 0.6621,
+          "samples": 788
+        },
+        "2|killfeed|pre|1": {
+          "lower": 0.4956,
+          "upper": 0.3686,
+          "samples": 2774
+        },
+        "2|killfeed|spent|1": {
+          "lower": 0.9606,
+          "upper": 0.4959,
+          "samples": 5046
+        },
+        "2|killfeed|equip|1": {
+          "lower": 1.0507,
+          "upper": 0.5585,
+          "samples": 2862
+        },
+        "2|killfeed|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 448
+        },
+        "2|killfeed|spent|0": {
+          "lower": 1.372,
+          "upper": 0.9848,
+          "samples": 588
+        },
+        "2|killfeed|equip|0": {
+          "lower": 0.4663,
+          "upper": 0.3859,
+          "samples": 3550
+        },
+        "2|killfeed|pre|0": {
+          "lower": 0.882,
+          "upper": 0.541,
+          "samples": 766
+        },
+        "2|killfeed|post|2": {
+          "lower": 0.313,
+          "upper": 0.534,
+          "samples": 196
+        },
+        "2|killfeed|pre|3": {
+          "lower": 0.5485,
+          "upper": 0.1337,
+          "samples": 1020
+        },
+        "2|public|pre|2": {
+          "lower": 0.5191,
+          "upper": 0.4423,
+          "samples": 1506
+        },
+        "2|public|post|3": {
+          "lower": 0.8624,
+          "upper": 0.4033,
+          "samples": 6730
+        },
+        "2|public|spent|2": {
+          "lower": 0.727,
+          "upper": 0.5645,
+          "samples": 2552
+        },
+        "2|public|equip|2": {
+          "lower": 0.9646,
+          "upper": 0.6824,
+          "samples": 976
+        },
+        "2|public|pre|1": {
+          "lower": 0.4881,
+          "upper": 0.4992,
+          "samples": 2598
+        },
+        "2|public|spent|1": {
+          "lower": 0.9806,
+          "upper": 0.595,
+          "samples": 4064
+        },
+        "2|public|equip|1": {
+          "lower": 0.9008,
+          "upper": 0.6457,
+          "samples": 3882
+        },
+        "2|public|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 448
+        },
+        "2|public|spent|0": {
+          "lower": 1.372,
+          "upper": 0.9848,
+          "samples": 502
+        },
+        "2|public|equip|0": {
+          "lower": 0.8159,
+          "upper": 0.4502,
+          "samples": 2342
+        },
+        "2|public|pre|0": {
+          "lower": 0.8971,
+          "upper": 0.8481,
+          "samples": 630
+        },
+        "2|public|spent|3": {
+          "lower": 0.4005,
+          "upper": 0.51,
+          "samples": 82
+        },
+        "2|public|pre|3": {
+          "lower": 0.3503,
+          "upper": 0.4066,
+          "samples": 2018
+        },
+        "3|killfeed|pre|3": {
+          "lower": 0.5109,
+          "upper": 0.293,
+          "samples": 2520
+        },
+        "3|killfeed|post|3": {
+          "lower": 0.8846,
+          "upper": 0.337,
+          "samples": 6328
+        },
+        "3|killfeed|spent|2": {
+          "lower": 0.872,
+          "upper": 0.6214,
+          "samples": 2436
+        },
+        "3|killfeed|equip|2": {
+          "lower": 1.0128,
+          "upper": 0.6457,
+          "samples": 648
+        },
+        "3|killfeed|pre|2": {
+          "lower": 0.494,
+          "upper": 0.4101,
+          "samples": 2660
+        },
+        "3|killfeed|spent|1": {
+          "lower": 0.8079,
+          "upper": 0.5645,
+          "samples": 3884
+        },
+        "3|killfeed|equip|1": {
+          "lower": 0.7152,
+          "upper": 0.611,
+          "samples": 3978
+        },
+        "3|killfeed|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 448
+        },
+        "3|killfeed|spent|0": {
+          "lower": 1.7042,
+          "upper": 1.0055,
+          "samples": 496
+        },
+        "3|killfeed|equip|0": {
+          "lower": 0.6618,
+          "upper": 0.4914,
+          "samples": 2190
+        },
+        "3|killfeed|pre|0": {
+          "lower": 0.8358,
+          "upper": 0.6933,
+          "samples": 392
+        },
+        "3|killfeed|pre|1": {
+          "lower": 0.531,
+          "upper": 0.4441,
+          "samples": 796
+        },
+        "3|killfeed|post|2": {
+          "lower": 0.0561,
+          "upper": 0.3194,
+          "samples": 40
+        },
+        "3|public|pre|2": {
+          "lower": 0.3954,
+          "upper": 0.4803,
+          "samples": 2130
+        },
+        "3|public|post|3": {
+          "lower": 0.8782,
+          "upper": 0.3754,
+          "samples": 6348
+        },
+        "3|public|spent|2": {
+          "lower": 0.8457,
+          "upper": 0.6451,
+          "samples": 3082
+        },
+        "3|public|equip|2": {
+          "lower": 1.0127,
+          "upper": 0.7023,
+          "samples": 788
+        },
+        "3|public|spent|1": {
+          "lower": 0.7517,
+          "upper": 0.6681,
+          "samples": 3262
+        },
+        "3|public|equip|1": {
+          "lower": 0.5903,
+          "upper": 0.6636,
+          "samples": 4680
+        },
+        "3|public|pre|3": {
+          "lower": 0.3593,
+          "upper": 0.3946,
+          "samples": 3278
+        },
+        "3|public|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 448
+        },
+        "3|public|spent|0": {
+          "lower": 1.7042,
+          "upper": 1.0055,
+          "samples": 472
+        },
+        "3|public|equip|0": {
+          "lower": 0.9032,
+          "upper": 0.5239,
+          "samples": 1348
+        },
+        "3|public|pre|0": {
+          "lower": 0.8206,
+          "upper": 0.913,
+          "samples": 420
+        },
+        "3|public|pre|1": {
+          "lower": 0.4557,
+          "upper": 0.3703,
+          "samples": 540
+        },
+        "4|killfeed|pre|3": {
+          "lower": 0.397,
+          "upper": 0.3167,
+          "samples": 4202
+        },
+        "4|killfeed|post|3": {
+          "lower": 0.8868,
+          "upper": 0.3433,
+          "samples": 5952
+        },
+        "4|killfeed|spent|2": {
+          "lower": 0.7832,
+          "upper": 0.578,
+          "samples": 2666
+        },
+        "4|killfeed|equip|2": {
+          "lower": 1.0126,
+          "upper": 0.615,
+          "samples": 426
+        },
+        "4|killfeed|equip|1": {
+          "lower": 0.6229,
+          "upper": 0.636,
+          "samples": 4480
+        },
+        "4|killfeed|spent|1": {
+          "lower": 0.8689,
+          "upper": 0.5884,
+          "samples": 3270
+        },
+        "4|killfeed|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 448
+        },
+        "4|killfeed|spent|0": {
+          "lower": 1.7042,
+          "upper": 1.0055,
+          "samples": 496
+        },
+        "4|killfeed|equip|0": {
+          "lower": 0.9032,
+          "upper": 0.4935,
+          "samples": 1526
+        },
+        "4|killfeed|pre|0": {
+          "lower": 0.8569,
+          "upper": 0.6933,
+          "samples": 392
+        },
+        "4|killfeed|pre|1": {
+          "lower": 0.4421,
+          "upper": 0.3457,
+          "samples": 484
+        },
+        "4|killfeed|pre|2": {
+          "lower": 0.4869,
+          "upper": 0.5039,
+          "samples": 906
+        },
+        "4|killfeed|post|2": {
+          "lower": 0.0561,
+          "upper": 0.0304,
+          "samples": 32
+        },
+        "4|public|pre|3": {
+          "lower": 0.3304,
+          "upper": 0.3862,
+          "samples": 4378
+        },
+        "4|public|post|3": {
+          "lower": 0.8763,
+          "upper": 0.3645,
+          "samples": 5964
+        },
+        "4|public|spent|2": {
+          "lower": 0.7574,
+          "upper": 0.6398,
+          "samples": 3146
+        },
+        "4|public|equip|2": {
+          "lower": 1.009,
+          "upper": 0.6477,
+          "samples": 450
+        },
+        "4|public|equip|1": {
+          "lower": 0.603,
+          "upper": 0.6619,
+          "samples": 4940
+        },
+        "4|public|spent|1": {
+          "lower": 0.8573,
+          "upper": 0.693,
+          "samples": 2814
+        },
+        "4|public|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 448
+        },
+        "4|public|spent|0": {
+          "lower": 1.7042,
+          "upper": 1.0055,
+          "samples": 472
+        },
+        "4|public|equip|0": {
+          "lower": 1.152,
+          "upper": 0.5537,
+          "samples": 1042
+        },
+        "4|public|pre|0": {
+          "lower": 0.855,
+          "upper": 0.9172,
+          "samples": 416
+        },
+        "4|public|pre|1": {
+          "lower": 0.3647,
+          "upper": 0.3745,
+          "samples": 452
+        },
+        "4|public|pre|2": {
+          "lower": 0.3179,
+          "upper": 0.515,
+          "samples": 738
+        }
+      }
+    },
+    {
+      "name": "step_bucket",
+      "scales": {
+        "1|pre|0": {
+          "lower": 0.7151,
+          "upper": 0.6956,
+          "samples": 7072
+        },
+        "1|post|3": {
+          "lower": 0.8553,
+          "upper": 0.3132,
+          "samples": 11800
+        },
+        "1|spent|0": {
+          "lower": 1,
+          "upper": 0.5392,
+          "samples": 3668
+        },
+        "1|equip|1": {
+          "lower": 0.9216,
+          "upper": 0.6154,
+          "samples": 3904
+        },
+        "1|equip|0": {
+          "lower": 0.278,
+          "upper": 0.3356,
+          "samples": 9856
+        },
+        "1|pre|1": {
+          "lower": 0.3296,
+          "upper": 0.502,
+          "samples": 3212
+        },
+        "1|spent|3": {
+          "lower": 0.8675,
+          "upper": 0.7586,
+          "samples": 1240
+        },
+        "1|equip|3": {
+          "lower": 0.7941,
+          "upper": 0.8203,
+          "samples": 1224
+        },
+        "1|spent|2": {
+          "lower": 0.7018,
+          "upper": 0.7607,
+          "samples": 2656
+        },
+        "1|spent|1": {
+          "lower": 0.8245,
+          "upper": 0.5253,
+          "samples": 7604
+        },
+        "1|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 896
+        },
+        "1|post|2": {
+          "lower": 0.8391,
+          "upper": 0.5711,
+          "samples": 1908
+        },
+        "1|post|1": {
+          "lower": 0.1426,
+          "upper": 0.649,
+          "samples": 564
+        },
+        "1|pre|2": {
+          "lower": 0.5229,
+          "upper": 0.261,
+          "samples": 1888
+        },
+        "1|equip|2": {
+          "lower": 0.5499,
+          "upper": 1.2298,
+          "samples": 184
+        },
+        "1|pre|3": {
+          "lower": 0.3858,
+          "upper": 0.3038,
+          "samples": 2100
+        },
+        "2|pre|2": {
+          "lower": 0.5125,
+          "upper": 0.3121,
+          "samples": 3698
+        },
+        "2|post|3": {
+          "lower": 0.8692,
+          "upper": 0.3719,
+          "samples": 13282
+        },
+        "2|spent|2": {
+          "lower": 0.766,
+          "upper": 0.4788,
+          "samples": 4118
+        },
+        "2|equip|2": {
+          "lower": 0.9776,
+          "upper": 0.6727,
+          "samples": 1764
+        },
+        "2|pre|1": {
+          "lower": 0.4897,
+          "upper": 0.4284,
+          "samples": 5372
+        },
+        "2|spent|1": {
+          "lower": 0.9661,
+          "upper": 0.5453,
+          "samples": 9110
+        },
+        "2|equip|1": {
+          "lower": 0.992,
+          "upper": 0.6222,
+          "samples": 6744
+        },
+        "2|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 896
+        },
+        "2|spent|0": {
+          "lower": 1.372,
+          "upper": 0.9848,
+          "samples": 1090
+        },
+        "2|equip|0": {
+          "lower": 0.61,
+          "upper": 0.4098,
+          "samples": 5892
+        },
+        "2|pre|0": {
+          "lower": 0.8932,
+          "upper": 0.7261,
+          "samples": 1396
+        },
+        "2|post|2": {
+          "lower": 0.2492,
+          "upper": 0.5246,
+          "samples": 214
+        },
+        "2|pre|3": {
+          "lower": 0.4475,
+          "upper": 0.3349,
+          "samples": 3038
+        },
+        "2|spent|3": {
+          "lower": 0.4005,
+          "upper": 0.51,
+          "samples": 82
+        },
+        "3|pre|3": {
+          "lower": 0.4396,
+          "upper": 0.3479,
+          "samples": 5798
+        },
+        "3|post|3": {
+          "lower": 0.8824,
+          "upper": 0.3557,
+          "samples": 12676
+        },
+        "3|spent|2": {
+          "lower": 0.8593,
+          "upper": 0.6364,
+          "samples": 5518
+        },
+        "3|equip|2": {
+          "lower": 1.0127,
+          "upper": 0.678,
+          "samples": 1436
+        },
+        "3|pre|2": {
+          "lower": 0.463,
+          "upper": 0.4382,
+          "samples": 4790
+        },
+        "3|spent|1": {
+          "lower": 0.7887,
+          "upper": 0.5802,
+          "samples": 7146
+        },
+        "3|equip|1": {
+          "lower": 0.6337,
+          "upper": 0.6454,
+          "samples": 8658
+        },
+        "3|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 896
+        },
+        "3|spent|0": {
+          "lower": 1.7042,
+          "upper": 1.0055,
+          "samples": 968
+        },
+        "3|equip|0": {
+          "lower": 0.8731,
+          "upper": 0.5097,
+          "samples": 3538
+        },
+        "3|pre|0": {
+          "lower": 0.8357,
+          "upper": 0.8486,
+          "samples": 812
+        },
+        "3|pre|1": {
+          "lower": 0.5303,
+          "upper": 0.3864,
+          "samples": 1336
+        },
+        "3|post|2": {
+          "lower": 0.0561,
+          "upper": 0.3194,
+          "samples": 56
+        },
+        "4|pre|3": {
+          "lower": 0.357,
+          "upper": 0.3521,
+          "samples": 8580
+        },
+        "4|post|3": {
+          "lower": 0.8805,
+          "upper": 0.3561,
+          "samples": 11916
+        },
+        "4|spent|2": {
+          "lower": 0.772,
+          "upper": 0.6174,
+          "samples": 5812
+        },
+        "4|equip|2": {
+          "lower": 1.0126,
+          "upper": 0.6452,
+          "samples": 876
+        },
+        "4|equip|1": {
+          "lower": 0.6191,
+          "upper": 0.6508,
+          "samples": 9420
+        },
+        "4|spent|1": {
+          "lower": 0.8656,
+          "upper": 0.5998,
+          "samples": 6084
+        },
+        "4|post|0": {
+          "lower": 0.7822,
+          "upper": 1.7042,
+          "samples": 896
+        },
+        "4|spent|0": {
+          "lower": 1.7042,
+          "upper": 1.0055,
+          "samples": 968
+        },
+        "4|equip|0": {
+          "lower": 1.0457,
+          "upper": 0.5249,
+          "samples": 2568
+        },
+        "4|pre|0": {
+          "lower": 0.855,
+          "upper": 0.8484,
+          "samples": 808
+        },
+        "4|pre|1": {
+          "lower": 0.4421,
+          "upper": 0.3515,
+          "samples": 936
+        },
+        "4|pre|2": {
+          "lower": 0.4444,
+          "upper": 0.5039,
+          "samples": 1644
+        },
+        "4|post|2": {
+          "lower": 0.0561,
+          "upper": 0.2965,
+          "samples": 48
+        }
+      }
+    },
+    {
+      "name": "step_regime",
+      "scales": {
+        "1|killfeed|pre": {
+          "lower": 0.7109,
+          "upper": 0.4817,
+          "samples": 7136
+        },
+        "1|killfeed|post": {
+          "lower": 0.8493,
+          "upper": 0.3049,
+          "samples": 7584
+        },
+        "1|killfeed|spent": {
+          "lower": 0.675,
+          "upper": 0.5462,
+          "samples": 7584
+        },
+        "1|killfeed|equip": {
+          "lower": 0.6894,
+          "upper": 0.3911,
+          "samples": 7584
+        },
+        "1|public|pre": {
+          "lower": 0.5434,
+          "upper": 0.5835,
+          "samples": 7136
+        },
+        "1|public|post": {
+          "lower": 0.8531,
+          "upper": 0.4728,
+          "samples": 7584
+        },
+        "1|public|spent": {
+          "lower": 0.8808,
+          "upper": 0.5903,
+          "samples": 7584
+        },
+        "1|public|equip": {
+          "lower": 0.6809,
+          "upper": 0.556,
+          "samples": 7584
+        },
+        "2|killfeed|pre": {
+          "lower": 0.603,
+          "upper": 0.3237,
+          "samples": 6752
+        },
+        "2|killfeed|post": {
+          "lower": 0.87,
+          "upper": 0.3811,
+          "samples": 7200
+        },
+        "2|killfeed|spent": {
+          "lower": 0.984,
+          "upper": 0.4788,
+          "samples": 7200
+        },
+        "2|killfeed|equip": {
+          "lower": 0.9032,
+          "upper": 0.5361,
+          "samples": 7200
+        },
+        "2|public|pre": {
+          "lower": 0.5628,
+          "upper": 0.5021,
+          "samples": 6752
+        },
+        "2|public|post": {
+          "lower": 0.8621,
+          "upper": 0.4415,
+          "samples": 7200
+        },
+        "2|public|spent": {
+          "lower": 0.9235,
+          "upper": 0.5913,
+          "samples": 7200
+        },
+        "2|public|equip": {
+          "lower": 0.9004,
+          "upper": 0.6288,
+          "samples": 7200
+        },
+        "3|killfeed|pre": {
+          "lower": 0.5417,
+          "upper": 0.3924,
+          "samples": 6368
+        },
+        "3|killfeed|post": {
+          "lower": 0.8836,
+          "upper": 0.3719,
+          "samples": 6816
+        },
+        "3|killfeed|spent": {
+          "lower": 0.8936,
+          "upper": 0.574,
+          "samples": 6816
+        },
+        "3|killfeed|equip": {
+          "lower": 0.7475,
+          "upper": 0.5965,
+          "samples": 6816
+        },
+        "3|public|pre": {
+          "lower": 0.4582,
+          "upper": 0.4825,
+          "samples": 6368
+        },
+        "3|public|post": {
+          "lower": 0.877,
+          "upper": 0.4242,
+          "samples": 6816
+        },
+        "3|public|spent": {
+          "lower": 0.8593,
+          "upper": 0.6586,
+          "samples": 6816
+        },
+        "3|public|equip": {
+          "lower": 0.6803,
+          "upper": 0.6602,
+          "samples": 6816
+        },
+        "4|killfeed|pre": {
+          "lower": 0.4825,
+          "upper": 0.3928,
+          "samples": 5984
+        },
+        "4|killfeed|post": {
+          "lower": 0.8827,
+          "upper": 0.3927,
+          "samples": 6432
+        },
+        "4|killfeed|spent": {
+          "lower": 0.8861,
+          "upper": 0.5854,
+          "samples": 6432
+        },
+        "4|killfeed|equip": {
+          "lower": 0.701,
+          "upper": 0.6162,
+          "samples": 6432
+        },
+        "4|public|pre": {
+          "lower": 0.4421,
+          "upper": 0.4615,
+          "samples": 5984
+        },
+        "4|public|post": {
+          "lower": 0.8742,
+          "upper": 0.4267,
+          "samples": 6432
+        },
+        "4|public|spent": {
+          "lower": 0.8669,
+          "upper": 0.6714,
+          "samples": 6432
+        },
+        "4|public|equip": {
+          "lower": 0.669,
+          "upper": 0.6557,
+          "samples": 6432
+        }
+      }
+    },
+    {
+      "name": "step_target",
+      "scales": {
+        "1|pre": {
+          "lower": 0.6217,
+          "upper": 0.5366,
+          "samples": 14272
+        },
+        "1|post": {
+          "lower": 0.851,
+          "upper": 0.3984,
+          "samples": 15168
+        },
+        "1|spent": {
+          "lower": 0.8268,
+          "upper": 0.5653,
+          "samples": 15168
+        },
+        "1|equip": {
+          "lower": 0.6854,
+          "upper": 0.4913,
+          "samples": 15168
+        },
+        "2|pre": {
+          "lower": 0.5853,
+          "upper": 0.4167,
+          "samples": 13504
+        },
+        "2|post": {
+          "lower": 0.8656,
+          "upper": 0.408,
+          "samples": 14400
+        },
+        "2|spent": {
+          "lower": 0.9598,
+          "upper": 0.5283,
+          "samples": 14400
+        },
+        "2|equip": {
+          "lower": 0.9008,
+          "upper": 0.5936,
+          "samples": 14400
+        },
+        "3|pre": {
+          "lower": 0.5054,
+          "upper": 0.4397,
+          "samples": 12736
+        },
+        "3|post": {
+          "lower": 0.8811,
+          "upper": 0.3956,
+          "samples": 13632
+        },
+        "3|spent": {
+          "lower": 0.8691,
+          "upper": 0.6148,
+          "samples": 13632
+        },
+        "3|equip": {
+          "lower": 0.7169,
+          "upper": 0.6278,
+          "samples": 13632
+        },
+        "4|pre": {
+          "lower": 0.471,
+          "upper": 0.4309,
+          "samples": 11968
+        },
+        "4|post": {
+          "lower": 0.8788,
+          "upper": 0.4019,
+          "samples": 12864
+        },
+        "4|spent": {
+          "lower": 0.8748,
+          "upper": 0.6103,
+          "samples": 12864
+        },
+        "4|equip": {
+          "lower": 0.6844,
+          "upper": 0.6417,
+          "samples": 12864
+        }
+      }
+    },
+    {
+      "name": "target",
+      "scales": {
+        "pre": {
+          "lower": 0.5496,
+          "upper": 0.4566,
+          "samples": 52480
+        },
+        "post": {
+          "lower": 0.8688,
+          "upper": 0.4002,
+          "samples": 56064
+        },
+        "spent": {
+          "lower": 0.8779,
+          "upper": 0.5857,
+          "samples": 56064
+        },
+        "equip": {
+          "lower": 0.7254,
+          "upper": 0.6054,
+          "samples": 56064
+        }
+      }
+    }
+  ],
+  "notes": [
+    "Fitted offline from multi-horizon expected forecast intervals + demo ground truth; aggregate directional conformal tail scales in a hierarchical lookup (step/evidence-regime/role/width-bucket/target), no identifiers or raw rows.",
+    "Procedure: per group, lower/upper interval tail scales are empirical quantiles at level 1-(1-targetCoverage)/2 over normalized residuals; groups with fewer than 30 samples are omitted so runtime falls back to the next level; exact zero-width rules/direct intervals stay exact and point values never change."
+  ]
+}

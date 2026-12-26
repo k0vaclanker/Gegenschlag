@@ -88,3 +88,25 @@ node scripts/economy-foundation/calibrate_interval_calibration.mjs \
 
 See [`docs/economy-estimation-iteration2.md`](../../docs/economy-estimation-iteration2.md)
 for methods, full result tables, ablations and limitations.
+
+
+## Iteration 3: future-outcome model, forecast/smoothing interval calibration
+
+- `calibrate_future_outcome.mjs` — fits `future-outcome-2025.12.json` from
+  ground truth + observable public contexts with LODO ablation report
+  (`eval/economy-foundation/future-outcome-report.json`).
+- `calibrate_forecast_intervals.mjs` — fits
+  `forecast-interval-calibration-2025.12.json` (hierarchical step/regime/role/
+  width-bucket/target conformal scales) from multi-horizon forecast JSONL.
+- `calibrate_smoothing_intervals.mjs` — fits
+  `smoothing-interval-calibration-2025.12.json` (evidence/state-prior/target
+  conformal scales) from smoothing scenario JSONL.
+- `evaluate_forecasts.mjs` — summarizes per-horizon/mode/arm/role/policy
+  pre/post/spent/equip point/interval metrics and future-outcome
+  Brier/log-loss/calibration bins from forecast prediction trees.
+
+Updated iteration 2 scripts: `calibrate_interval_calibration.mjs` now fits the
+refined evidence regimes (`killfeed_noisy`, `kda_noisy`,
+`scoreboard_money_precise`) and version `interval-conformal-2025.12.2`.
+Full commands/results are in
+[`docs/economy-estimation-iteration3.md`](../../docs/economy-estimation-iteration3.md).

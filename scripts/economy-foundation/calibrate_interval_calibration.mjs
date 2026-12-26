@@ -17,7 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const VERSION = 'interval-conformal-2025.12.1';
+const VERSION = 'interval-conformal-2025.12.2';
 const NOMINAL_COVERAGE = 0.8;
 const TARGET_COVERAGE = 0.8;
 const MONEY_MAX = 80000; // $16,000 cap x 5 players
@@ -28,7 +28,7 @@ const TARGETS = [
   ['equip', 'team_equip_value'],
   ['next', 'team_next_pre_buy_money']
 ];
-const REGIMES = ['public', 'killfeed', 'kda_only', 'scoreboard_money', 'scoreboard_equip_only'];
+const REGIMES = ['public', 'killfeed', 'killfeed_noisy', 'kda_only', 'kda_noisy', 'scoreboard_money', 'scoreboard_money_precise', 'scoreboard_equip_only'];
 
 function parseArgs(argv) {
   const args = {
@@ -95,8 +95,11 @@ function inferRegime(record) {
   }
   const evidence = (record.evidence || []).join('+');
   if (evidence.includes('scoreboard_equip_only')) return 'scoreboard_equip_only';
+  if (evidence.includes('scoreboard_money_oracle')) return 'scoreboard_money_precise';
   if (evidence.includes('scoreboard_money')) return 'scoreboard_money';
+  if (evidence.includes('killfeed_noisy') || evidence.includes('killfeed_heavy_noise')) return 'killfeed_noisy';
   if (evidence.includes('killfeed')) return 'killfeed';
+  if (evidence.includes('scoreboard_kda_noisy')) return 'kda_noisy';
   if (evidence.includes('scoreboard_kda')) return 'kda_only';
   return 'public';
 }

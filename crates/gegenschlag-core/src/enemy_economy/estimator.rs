@@ -326,6 +326,9 @@ pub struct EnemyEconomyEstimator {
     evidence: EvidenceUsed,
     interval_calibration: Option<IntervalCalibration>,
     last_interval_regime: IntervalRegime,
+    seen_money_evidence: bool,
+    last_money_precise: Option<bool>,
+    killfeed_noisy: bool,
     last_predicted_round: Option<u32>,
     last_enemy_side: Option<Side>,
     last_manual: Option<EnemyTeamOverride>,
@@ -375,6 +378,9 @@ impl EnemyEconomyEstimator {
             evidence,
             interval_calibration,
             last_interval_regime: IntervalRegime::Public,
+            seen_money_evidence: false,
+            last_money_precise: None,
+            killfeed_noisy: false,
             last_predicted_round: None,
             last_enemy_side: None,
             last_manual: None,
@@ -391,6 +397,14 @@ impl EnemyEconomyEstimator {
     /// Access the accumulated evidence summary.
     pub fn evidence(&self) -> &EvidenceUsed {
         &self.evidence
+    }
+
+    /// Last observable interval-calibration regime used by the estimator
+    /// (includes sticky evidence history: sparse money snapshots after an
+    /// earlier money observation stay in the scoreboard-money regime, and
+    /// noisy killfeed observations are tracked separately).
+    pub fn last_interval_regime(&self) -> IntervalRegime {
+        self.last_interval_regime
     }
 
     /// Particle count clamped to a safe range.
@@ -577,7 +591,66 @@ impl EnemyEconomyEstimator {
         if let Some(manual) = freeze.manual.as_ref() {
             apply_manual_overrides(&mut estimate, manual, enemy_side, &self.behavior);
         }
-        let regime = IntervalRegime::from_enemy_observation(freeze, &estimate.evidence.sources);
+        let money_rows: Vec<_> = freeze
+            .scoreboard_money
+            .iter()
+            .filter(|row| row.money.is_some())
+            .collect();
+        let precise_money = if money_rows.is_empty() {
+            None
+        } else {
+            Some(
+                money_rows
+                    .iter()
+                    .all(|row| row.confidence.unwrap_or(0.85) >= 0.999),
+            )
+        };
+        if let Some(precise) = precise_money {
+            self.seen_money_evidence = true;
+            self.last_money_precise = Some(precise);
+        }
+        let has_equip_rows = freeze
+            .scoreboard_money
+            .iter()
+            .any(|row| row.equipment_value.is_some());
+        let regime = if let Some(precise) = precise_money {
+            if precise {
+                IntervalRegime::ScoreboardMoneyPrecise
+            } else {
+                IntervalRegime::ScoreboardMoney
+            }
+        } else if self.seen_money_evidence {
+            if self.last_money_precise.unwrap_or(false) {
+                IntervalRegime::ScoreboardMoneyPrecise
+            } else {
+                IntervalRegime::ScoreboardMoney
+            }
+        } else if has_equip_rows {
+            IntervalRegime::ScoreboardEquipOnly
+        } else if estimate
+            .evidence
+            .sources
+            .iter()
+            .any(|source| source == "killfeed")
+        {
+            if self.killfeed_noisy {
+                IntervalRegime::KillfeedNoisy
+            } else {
+                IntervalRegime::Killfeed
+            }
+        } else if !freeze.scoreboard_kda.is_empty() {
+            let noisy = freeze
+                .scoreboard_kda
+                .iter()
+                .any(|row| row.confidence.unwrap_or(0.85) < 0.999);
+            if noisy {
+                IntervalRegime::KdaNoisy
+            } else {
+                IntervalRegime::KdaOnly
+            }
+        } else {
+            IntervalRegime::Public
+        };
         self.last_interval_regime = regime;
         if self.config.method == EnemyEstimatorMethod::ParticleFilter {
             if let Some(calibration) = &self.interval_calibration {
@@ -1230,6 +1303,14 @@ impl EnemyEconomyEstimator {
         if !pending.outcome.kills.is_empty() {
             self.record_source("killfeed");
             self.evidence.kills_observed += pending.outcome.kills.len() as u32;
+            if pending
+                .outcome
+                .kills
+                .iter()
+                .any(|kill| kill.confidence.unwrap_or(1.0) < 0.999)
+            {
+                self.killfeed_noisy = true;
+            }
         }
         if kda.available {
             self.record_source("scoreboard_kda");

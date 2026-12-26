@@ -10,11 +10,11 @@ transparent live economy state with explicit provenance/unknowns, and speaks
 newline-delimited JSON over stdio (`protocol: 0`, unstable).
 
 > Status: slice 4 enemy-economy estimator + slice 5 generic economy
-> estimation/forecasting foundation (both teams/players, normalized
-> observation ingestion/vision adapters, causal scenario forecasts,
-> deterministic contextual bandit + bounded online behavior overlay,
-> historical both-team corpus analysis, protocol methods/events and additive
-> snapshots; see [`docs/economy-estimation-foundation.md`](docs/economy-estimation-foundation.md)).
+> estimation/forecasting foundation + iterations 2–3 (multi-round horizons,
+> calibrated future-outcome model, quantile/conformal forecast intervals,
+> causal-prior post-match smoothing and refined evidence-regime interval
+> calibration; see
+> [`docs/economy-estimation-iteration3.md`](docs/economy-estimation-iteration3.md)).
 > Earlier slice 3 OBS display-capture baseline remains available
 > ([`docs/obs-capture.md`](docs/obs-capture.md)). The protocol is intentionally
 > malleable; there is no backwards-compatibility promise yet.
@@ -54,17 +54,18 @@ docs/
   enemy-economy-estimation.md # enemy-economy estimator design, behavior calibration/LODO, methods comparison, ablations, engine integration
   economy-estimation-foundation.md # generic both-team estimation/forecasting foundation, observations/vision adapters, adaptive bandit/online overlay, historical analysis and validation
   economy-estimation-iteration2.md # iteration 2: multi-round horizon forecasts, noisy-vision interval fix + conformal calibration, post-match team smoothing
+  economy-estimation-iteration3.md # iteration 3: calibrated future-outcome model, quantile/forecast interval calibration, causal-prior smoothing, refined interval regimes
 fixtures/
   gsi/                 # synthetic GSI payloads/sequences (no real players/tokens)
     recorded-ggsc-testtool/ # anonymized representative recorded one-user payloads (provenance/manifest)
   parity/              # anonymized compact demo-corpus parity fixture (no raw demos/player data)
   protocol/            # protocol fixture JSONL (slice1 checkpoint + slice2 transcript + slice3 capture + slice4 enemy-economy + slice5 foundation/adaptive)
-  economy-foundation/  # aggregate adaptive policy calibration fixture (no player ids/raw data)
+  economy-foundation/  # aggregate calibration fixtures: adaptive policy, interval calibration, future-outcome model, forecast/smoothing interval calibration (no ids/raw data)
   vision/              # synthetic vision/identity/evidence/token/icon fixtures + validation artifacts
 scripts/
   demo-gsi/            # demo -> deterministic synthetic live-player GSI JSONL + validation/coverage tools
   enemy-economy/       # offline demo ground truth, observable evidence records, evaluation harness, pilot probes, behavior calibration
-  economy-foundation/  # both-team historical corpus analysis + adaptive policy calibration/simulation
+  economy-foundation/  # both-team historical corpus analysis + adaptive/interval/outcome/forecast/smoothing calibration/simulation
 ```
 
 ## Build and test

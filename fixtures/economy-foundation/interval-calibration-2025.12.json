@@ -1,141 +1,212 @@
 {
-  "version": "interval-conformal-2025.12.1",
+  "version": "interval-conformal-2025.12.2",
   "nominalCoverage": 0.8,
   "targetCoverage": 0.8,
   "regimes": {
     "public": {
       "pre": {
-        "lower": 1.003,
-        "upper": 1.0178,
-        "samples": 1542
+        "lower": 1.0198,
+        "upper": 1.0381,
+        "samples": 942
       },
       "post": {
-        "lower": 1.0208,
-        "upper": 1.0346,
-        "samples": 1902
+        "lower": 1.0144,
+        "upper": 1.0268,
+        "samples": 1244
       },
       "spent": {
-        "lower": 1.0278,
+        "lower": 1.028,
         "upper": 1.0501,
-        "samples": 1902
+        "samples": 1244
       },
       "equip": {
-        "lower": 0.7946,
-        "upper": 0.9269,
-        "samples": 1902
+        "lower": 0.8287,
+        "upper": 0.9566,
+        "samples": 1244
       },
       "next": {
-        "lower": 1.0036,
+        "lower": 0.9816,
         "upper": 1.0628,
-        "samples": 1758
+        "samples": 1140
       }
     },
     "killfeed": {
       "pre": {
-        "lower": 1.0386,
-        "upper": 1.0632,
-        "samples": 3568
+        "lower": 1.0108,
+        "upper": 0.9844,
+        "samples": 1784
       },
       "post": {
-        "lower": 1.1028,
-        "upper": 0.9985,
-        "samples": 3792
+        "lower": 1.0446,
+        "upper": 1.0015,
+        "samples": 1896
       },
       "spent": {
         "lower": 1.0371,
-        "upper": 1.1861,
-        "samples": 3792
+        "upper": 1.108,
+        "samples": 1896
       },
       "equip": {
-        "lower": 1.0128,
-        "upper": 0.9718,
-        "samples": 3792
+        "lower": 0.9167,
+        "upper": 0.9528,
+        "samples": 1896
       },
       "next": {
-        "lower": 1.0524,
-        "upper": 1.0476,
-        "samples": 3376
+        "lower": 1.0173,
+        "upper": 1.005,
+        "samples": 1688
+      }
+    },
+    "killfeed_noisy": {
+      "pre": {
+        "lower": 1.0836,
+        "upper": 1.2009,
+        "samples": 1784
+      },
+      "post": {
+        "lower": 1.157,
+        "upper": 1.0006,
+        "samples": 1896
+      },
+      "spent": {
+        "lower": 1.0443,
+        "upper": 1.265,
+        "samples": 1896
+      },
+      "equip": {
+        "lower": 1.0767,
+        "upper": 0.981,
+        "samples": 1896
+      },
+      "next": {
+        "lower": 1.083,
+        "upper": 1.1274,
+        "samples": 1688
       }
     },
     "kda_only": {
       "pre": {
-        "lower": 1.0038,
-        "upper": 1.0494,
-        "samples": 1784
+        "lower": 0.9806,
+        "upper": 0.9992,
+        "samples": 892
       },
       "post": {
-        "lower": 1.0257,
-        "upper": 1.0376,
-        "samples": 2040
+        "lower": 1.0134,
+        "upper": 0.9672,
+        "samples": 1044
       },
       "spent": {
-        "lower": 1.0606,
-        "upper": 1.1242,
-        "samples": 2040
+        "lower": 0.9974,
+        "upper": 1.081,
+        "samples": 1044
       },
       "equip": {
-        "lower": 0.905,
-        "upper": 0.9768,
-        "samples": 2040
+        "lower": 0.873,
+        "upper": 0.9598,
+        "samples": 1044
       },
       "next": {
-        "lower": 1.0072,
-        "upper": 1.0304,
-        "samples": 1832
+        "lower": 0.9888,
+        "upper": 0.9653,
+        "samples": 940
+      }
+    },
+    "kda_noisy": {
+      "pre": {
+        "lower": 1.0499,
+        "upper": 1.1029,
+        "samples": 892
+      },
+      "post": {
+        "lower": 1.046,
+        "upper": 1.1124,
+        "samples": 996
+      },
+      "spent": {
+        "lower": 1.131,
+        "upper": 1.1889,
+        "samples": 996
+      },
+      "equip": {
+        "lower": 0.934,
+        "upper": 0.9951,
+        "samples": 996
+      },
+      "next": {
+        "lower": 1.021,
+        "upper": 1.0974,
+        "samples": 892
       }
     },
     "scoreboard_money": {
       "pre": {
-        "lower": 0.9416,
-        "upper": 0.8039,
-        "samples": 8016
+        "lower": 0.9562,
+        "upper": 0.8456,
+        "samples": 7084
       },
       "post": {
-        "lower": 0.9792,
-        "upper": 0.8244,
-        "samples": 6950
+        "lower": 0.9822,
+        "upper": 0.8365,
+        "samples": 7854
       },
       "spent": {
-        "lower": 0.9552,
-        "upper": 0.9553,
-        "samples": 8718
+        "lower": 0.9806,
+        "upper": 1.0154,
+        "samples": 7854
       },
       "equip": {
-        "lower": 0.8632,
-        "upper": 0.9576,
-        "samples": 6950
+        "lower": 0.8615,
+        "upper": 0.9518,
+        "samples": 7854
       },
       "next": {
-        "lower": 0.9064,
-        "upper": 0.8043,
-        "samples": 7961
+        "lower": 0.947,
+        "upper": 0.8679,
+        "samples": 7022
+      }
+    },
+    "scoreboard_money_precise": {
+      "pre": {
+        "lower": 0.8,
+        "upper": 0.8034,
+        "samples": 1768
+      },
+      "spent": {
+        "lower": 0.8,
+        "upper": 0.8034,
+        "samples": 1768
+      },
+      "next": {
+        "lower": 0.7993,
+        "upper": 0.8031,
+        "samples": 1783
       }
     },
     "scoreboard_equip_only": {
       "pre": {
-        "lower": 0.9808,
-        "upper": 1.0014,
-        "samples": 1130
+        "lower": 1.0536,
+        "upper": 1.0334,
+        "samples": 894
       },
       "post": {
-        "lower": 1.0381,
-        "upper": 0.9891,
-        "samples": 1252
+        "lower": 1.0576,
+        "upper": 1.0078,
+        "samples": 1006
       },
       "spent": {
-        "lower": 1.0739,
-        "upper": 1.1112,
-        "samples": 1252
+        "lower": 1.0706,
+        "upper": 1.1201,
+        "samples": 1006
       },
       "equip": {
-        "lower": 0.9178,
+        "lower": 0.8931,
         "upper": 0.9785,
-        "samples": 1252
+        "samples": 1006
       },
       "next": {
-        "lower": 0.9796,
-        "upper": 0.997,
-        "samples": 1128
+        "lower": 1.0282,
+        "upper": 1.0264,
+        "samples": 902
       }
     }
   },

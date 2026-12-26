@@ -7,7 +7,10 @@
 > (`smoothing.rs` + stateless `economy.smooth`) are documented in
 > [`economy-estimation-iteration2.md`](economy-estimation-iteration2.md).
 > Statements below such as "horizon > 1 is reserved" record slice 5 and are
-> superseded by iteration 2.
+> superseded by iteration 2. Iteration 3 adds calibrated future-outcome
+> probabilities, quantile/conformal forecast intervals, causal-prior smoothing
+> and refined evidence-regime interval calibration; see
+> [`economy-estimation-iteration3.md`](economy-estimation-iteration3.md).
 
 Status: **new iteration on branch `feature/economy-estimation-foundation`**
 (base `main` at `779003b`), 2026-12-26. This slice generalizes the earlier

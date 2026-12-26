@@ -280,6 +280,15 @@ pub struct CalibrationProfile {
     /// Optional adaptive strategy selection policy overlay.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub adaptive_policy: Option<crate::economy_estimation::AdaptivePolicy>,
+    /// Optional calibrated future-round outcome probability model overlay
+    /// (see `fixtures/economy-foundation/future-outcome-2025.12.json`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub future_outcome_model: Option<crate::economy_estimation::FutureOutcomeModel>,
+    /// Optional forecast interval conformal calibration overlay (see
+    /// `fixtures/economy-foundation/forecast-interval-calibration-2025.12.json`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forecast_interval_calibration:
+        Option<crate::economy_estimation::ForecastIntervalCalibration>,
 }
 
 impl Default for CalibrationProfile {
@@ -297,6 +306,8 @@ impl Default for CalibrationProfile {
             ],
             enemy_behavior: None,
             adaptive_policy: None,
+            future_outcome_model: None,
+            forecast_interval_calibration: None,
         }
     }
 }
@@ -330,6 +341,16 @@ impl CalibrationProfile {
                 .validate()
                 .map_err(|err| format!("adaptivePolicy: {err}"))?;
         }
+        if let Some(model) = &self.future_outcome_model {
+            model
+                .validate()
+                .map_err(|err| format!("futureOutcomeModel: {err}"))?;
+        }
+        if let Some(calibration) = &self.forecast_interval_calibration {
+            calibration
+                .validate()
+                .map_err(|err| format!("forecastIntervalCalibration: {err}"))?;
+        }
         Ok(())
     }
 }
@@ -349,6 +370,11 @@ pub struct EconomyModel {
     pub enemy_behavior: Option<crate::enemy_economy::EnemyBehaviorCalibration>,
     /// Resolved adaptive strategy selection policy.
     pub adaptive_policy: Option<crate::economy_estimation::AdaptivePolicy>,
+    /// Resolved calibrated future-round outcome probability model override.
+    pub future_outcome_model: Option<crate::economy_estimation::FutureOutcomeModel>,
+    /// Resolved forecast interval conformal calibration override.
+    pub forecast_interval_calibration:
+        Option<crate::economy_estimation::ForecastIntervalCalibration>,
 }
 
 impl Default for EconomyModel {
@@ -360,6 +386,8 @@ impl Default for EconomyModel {
             source: "builtin".to_string(),
             enemy_behavior: None,
             adaptive_policy: None,
+            future_outcome_model: None,
+            forecast_interval_calibration: None,
         }
     }
 }
@@ -393,6 +421,8 @@ impl EconomyModel {
             prices,
             enemy_behavior: profile.enemy_behavior.clone(),
             adaptive_policy: profile.adaptive_policy.clone(),
+            future_outcome_model: profile.future_outcome_model.clone(),
+            forecast_interval_calibration: profile.forecast_interval_calibration.clone(),
             calibration: profile,
             source: source.into(),
         })

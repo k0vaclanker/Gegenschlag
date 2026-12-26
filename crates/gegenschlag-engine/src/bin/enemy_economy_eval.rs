@@ -1068,8 +1068,11 @@ fn main() {
                         (est, forecast)
                     }
                 };
-                let regime =
-                    IntervalRegime::from_enemy_observation(&freeze, &estimate.evidence.sources);
+                let regime = if mode.method == EnemyEstimatorMethod::ParticleFilter {
+                    estimator.last_interval_regime()
+                } else {
+                    IntervalRegime::from_enemy_observation(&freeze, &estimate.evidence.sources)
+                };
                 let line = json!({
                     "demo": record.demo,
                     "round": record.round,

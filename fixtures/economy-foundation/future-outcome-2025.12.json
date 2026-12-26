@@ -1,0 +1,121 @@
+{
+  "version": "future-outcome-2025.12.1",
+  "notes": [
+    "Aggregate logistic future-round outcome model fitted offline from 12 local CS2 demos (249 rounds / 498 team-rounds); no player identifiers, demo names or raw rows.",
+    "winModel predicts target-team round win probability from causal public context (side, half/OT, score differential, loss streak) plus target pre-buy/equipment relative to round-bucket means; objectiveModels predict P(bomb objective | winner side) from winner-side public context.",
+    "Fitted with L2-regularized Newton logistic regression (win lambda=25, objective lambda=5); runtime economy features are causal estimator values, not ground truth."
+  ],
+  "winModel": {
+    "features": [
+      "side_t",
+      "half_start",
+      "overtime",
+      "score_diff",
+      "loss_streak",
+      "pre_buy_norm",
+      "equip_norm",
+      "pre_buy_rel_bucket",
+      "equip_rel_bucket"
+    ],
+    "means": [
+      0.5,
+      0.10441767,
+      0.01606426,
+      0,
+      0.22991968,
+      0.28733685,
+      0.52328313,
+      0,
+      0
+    ],
+    "scales": [
+      0.5,
+      0.3058016,
+      0.1257227,
+      0.54058434,
+      0.31383493,
+      0.15509879,
+      0.23167513,
+      0.45967111,
+      0.67866983
+    ],
+    "weights": [
+      0.04869822,
+      0.05266978,
+      -0.0195891,
+      -0.16303012,
+      -0.19224345,
+      -0.06026626,
+      0.22932202,
+      0.0558019,
+      0.45968744
+    ],
+    "intercept": -0.02818155
+  },
+  "objectiveModels": {
+    "CT": {
+      "features": [
+        "round_norm",
+        "overtime",
+        "half_start"
+      ],
+      "means": [
+        0.44034091,
+        0.02272727,
+        0.08333333
+      ],
+      "scales": [
+        0.28153363,
+        0.14903269,
+        0.2763854
+      ],
+      "weights": [
+        0.63717653,
+        -0.14201395,
+        0.31266495
+      ],
+      "intercept": -1.36917015
+    },
+    "T": {
+      "features": [],
+      "means": [],
+      "scales": [],
+      "weights": [],
+      "intercept": -0.22314355131420985
+    }
+  },
+  "bucketEconomy": {
+    "pistol": {
+      "preMean": 4000,
+      "equipMean": 4396.875,
+      "samples": 48
+    },
+    "early": {
+      "preMean": 16783.8542,
+      "equipMean": 16423.4375,
+      "samples": 96
+    },
+    "mid": {
+      "preMean": 25842.2945,
+      "equipMean": 23882.8767,
+      "samples": 292
+    },
+    "late": {
+      "preMean": 30793.5185,
+      "equipMean": 26406.4815,
+      "samples": 54
+    },
+    "ot": {
+      "preMean": 54431.25,
+      "equipMean": 29543.75,
+      "samples": 8
+    }
+  },
+  "fallbackBucketEconomy": {
+    "preMean": 22986.9478,
+    "equipMean": 20931.3253,
+    "samples": 498
+  },
+  "minProbability": 0.05,
+  "maxProbability": 0.95
+}

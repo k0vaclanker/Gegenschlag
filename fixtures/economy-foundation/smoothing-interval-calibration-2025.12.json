@@ -1,0 +1,211 @@
+{
+  "version": "smoothing-interval-conformal-2025.12.1",
+  "nominalCoverage": 0.8,
+  "targetCoverage": 0.8,
+  "levels": [
+    {
+      "name": "evidence_state_prior_target",
+      "scales": {
+        "observed|ratio|post": {
+          "lower": 1.0996,
+          "upper": 1.0833,
+          "samples": 1312
+        },
+        "observed|ratio|spent": {
+          "lower": 1.2028,
+          "upper": 1.1443,
+          "samples": 1312
+        },
+        "observed|ratio|pre": {
+          "lower": 1.2335,
+          "upper": 1.0833,
+          "samples": 1208
+        },
+        "observed|state|post": {
+          "lower": 1.1923,
+          "upper": 1.0899,
+          "samples": 5248
+        },
+        "observed|state|spent": {
+          "lower": 1.301,
+          "upper": 1.1757,
+          "samples": 5248
+        },
+        "observed|state|pre": {
+          "lower": 1.418,
+          "upper": 1.0904,
+          "samples": 4832
+        },
+        "prior_only|ratio|post": {
+          "lower": 1.2347,
+          "upper": 1.0043,
+          "samples": 1000
+        },
+        "prior_only|ratio|spent": {
+          "lower": 1.0514,
+          "upper": 1.215,
+          "samples": 1000
+        },
+        "prior_only|ratio|pre": {
+          "lower": 1.2163,
+          "upper": 1.0043,
+          "samples": 892
+        },
+        "prior_only|state|post": {
+          "lower": 1.3579,
+          "upper": 1.5698,
+          "samples": 4000
+        },
+        "prior_only|state|spent": {
+          "lower": 1.447,
+          "upper": 1.4137,
+          "samples": 4000
+        },
+        "prior_only|state|pre": {
+          "lower": 1.3817,
+          "upper": 1.5621,
+          "samples": 3568
+        },
+        "interpolated|ratio|post": {
+          "lower": 1.2322,
+          "upper": 0.9931,
+          "samples": 676
+        },
+        "interpolated|ratio|spent": {
+          "lower": 0.9893,
+          "upper": 1.2419,
+          "samples": 676
+        },
+        "interpolated|ratio|pre": {
+          "lower": 1.4507,
+          "upper": 0.9309,
+          "samples": 576
+        },
+        "interpolated|state|post": {
+          "lower": 1.3701,
+          "upper": 1.3174,
+          "samples": 2704
+        },
+        "interpolated|state|spent": {
+          "lower": 1.2667,
+          "upper": 1.4037,
+          "samples": 2704
+        },
+        "interpolated|state|pre": {
+          "lower": 1.3851,
+          "upper": 1.2373,
+          "samples": 2304
+        }
+      }
+    },
+    {
+      "name": "state_prior_target",
+      "scales": {
+        "ratio|post": {
+          "lower": 1.2135,
+          "upper": 1.0042,
+          "samples": 2988
+        },
+        "ratio|spent": {
+          "lower": 1.1264,
+          "upper": 1.2089,
+          "samples": 2988
+        },
+        "ratio|pre": {
+          "lower": 1.2369,
+          "upper": 1,
+          "samples": 2676
+        },
+        "state|post": {
+          "lower": 1.3049,
+          "upper": 1.2856,
+          "samples": 11952
+        },
+        "state|spent": {
+          "lower": 1.342,
+          "upper": 1.3431,
+          "samples": 11952
+        },
+        "state|pre": {
+          "lower": 1.3958,
+          "upper": 1.2638,
+          "samples": 10704
+        }
+      }
+    },
+    {
+      "name": "evidence_target",
+      "scales": {
+        "observed|post": {
+          "lower": 1.1672,
+          "upper": 1.0887,
+          "samples": 6560
+        },
+        "observed|spent": {
+          "lower": 1.2786,
+          "upper": 1.1656,
+          "samples": 6560
+        },
+        "observed|pre": {
+          "lower": 1.383,
+          "upper": 1.0887,
+          "samples": 6040
+        },
+        "prior_only|post": {
+          "lower": 1.3277,
+          "upper": 1.4649,
+          "samples": 5000
+        },
+        "prior_only|spent": {
+          "lower": 1.3716,
+          "upper": 1.3784,
+          "samples": 5000
+        },
+        "prior_only|pre": {
+          "lower": 1.3448,
+          "upper": 1.46,
+          "samples": 4460
+        },
+        "interpolated|post": {
+          "lower": 1.3488,
+          "upper": 1.2699,
+          "samples": 3380
+        },
+        "interpolated|spent": {
+          "lower": 1.171,
+          "upper": 1.3968,
+          "samples": 3380
+        },
+        "interpolated|pre": {
+          "lower": 1.3894,
+          "upper": 1.1706,
+          "samples": 2880
+        }
+      }
+    },
+    {
+      "name": "target",
+      "scales": {
+        "post": {
+          "lower": 1.2817,
+          "upper": 1.213,
+          "samples": 14940
+        },
+        "spent": {
+          "lower": 1.2851,
+          "upper": 1.3133,
+          "samples": 14940
+        },
+        "pre": {
+          "lower": 1.3701,
+          "upper": 1.1839,
+          "samples": 13380
+        }
+      }
+    }
+  ],
+  "notes": [
+    "Fitted offline from post-match smoothing predictions + demo ground truth; aggregate directional conformal scales in hierarchical lookup (evidence class / causal state prior / target), no identifiers or raw rows.",
+    "Fit scenarios: static prior scenarios plus causal prior variants [ratio_pre, ratio_post] across public/killfeed causal priors and snapshot regimes; groups with fewer than 30 samples are omitted so runtime falls back to the next level; exact zero-width reset bands stay exact and point values never change."
+  ]
+}

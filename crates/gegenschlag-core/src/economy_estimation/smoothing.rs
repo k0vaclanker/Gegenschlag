@@ -63,6 +63,20 @@ pub struct SmoothingRoundInput {
     /// Optional absolute spend std-dev floor (dollars).
     #[serde(default)]
     pub spend_sigma_floor: f64,
+    /// Optional causal prior on team pre-buy cash for this round (e.g. from
+    /// the causal particle filter). Non-causal post-match callers may feed
+    /// causal estimates as priors; outputs stay marked `post_match`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pre_buy_prior: Option<f64>,
+    /// Standard deviation (dollars) of `pre_buy_prior` (`> 0` when supplied).
+    #[serde(default)]
+    pub pre_buy_prior_sigma: f64,
+    /// Optional causal prior on team post-buy cash (pseudo-observation).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub post_buy_prior: Option<f64>,
+    /// Standard deviation (dollars) of `post_buy_prior` (`> 0` when supplied).
+    #[serde(default)]
+    pub post_buy_prior_sigma: f64,
 }
 
 /// Smoother configuration (deterministic grid).
@@ -84,6 +98,18 @@ pub struct TeamSmoothingConfig {
     /// Standard deviation of the optional initial pre-buy prior (dollars).
     #[serde(default = "default_initial_pre_sigma")]
     pub initial_pre_sigma: f64,
+    /// Apply the versioned smoothing interval conformal calibration fixture
+    /// to emitted bands (default true).
+    #[serde(default = "default_true_calibration")]
+    pub use_interval_calibration: bool,
+    /// Optional smoothing interval calibration override (None uses the
+    /// embedded committed fixture when `use_interval_calibration` is true).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interval_calibration: Option<super::smoothing_calibration::SmoothingIntervalCalibration>,
+}
+
+fn default_true_calibration() -> bool {
+    true
 }
 
 fn default_initial_pre_sigma() -> f64 {
@@ -99,6 +125,8 @@ impl Default for TeamSmoothingConfig {
             interval_high_quantile: 0.9,
             initial_pre_mean: None,
             initial_pre_sigma: default_initial_pre_sigma(),
+            use_interval_calibration: true,
+            interval_calibration: None,
         }
     }
 }
@@ -173,6 +201,13 @@ pub struct SmoothedTeamRound {
     pub version: String,
     /// Nominal interval coverage.
     pub interval_nominal_coverage: f64,
+    /// Observable evidence class for this round (`prior_only`, `observed`, or
+    /// `interpolated` within its half/OT segment).
+    #[serde(default)]
+    pub evidence_class: String,
+    /// Whether a causal pre/post state prior was supplied for this round.
+    #[serde(default)]
+    pub state_prior: bool,
     /// Assumptions.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub assumptions: Vec<String>,
@@ -259,6 +294,34 @@ fn validate(
                 input.round
             )));
         }
+        if let Some(prior) = input.pre_buy_prior {
+            if !prior.is_finite() || prior < 0.0 {
+                return Err(SmoothingError::InvalidInput(format!(
+                    "round {} preBuyPrior must be finite and >= 0",
+                    input.round
+                )));
+            }
+            if !input.pre_buy_prior_sigma.is_finite() || input.pre_buy_prior_sigma <= 0.0 {
+                return Err(SmoothingError::InvalidInput(format!(
+                    "round {} preBuyPriorSigma must be finite and > 0 when preBuyPrior is set",
+                    input.round
+                )));
+            }
+        }
+        if let Some(prior) = input.post_buy_prior {
+            if !prior.is_finite() || prior < 0.0 {
+                return Err(SmoothingError::InvalidInput(format!(
+                    "round {} postBuyPrior must be finite and >= 0",
+                    input.round
+                )));
+            }
+            if !input.post_buy_prior_sigma.is_finite() || input.post_buy_prior_sigma <= 0.0 {
+                return Err(SmoothingError::InvalidInput(format!(
+                    "round {} postBuyPriorSigma must be finite and > 0 when postBuyPrior is set",
+                    input.round
+                )));
+            }
+        }
         if let Some(reset) = input.pre_reset {
             if !reset.is_finite() || reset < 0.0 || reset > config.max_cash {
                 return Err(SmoothingError::InvalidInput(format!(
@@ -300,9 +363,12 @@ fn validate(
             )));
         }
     }
-    if inputs[0].pre_reset.is_none() && config.initial_pre_mean.is_none() {
+    if inputs[0].pre_reset.is_none()
+        && inputs[0].pre_buy_prior.is_none()
+        && config.initial_pre_mean.is_none()
+    {
         return Err(SmoothingError::InvalidInput(
-            "first round needs preReset or config.initialPreMean".to_string(),
+            "first round needs preReset, preBuyPrior or config.initialPreMean".to_string(),
         ));
     }
     Ok(())
@@ -357,18 +423,34 @@ fn log_transition(input: &SmoothingRoundInput, pre: f64, end_cash: f64) -> f64 {
     -sigma.ln() - 0.5 * ((spend - mean_spend) / sigma).powi(2)
 }
 
+fn log_pre_prior(input: &SmoothingRoundInput, pre: f64) -> f64 {
+    if input.pre_reset.is_some() {
+        return 0.0;
+    }
+    match input.pre_buy_prior {
+        Some(prior) => {
+            let sigma = input.pre_buy_prior_sigma.max(1.0);
+            -0.5 * ((pre - prior) / sigma).powi(2)
+        }
+        None => 0.0,
+    }
+}
+
 fn emission_log(input: &SmoothingRoundInput, end_cash: f64) -> f64 {
     let post = end_cash - input.team_income;
     if post < -1e-6 {
         return f64::NEG_INFINITY;
     }
-    match input.observed_post_buy {
-        Some(obs) => {
-            let sigma = input.observation_sigma.max(1.0);
-            -0.5 * ((post - obs) / sigma).powi(2)
-        }
-        None => 0.0,
+    let mut log = 0.0;
+    if let Some(obs) = input.observed_post_buy {
+        let sigma = input.observation_sigma.max(1.0);
+        log += -0.5 * ((post - obs) / sigma).powi(2);
     }
+    if let Some(prior) = input.post_buy_prior {
+        let sigma = input.post_buy_prior_sigma.max(1.0);
+        log += -0.5 * ((post - prior) / sigma).powi(2);
+    }
+    log
 }
 
 fn normalize_log_weights(log_weights: &mut [f64]) -> Vec<f64> {
@@ -399,11 +481,16 @@ fn smooth_segment(
     config: &TeamSmoothingConfig,
     grid: &Grid,
     allow_initial_prior: bool,
+    calibration: Option<&super::smoothing_calibration::SmoothingIntervalCalibration>,
 ) -> Result<Vec<SmoothedTeamRound>, SmoothingError> {
     let m = inputs.len();
     let g = grid.n;
     let low_q = config.interval_low_quantile;
     let high_q = config.interval_high_quantile;
+    let segment_observed_count = inputs
+        .iter()
+        .filter(|input| input.observed_post_buy.is_some())
+        .count();
 
     // Initial virtual pre distribution for a non-reset first round.
     let initial_pre_weights: Option<Vec<f64>> = if inputs[0].pre_reset.is_none() {
@@ -412,10 +499,15 @@ fn smooth_segment(
                 "segment must start with preReset".to_string(),
             ));
         }
-        let mean = config.initial_pre_mean.ok_or_else(|| {
-            SmoothingError::InvalidInput("initialPreMean is required".to_string())
-        })?;
-        let sigma = config.initial_pre_sigma.max(1.0);
+        let (mean, sigma) = match inputs[0].pre_buy_prior {
+            Some(prior) => (prior, inputs[0].pre_buy_prior_sigma.max(1.0)),
+            None => {
+                let mean = config.initial_pre_mean.ok_or_else(|| {
+                    SmoothingError::InvalidInput("initialPreMean is required".to_string())
+                })?;
+                (mean, config.initial_pre_sigma.max(1.0))
+            }
+        };
         let mut log_prior: Vec<f64> = grid
             .values
             .iter()
@@ -480,7 +572,7 @@ fn smooth_segment(
                     }
                     let trans = log_transition(&inputs[r], grid.values[x], end_cash);
                     if trans.is_finite() {
-                        terms.push(prev[x] + trans);
+                        terms.push(prev[x] + trans + log_pre_prior(&inputs[r], grid.values[x]));
                     }
                 }
                 if !terms.is_empty() {
@@ -514,7 +606,9 @@ fn smooth_segment(
                 }
                 let trans = log_transition(next_input, pre, grid.values[y]);
                 if trans.is_finite() {
-                    terms.push(trans + next_emission[y] + beta[r + 1][y]);
+                    terms.push(
+                        trans + next_emission[y] + beta[r + 1][y] + log_pre_prior(next_input, pre),
+                    );
                 }
             }
             if !terms.is_empty() {
@@ -677,7 +771,11 @@ fn smooth_segment(
                     if !trans.is_finite() {
                         continue;
                     }
-                    let log_w = prev_alpha[x] + trans + emission + beta[r][y];
+                    let log_w = prev_alpha[x]
+                        + trans
+                        + emission
+                        + beta[r][y]
+                        + log_pre_prior(&inputs[r], pre);
                     let deposit = pre + inputs[r].team_income - grid.values[y];
                     let bin = (deposit.clamp(0.0, pre.max(0.0)) / grid.step).round() as i64;
                     *spend_hist.entry(bin).or_insert(0.0) += log_w.exp();
@@ -706,21 +804,37 @@ fn smooth_segment(
         } else {
             assumptions.push("no direct post-buy snapshot for this round; trajectory inferred between/prior to snapshots".to_string());
         }
-        results.push(SmoothedTeamRound {
+        let has_observation = inputs[r].observed_post_buy.is_some();
+        let evidence_class = if segment_observed_count == 0 {
+            super::smoothing_calibration::SMOOTHING_EVIDENCE_PRIOR_ONLY
+        } else if has_observation {
+            super::smoothing_calibration::SMOOTHING_EVIDENCE_OBSERVED
+        } else {
+            super::smoothing_calibration::SMOOTHING_EVIDENCE_INTERPOLATED
+        }
+        .to_string();
+        let state_prior = inputs[r].pre_buy_prior.is_some() || inputs[r].post_buy_prior.is_some();
+        let mut round = SmoothedTeamRound {
             round: inputs[r].round,
             pre_buy_money,
             post_buy_money,
             spent,
             end_cash,
             team_income: inputs[r].team_income,
-            has_observation: inputs[r].observed_post_buy.is_some(),
+            has_observation,
             post_match: true,
             causal: false,
             method: SMOOTHING_METHOD.to_string(),
             version: SMOOTHING_VERSION.to_string(),
             interval_nominal_coverage: high_q - low_q,
+            evidence_class,
+            state_prior,
             assumptions,
-        });
+        };
+        if let Some(calibration) = calibration {
+            calibration.apply_round(&mut round);
+        }
+        results.push(round);
         prev_gamma = Some(gamma);
         let _ = &mut prev_pre_weights;
     }
@@ -738,6 +852,7 @@ pub fn smooth_team_rounds(
 ) -> Result<Vec<SmoothedTeamRound>, SmoothingError> {
     validate(inputs, config)?;
     let grid = Grid::new(config);
+    let calibration = super::smoothing_calibration::resolve_smoothing_calibration(config);
     let mut results = Vec::with_capacity(inputs.len());
     let mut start = 0usize;
     while start < inputs.len() {
@@ -745,7 +860,13 @@ pub fn smooth_team_rounds(
         while end < inputs.len() && inputs[end].pre_reset.is_none() {
             end += 1;
         }
-        let segment = smooth_segment(&inputs[start..end], config, &grid, start == 0)?;
+        let segment = smooth_segment(
+            &inputs[start..end],
+            config,
+            &grid,
+            start == 0,
+            calibration.as_ref(),
+        )?;
         results.extend(segment);
         start = end;
     }
@@ -778,6 +899,10 @@ mod tests {
                 spend_ratio_mean: 0.6,
                 spend_ratio_sigma: 0.2,
                 spend_sigma_floor: 150.0,
+                pre_buy_prior: None,
+                pre_buy_prior_sigma: 0.0,
+                post_buy_prior: None,
+                post_buy_prior_sigma: 0.0,
             });
             true_post = post + income;
         }
@@ -884,5 +1009,80 @@ mod tests {
             ..Default::default()
         };
         assert!(smooth_team_rounds(&synthetic_inputs(&[]), &bad_config).is_err());
+    }
+
+    #[test]
+    fn causal_pre_and_post_priors_influence_smoothing_and_validation() {
+        let mut inputs = synthetic_inputs(&[]);
+        // Feed a strong causal pre/post prior on a non-reset round without
+        // observations; smoothed trajectory should move toward it.
+        let base = smooth_team_rounds(
+            &inputs,
+            &TeamSmoothingConfig {
+                grid_step: 100.0,
+                use_interval_calibration: false,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        inputs[2].pre_buy_prior = Some(9000.0);
+        inputs[2].pre_buy_prior_sigma = 500.0;
+        inputs[2].post_buy_prior = Some(7500.0);
+        inputs[2].post_buy_prior_sigma = 500.0;
+        let with_prior = smooth_team_rounds(
+            &inputs,
+            &TeamSmoothingConfig {
+                grid_step: 100.0,
+                use_interval_calibration: false,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(with_prior[2].pre_buy_money.point > base[2].pre_buy_money.point + 500.0);
+        assert!(with_prior[2].post_buy_money.point > base[2].post_buy_money.point + 500.0);
+        assert!(with_prior[2].state_prior);
+        assert!(!base[2].state_prior);
+        // Invalid prior sigma rejected.
+        let mut bad = inputs.clone();
+        bad[2].pre_buy_prior_sigma = 0.0;
+        assert!(smooth_team_rounds(&bad, &TeamSmoothingConfig::default()).is_err());
+    }
+
+    #[test]
+    fn smoothing_calibration_changes_intervals_preserves_points_and_exact_resets() {
+        let inputs = synthetic_inputs(&[(3, Some(3200.0)), (5, Some(2100.0))]);
+        let raw = smooth_team_rounds(
+            &inputs,
+            &TeamSmoothingConfig {
+                grid_step: 100.0,
+                use_interval_calibration: false,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let calibrated = smooth_team_rounds(
+            &inputs,
+            &TeamSmoothingConfig {
+                grid_step: 100.0,
+                use_interval_calibration: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(raw.len(), calibrated.len());
+        for (raw_row, cal_row) in raw.iter().zip(calibrated.iter()) {
+            assert!((raw_row.pre_buy_money.point - cal_row.pre_buy_money.point).abs() < 1.0);
+            assert!((raw_row.post_buy_money.point - cal_row.post_buy_money.point).abs() < 1.0);
+            assert!((raw_row.spent.point - cal_row.spent.point).abs() < 1.0);
+        }
+        // Half-start reset pre-buy stays exact.
+        assert!((calibrated[0].pre_buy_money.low - 4000.0).abs() < 1e-6);
+        assert!((calibrated[0].pre_buy_money.high - 4000.0).abs() < 1e-6);
+        assert!(calibrated[1].evidence_class == "interpolated");
+        assert!(calibrated[2].evidence_class == "observed");
+        assert!(calibrated.iter().any(|row| row
+            .assumptions
+            .iter()
+            .any(|a| a.contains("smoothing interval calibrated"))));
     }
 }

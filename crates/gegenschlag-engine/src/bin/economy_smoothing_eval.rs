@@ -218,6 +218,111 @@ fn noisy_snapshot(truth: f64, sigma: f64, outlier_prob: f64, seed: u64) -> f64 {
     (truth + noise).max(0.0)
 }
 
+type CausalKey = (String, u32, String);
+type CausalMap = BTreeMap<CausalKey, CausalPrior>;
+
+#[derive(Clone, Debug)]
+struct CausalPrior {
+    pre_point: f64,
+    pre_sigma: f64,
+    post_point: f64,
+    post_sigma: f64,
+    spent_point: f64,
+    spent_sigma: f64,
+}
+
+fn band_triplet(targets: &Value, key: &str) -> Option<(f64, f64, f64)> {
+    let band = targets.get(key)?;
+    let point = band.get("point")?.as_f64()?;
+    let low = band.get("low").and_then(Value::as_f64).unwrap_or(point);
+    let high = band.get("high").and_then(Value::as_f64).unwrap_or(point);
+    if !point.is_finite() || !low.is_finite() || !high.is_finite() {
+        return None;
+    }
+    Some((point, low.min(point), high.max(point)))
+}
+
+fn load_causal_predictions(
+    path: &PathBuf,
+) -> Result<BTreeMap<(String, u32, String), CausalPrior>, String> {
+    const Z80: f64 = 1.2815515655446004;
+    let file = File::open(path).map_err(|err| format!("open {}: {err}", path.display()))?;
+    let mut map = BTreeMap::new();
+    for line in BufReader::new(file).lines() {
+        let line = line.map_err(|err| format!("read {}: {err}", path.display()))?;
+        if line.trim().is_empty() {
+            continue;
+        }
+        let record: Value = serde_json::from_str(&line)
+            .map_err(|err| format!("parse {}: {err}", path.display()))?;
+        let demo = record
+            .get("demo")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "causal prediction missing demo".to_string())?;
+        let round = record
+            .get("round")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| "causal prediction missing round".to_string())?
+            as u32;
+        let side = record
+            .get("side")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "causal prediction missing side".to_string())?
+            .to_string();
+        let targets = record
+            .get("targets")
+            .ok_or_else(|| "causal prediction missing targets".to_string())?;
+        let Some((pre_point, pre_low, pre_high)) = band_triplet(targets, "team_pre_buy_money")
+        else {
+            continue;
+        };
+        let Some((post_point, post_low, post_high)) = band_triplet(targets, "team_post_buy_money")
+        else {
+            continue;
+        };
+        let Some((spent_point, spent_low, spent_high)) = band_triplet(targets, "team_spent") else {
+            continue;
+        };
+        let prior = CausalPrior {
+            pre_point,
+            pre_sigma: (pre_high - pre_low) / (2.0 * Z80),
+            post_point,
+            post_sigma: (post_high - post_low) / (2.0 * Z80),
+            spent_point,
+            spent_sigma: (spent_high - spent_low) / (2.0 * Z80),
+        };
+        map.entry((demo.to_string(), round, side)).or_insert(prior);
+    }
+    Ok(map)
+}
+
+fn apply_prior_variant(
+    input: &mut SmoothingRoundInput,
+    prior: &CausalPrior,
+    variant: &str,
+    sigma_scale: f64,
+    pre_sigma_floor: f64,
+) {
+    let scale = if sigma_scale.is_finite() && sigma_scale > 0.0 {
+        sigma_scale
+    } else {
+        1.0
+    };
+    if variant.contains("ratio") {
+        let pre_den = prior.pre_point.max(1.0);
+        input.spend_ratio_mean = (prior.spent_point / pre_den).clamp(0.0, 1.0);
+        input.spend_ratio_sigma = ((prior.spent_sigma * scale) / pre_den).clamp(0.05, 0.55);
+    }
+    if variant.contains("pre") {
+        input.pre_buy_prior = Some(prior.pre_point.max(0.0));
+        input.pre_buy_prior_sigma = (prior.pre_sigma * scale).max(pre_sigma_floor).max(1.0);
+    }
+    if variant.contains("post") {
+        input.post_buy_prior = Some(prior.post_point.max(0.0));
+        input.post_buy_prior_sigma = (prior.post_sigma * scale).max(pre_sigma_floor).max(1.0);
+    }
+}
+
 fn main() {
     let raw_args: Vec<String> = std::env::args().skip(1).collect();
     let mut map = BTreeMap::new();
@@ -229,7 +334,7 @@ fn main() {
             std::process::exit(2);
         }
         if arg == "--help" {
-            println!("smoothing-eval [--observables file] [--out-dir dir] [--grid-step 250] [--noise-seed n]");
+            println!("smoothing-eval [--observables file] [--out-dir dir] [--grid-step 250] [--noise-seed n] [--smoothing-interval-calibration true|false] [--causal-public file] [--causal-killfeed file] [--prior-variants ratio,pre,post,ratio_pre,ratio_post,pre_post,ratio_pre_post] [--causal-sigma-scale 1.0]");
             return;
         }
         let key = arg.trim_start_matches("--").to_string();
@@ -258,6 +363,55 @@ fn main() {
         .get("noise-seed")
         .and_then(|v| v.parse().ok())
         .unwrap_or(0xC0FF_EE22);
+    let sigma_scale: f64 = map
+        .get("causal-sigma-scale")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(1.0);
+    let pre_sigma_floor: f64 = map
+        .get("causal-sigma-floor")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(400.0);
+    let variants: Vec<String> = map
+        .get("prior-variants")
+        .map(|value| {
+            value
+                .split(',')
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .collect()
+        })
+        .unwrap_or_else(|| vec!["ratio_pre".to_string()]);
+    for variant in &variants {
+        let tokens: Vec<&str> = variant.split('_').collect();
+        let allowed = ["ratio", "pre", "post"];
+        if variant.is_empty()
+            || !tokens.iter().all(|token| allowed.contains(token))
+            || tokens.len() != tokens.iter().collect::<BTreeSet<_>>().len()
+        {
+            eprintln!(
+                "unknown prior variant '{variant}' (tokens from ratio,pre,post combined with _)"
+            );
+            std::process::exit(2);
+        }
+    }
+    let causal_sources: Vec<(&str, CausalMap)> = {
+        let mut out = Vec::new();
+        for (key, label) in [
+            ("causal-public", "causal_public"),
+            ("causal-killfeed", "causal_killfeed"),
+        ] {
+            if let Some(path) = map.get(key) {
+                match load_causal_predictions(&PathBuf::from(path)) {
+                    Ok(priors) => out.push((label, priors)),
+                    Err(err) => {
+                        eprintln!("causal prior error: {err}");
+                        std::process::exit(2);
+                    }
+                }
+            }
+        }
+        out
+    };
 
     let file = File::open(&observables_path).unwrap_or_else(|err| {
         eprintln!("open {}: {err}", observables_path.display());
@@ -292,24 +446,58 @@ fn main() {
         std::process::exit(1);
     }
 
+    let snapshot_modes = ["prior_only", "sparse_noisy", "dense_noisy"];
+    #[derive(Clone)]
+    struct ScenarioSpec {
+        name: String,
+        snapshot_mode: &'static str,
+        source: Option<(String, usize)>,
+        variant: Option<String>,
+    }
+    let mut scenario_specs: Vec<ScenarioSpec> = Vec::new();
+    for snapshot_mode in snapshot_modes {
+        scenario_specs.push(ScenarioSpec {
+            name: snapshot_mode.to_string(),
+            snapshot_mode,
+            source: None,
+            variant: None,
+        });
+    }
+    for (source_idx, (label, _)) in causal_sources.iter().enumerate() {
+        for variant in &variants {
+            for snapshot_mode in snapshot_modes {
+                scenario_specs.push(ScenarioSpec {
+                    name: format!("{snapshot_mode}_{label}_{variant}"),
+                    snapshot_mode,
+                    source: Some((label.to_string(), source_idx)),
+                    variant: Some(variant.clone()),
+                });
+            }
+        }
+    }
+
     let rules = RuleTable::default();
     let behavior = EnemyBehaviorCalibration::builtin();
-    let scenarios = ["prior_only", "sparse_noisy", "dense_noisy"];
-    let mut writers: BTreeMap<&str, BufWriter<File>> = BTreeMap::new();
-    for scenario in scenarios {
-        let path = out_dir.join(format!("{scenario}.jsonl"));
+    let mut writers: BTreeMap<String, BufWriter<File>> = BTreeMap::new();
+    for spec in &scenario_specs {
+        let path = out_dir.join(format!("{}.jsonl", spec.name));
         let file = File::create(&path).unwrap_or_else(|err| {
             eprintln!("create {}: {err}", path.display());
             std::process::exit(1);
         });
-        writers.insert(scenario, BufWriter::new(file));
+        writers.insert(spec.name.clone(), BufWriter::new(file));
     }
 
+    let use_interval_calibration = map
+        .get("smoothing-interval-calibration")
+        .map(|value| value != "false")
+        .unwrap_or(true);
     let config = TeamSmoothingConfig {
         grid_step,
+        use_interval_calibration,
         ..Default::default()
     };
-    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
     for ((_demo, _pov), records) in &groups {
         let mut tracker = LossBonusTracker::new();
         let mut base_inputs: Vec<SmoothingRoundInput> = Vec::new();
@@ -344,15 +532,34 @@ fn main() {
                 spend_ratio_mean: ratio_mean,
                 spend_ratio_sigma: ratio_sigma,
                 spend_sigma_floor: 250.0,
+                pre_buy_prior: None,
+                pre_buy_prior_sigma: 0.0,
+                post_buy_prior: None,
+                post_buy_prior_sigma: 0.0,
             });
             snapshot_truths.push(team_snapshot_truth(record, target_side));
         }
-        for scenario in scenarios {
+        for spec in &scenario_specs {
             let mut inputs = base_inputs.clone();
-            if scenario != "prior_only" {
+            if let Some((_, source_idx)) = &spec.source {
+                let priors = &causal_sources[*source_idx].1;
+                let variant = spec.variant.as_deref().unwrap_or("ratio_pre");
+                for (idx, input) in inputs.iter_mut().enumerate() {
+                    let record = &records[idx];
+                    let key = (
+                        record.demo.clone(),
+                        record.round,
+                        side_key(record.enemy_side).to_string(),
+                    );
+                    if let Some(prior) = priors.get(&key) {
+                        apply_prior_variant(input, prior, variant, sigma_scale, pre_sigma_floor);
+                    }
+                }
+            }
+            if spec.snapshot_mode != "prior_only" {
                 for (idx, input) in inputs.iter_mut().enumerate() {
                     let round = input.round;
-                    let observe = match scenario {
+                    let observe = match spec.snapshot_mode {
                         "dense_noisy" => true,
                         "sparse_noisy" => round % 3 == 0,
                         _ => false,
@@ -363,7 +570,10 @@ fn main() {
                                 noise_seed,
                                 hash_seed(&format!(
                                     "{}|{}|{}|{}",
-                                    records[0].demo, records[0].pov.steamid, round, scenario
+                                    records[0].demo,
+                                    records[0].pov.steamid,
+                                    round,
+                                    spec.snapshot_mode
                                 )),
                             );
                             input.observed_post_buy =
@@ -376,11 +586,14 @@ fn main() {
             let smoothed = match smooth_team_rounds(&inputs, &config) {
                 Ok(rows) => rows,
                 Err(err) => {
-                    eprintln!("smoothing error for {}: {err}", records[0].demo);
+                    eprintln!(
+                        "smoothing error for {} scenario {}: {err}",
+                        records[0].demo, spec.name
+                    );
                     std::process::exit(1);
                 }
             };
-            let writer = writers.get_mut(scenario).unwrap();
+            let writer = writers.get_mut(&spec.name).unwrap();
             for (idx, row) in smoothed.into_iter().enumerate() {
                 let target_side = records
                     .get(idx)
@@ -396,15 +609,19 @@ fn main() {
                         "team_post_buy_money": band_json(&row.post_buy_money),
                         "team_spent": band_json(&row.spent),
                     },
-                    "evidence": [format!("postmatch_smoothing_{scenario}")],
+                    "evidence": [format!("postmatch_smoothing_{}", spec.name)],
                     "pov": records[0].pov.steamid,
                     "method": row.method,
                     "version": row.version,
                     "postMatch": true,
                     "causal": false,
+                    "evidenceClass": row.evidence_class,
+                    "statePrior": row.state_prior,
+                    "priorSource": spec.source.as_ref().map(|(label, _)| label.clone()).unwrap_or_else(|| "static_bucket".to_string()),
+                    "priorVariant": spec.variant.clone(),
                 });
                 let _ = writeln!(writer, "{}", line);
-                *counts.entry(scenario).or_insert(0) += 1;
+                *counts.entry(spec.name.clone()).or_insert(0) += 1;
             }
         }
     }

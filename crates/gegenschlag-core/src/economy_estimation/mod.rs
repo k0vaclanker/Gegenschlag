@@ -12,9 +12,12 @@
 pub mod adaptive;
 pub mod estimates;
 pub mod forecast;
+pub mod forecast_calibration;
 pub mod interval_calibration;
 pub mod observations;
+pub mod outcome_model;
 pub mod smoothing;
+pub mod smoothing_calibration;
 pub mod strategies;
 pub mod strategy;
 pub mod subjects;
@@ -34,8 +37,13 @@ pub use estimates::{
     TAG_PLAYER_BUY, TAG_TEAM_BUY,
 };
 pub use forecast::{
-    EconomyForecast, ForecastBranch, ForecastOptions, ForecastRequest, ForecastResponse,
-    ForecastScenario, ForecastStep, RuleScenarioForecaster, MAX_FORECAST_HORIZON,
+    EconomyForecast, ExpectedIntervalMode, ForecastBranch, ForecastOptions, ForecastRequest,
+    ForecastResponse, ForecastScenario, ForecastStep, FutureOutcomeProbabilitySource,
+    RuleScenarioForecaster, MAX_FORECAST_HORIZON,
+};
+pub use forecast_calibration::{
+    forecast_target_key, ForecastIntervalCalibration, BUILTIN_FORECAST_INTERVAL_CALIBRATION_JSON,
+    FORECAST_INTERVAL_CALIBRATION_VERSION,
 };
 pub use interval_calibration::{
     IntervalCalibration, IntervalRegime, IntervalScale, BUILTIN_INTERVAL_CALIBRATION_JSON,
@@ -48,9 +56,20 @@ pub use observations::{
     ObservationSummary, PlayerMatchStats, PlayerStateObservation, PublicContextObservation,
     RosterObservation, RoundObservationSnapshot, RoundOutcomeObservation, ScoreboardRowObservation,
 };
+pub use outcome_model::{
+    FutureOutcomeContext, FutureOutcomeModel, FutureOutcomeProbabilities, LogisticModel,
+    OutcomeEconomyBucket, BUILTIN_FUTURE_OUTCOME_MODEL_JSON, FUTURE_OUTCOME_MODEL_VERSION,
+    OBJECTIVE_MODEL_FEATURES, WIN_MODEL_FEATURES,
+};
 pub use smoothing::{
     smooth_team_rounds, SmoothedTeamRound, SmoothingBand, SmoothingError, SmoothingRoundInput,
     TeamSmoothingConfig, SMOOTHING_INTERVAL_NOMINAL_COVERAGE, SMOOTHING_METHOD, SMOOTHING_VERSION,
+};
+pub use smoothing_calibration::{
+    resolve_smoothing_calibration, SmoothingCalibrationLevel, SmoothingIntervalCalibration,
+    BUILTIN_SMOOTHING_INTERVAL_CALIBRATION_JSON, SMOOTHING_EVIDENCE_INTERPOLATED,
+    SMOOTHING_EVIDENCE_OBSERVED, SMOOTHING_EVIDENCE_PRIOR_ONLY,
+    SMOOTHING_INTERVAL_CALIBRATION_VERSION, TARGET_END_CASH,
 };
 pub use strategies::{
     EconomyEstimator, EconomyForecaster, EstimateOptions, EstimateRequest, EstimatorFactory,

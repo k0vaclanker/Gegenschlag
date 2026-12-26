@@ -330,18 +330,26 @@ Params `{ "sessionId"?, "subjects"?, "strategy"?, "estimateOptions"?,
 "options"?: ForecastOptions }`. `ForecastOptions`:
 `{horizon?: 1, scenarios?: [{label, probability?, winner, planted?, defused?,
 exploded?, basis?, assumptions?}], defaultWinProbability?,
-defaultObjectiveProbability?, futureStepScenarios?, includeNextBuy?,
-intervalLowQuantile?, intervalHighQuantile?}`. When the current round outcome
-is observed (public `win_team`/round over or ingested outcome), a single
-`observed_outcome` branch is produced; otherwise explicit scenarios or
-transparent default win/loss × objective/elimination/no-plant branches are
-used. `horizon` is supported in `1..=4`: horizon 1 is the next-round forecast;
-horizon `h > 1` recursively propagates through `h - 1` future unobserved round
-outcomes using either per-step `futureStepScenarios` (index 0 supplies step 2,
-etc.) or transparent default speculative branches, preserving exact
-deterministic rules (half/OT resets, loss ladder, rewards, caps) conditioned on
-each path. `horizon > 1` requires `includeNextBuy=true` (next-round purchases
-are needed to propagate later rounds).
+defaultObjectiveProbability?, futureStepScenarios?, futureOutcomeModel?:
+"calibrated"|"speculative", expectedIntervalMode?:
+"quantile_mixture"|"envelope", useForecastIntervalCalibration?: true,
+includeNextBuy?, intervalLowQuantile?, intervalHighQuantile?}`. When the
+current round outcome is observed (public `win_team`/round over or ingested
+outcome), a single `observed_outcome` branch is produced; otherwise explicit
+scenarios or calibrated/default win/loss × objective/elimination branches are
+used. Unobserved future outcomes use explicit `futureStepScenarios` when
+supplied, then explicit `defaultWinProbability`/`defaultObjectiveProbability`,
+then the embedded/overlaid calibrated future-outcome model
+(`future-outcome-2025.12.1`; target win + winner-side objective probability
+from causal public context and estimated target pre-buy/equipment; basis
+`calibrated_prior`), then 0.5/0.3 speculative defaults when disabled or
+unavailable. `horizon` is supported in `1..=4`: horizon 1 is the next-round
+forecast; horizon `h > 1` recursively propagates through `h - 1` future
+unobserved round outcomes (step `h` outcome is round `from_round + h - 1`
+producing target round `from_round + h`), preserving exact deterministic rules
+(half/OT resets, loss ladder, rewards, caps) conditioned on each path.
+`horizon > 1` requires `includeNextBuy=true` (next-round purchases are needed
+to propagate later rounds).
 
 Result: `{sessionId, fromRound, forecasts: [EconomyForecast...], evidence,
 assumptions, unknowns, versions}`. Each `EconomyForecast` has `subject`,
@@ -349,31 +357,46 @@ assumptions, unknowns, versions}`. Each `EconomyForecast` has `subject`,
 `scenario`, `metrics` including `nextRoundPreBuyMoney`/`nextPreBuyMoney`/
 `nextRoundPostBuyMoney`/`nextRoundSpent`/`nextRoundEquipValue`/`roundEndCash`,
 `tags`, optional `players`, provenance/basis/assumptions/unknowns), optional
-`expected` (only when every branch has a probability; mixture point with
-branch-envelope interval), optional `horizonSteps` (per-step
+`expected` (only when every branch has a probability; mixture point with a
+probability-weighted quantile-mixture interval by default, nominal coverage
+from `intervalLowQuantile`/`intervalHighQuantile`; or conservative branch
+envelope in `envelope` mode; quantile intervals apply the versioned
+`forecast-interval-calibration-2025.12.1` conformal fixture by default),
+optional `horizonSteps` (per-step
 `step/targetRound/branches/expected/assumptions/unknowns` slices when
-`horizon > 1`; terminal branches mirror `horizonSteps[horizon-1]`), `evidence`,
-`versions`, `method`, `adaptiveContext`, `assumptions` and `unknowns`.
-Multi-round branch `scenario.probability` is the joint path probability; each
-branch carries explicit `basis` (`deterministic_rules` / `calibrated_prior` /
-`direct_observation` / `speculative`).
+`horizon > 1`; terminal branches mirror `horizonSteps[horizon-1]`), optional
+`outcomeModelVersion` (present when the calibrated future-outcome model
+supplied probabilities), `evidence`, `versions`, `method`, `adaptiveContext`,
+`assumptions` and `unknowns`. Multi-round branch `scenario.probability` is the
+joint path probability; each branch carries explicit `basis`
+(`deterministic_rules` / `calibrated_prior` / `direct_observation` /
+`speculative`).
 
 ### `economy.smooth` (additive post-match, non-causal)
 
 Pure/stateless post-match team-economy smoothing over saved/completed rounds.
 Params `{"rounds": [{round, teamIncome, incomeSigma?, preReset?,
 observedPostBuy?, observationSigma?, spendRatioMean, spendRatioSigma,
-spendSigmaFloor?}...], "config"?: {gridStep?, maxCash?, intervalLowQuantile?,
-intervalHighQuantile?, initialPreMean?, initialPreSigma?}}`. Inputs must be
-strictly increasing rounds; each half/OT segment starts with `preReset` (or the
-first round uses `initialPreMean`). Returns `{postMatch: true, causal: false,
-method, version, rounds: [{round, preBuyMoney, postBuyMoney, spent, endCash
-(point/low/high), teamIncome, hasObservation, postMatch, causal, method,
-version, intervalNominalCoverage, assumptions}]}`. Every output is explicitly
-marked post-match/non-causal; the method is a deterministic team-level grid
-dynamic-programming/forward-backward smoother (`team_grid_map_smoother_v1`)
-using exact income recurrence, caller spend-ratio priors and optional noisy
-post-buy snapshots. It does not mutate live session state.
+spendSigmaFloor?, preBuyPrior?, preBuyPriorSigma?, postBuyPrior?,
+postBuyPriorSigma?}...], "config"?: {gridStep?, maxCash?,
+intervalLowQuantile?, intervalHighQuantile?, initialPreMean?,
+initialPreSigma?, useIntervalCalibration?, intervalCalibration?}}`. Inputs must
+be strictly increasing rounds; each half/OT segment starts with `preReset` (or
+the first round uses `preBuyPrior` or `initialPreMean`). Optional
+`preBuyPrior`/`postBuyPrior` are causal particle/posterior team totals fed as
+Gaussian state priors/pseudo-observations (with positive sigma); outputs
+derive observable `evidenceClass` (`prior_only`/`observed`/`interpolated`) and
+`statePrior` and apply the versioned
+`smoothing-interval-calibration-2025.12.1` conformal fixture by default
+(disable with `useIntervalCalibration:false`). Returns `{postMatch: true,
+causal: false, method, version, rounds: [{round, preBuyMoney, postBuyMoney,
+spent, endCash (point/low/high), teamIncome, hasObservation, postMatch, causal,
+method, version, intervalNominalCoverage, evidenceClass, statePrior,
+assumptions}]}`. Every output is explicitly marked post-match/non-causal; the
+method is a deterministic team-level grid dynamic-programming/forward-backward
+smoother (`team_grid_map_smoother_v1`) using exact income recurrence, caller
+spend-ratio/state priors and optional noisy post-buy snapshots. It does not
+mutate live session state.
 
 ### `economy.observe` (additive slice 5)
 
@@ -1356,7 +1379,9 @@ Schema (all fields optional/defaulted except version guard semantics):
   },
   "notes": ["local calibration note"],
   "enemyBehavior": { "...": "optional EnemyBehaviorCalibration overlay (see fixtures/enemy-economy/behavior-2025.12.json); validated, defaults to embedded calibration" },
-  "adaptivePolicy": { "...": "optional AdaptivePolicy overlay (see fixtures/economy-foundation/adaptive-2025.12.json); validated, defaults to embedded adaptive fixture" }
+  "adaptivePolicy": { "...": "optional AdaptivePolicy overlay (see fixtures/economy-foundation/adaptive-2025.12.json); validated, defaults to embedded adaptive fixture" },
+  "futureOutcomeModel": { "...": "optional FutureOutcomeModel overlay (see fixtures/economy-foundation/future-outcome-2025.12.json); validated, defaults to embedded model" },
+  "forecastIntervalCalibration": { "...": "optional ForecastIntervalCalibration overlay (see fixtures/economy-foundation/forecast-interval-calibration-2025.12.json); validated, defaults to embedded fixture" }
 }
 ```
 
@@ -1556,3 +1581,20 @@ session artifacts.
   `enemyEconomy` preserved; fixture `fixtures/protocol/slice5.jsonl` added
   and validated in `--selftest`/tests. DemoLab mirror/fake-engine follow-up
   pending. Documented in `docs/economy-estimation-foundation.md`.
+
+
+- 2026-12-27: iteration 3 additive estimation/forecast contract notes (no
+  methods/events/features renamed/removed): `ForecastOptions` adds optional
+  `futureOutcomeModel`, `expectedIntervalMode`, `useForecastIntervalCalibration`;
+  `EconomyForecast` adds optional `outcomeModelVersion`; expected intervals
+  default to probability-weighted quantile mixtures with versioned forecast
+  interval conformal calibration (`forecast-interval-calibration-2025.12.1`,
+  hierarchical step/evidence-regime/role/width-bucket/target scales) and a
+  calibrated future-outcome model overlay (`futureOutcomeModel`,
+  `future-outcome-2025.12.1`). `economy.smooth` inputs add optional
+  `preBuyPrior`/`preBuyPriorSigma`/`postBuyPrior`/`postBuyPriorSigma` and
+  config `useIntervalCalibration`/`intervalCalibration`; outputs add
+  `evidenceClass`/`statePrior` and apply the versioned smoothing interval
+  calibration (`smoothing-interval-calibration-2025.12.1`). Particle interval
+  regimes add `killfeed_noisy`, `kda_noisy`, `scoreboard_money_precise`
+  (`interval-conformal-2025.12.2`). Legacy fields/shapes remain valid.

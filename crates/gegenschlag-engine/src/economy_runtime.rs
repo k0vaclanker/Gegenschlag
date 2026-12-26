@@ -469,6 +469,8 @@ fn strategy_context_for(
         ruleset_version: model.rules.ruleset_version.clone(),
         model_source: model.source.clone(),
         overlay,
+        future_outcome_model: model.future_outcome_model.clone(),
+        forecast_interval_calibration: model.forecast_interval_calibration.clone(),
     }
 }
 
@@ -724,6 +726,8 @@ pub fn compute_foundation(
         ruleset_version: model.rules.ruleset_version.clone(),
         model_source: model.source.clone(),
         overlay: overlay_opt,
+        future_outcome_model: model.future_outcome_model.clone(),
+        forecast_interval_calibration: model.forecast_interval_calibration.clone(),
     };
     let registry = StrategyRegistry::builtin();
     let manual_active = !overrides.is_empty();
@@ -817,6 +821,12 @@ pub fn compute_foundation(
             }
         } else {
             // Fallback direct construction if registry somehow lacks forecaster.
+            let outcome_model = model.future_outcome_model.clone().or_else(|| {
+                Some(gegenschlag_core::economy_estimation::FutureOutcomeModel::builtin())
+            });
+            let interval_calibration = model.forecast_interval_calibration.clone().or_else(|| {
+                Some(gegenschlag_core::economy_estimation::ForecastIntervalCalibration::builtin())
+            });
             let forecaster = RuleScenarioForecaster::new(
                 model.rules.clone(),
                 behavior,
@@ -827,7 +837,9 @@ pub fn compute_foundation(
                     ruleset_version: model.rules.ruleset_version.clone(),
                 },
                 strategy_context.overlay.clone(),
-            );
+            )
+            .with_outcome_model(outcome_model)
+            .with_forecast_interval_calibration(interval_calibration);
             if let Ok(response) = forecaster.forecast(&request) {
                 forecasts = response.forecasts;
             }

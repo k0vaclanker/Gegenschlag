@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// Version label for the committed interval-calibration fixture.
-pub const INTERVAL_CALIBRATION_VERSION: &str = "interval-conformal-2025.12.1";
+pub const INTERVAL_CALIBRATION_VERSION: &str = "interval-conformal-2025.12.2";
 
 /// Fixture JSON embedded into the binary (overridable via estimator config or
 /// protocol calibration overlay).
@@ -51,12 +51,18 @@ pub enum IntervalRegime {
     /// Only public GSI / local player context.
     #[default]
     Public,
-    /// Public + killfeed evidence (no scoreboard money/equipment rows).
+    /// Public + precise killfeed evidence (observation confidence >= 0.999).
     Killfeed,
-    /// Public + scoreboard KDA rows (no killfeed/money/equipment rows).
+    /// Public + noisy killfeed evidence (confidence below 0.999, e.g. OCR noise).
+    KillfeedNoisy,
+    /// Public + precise scoreboard KDA rows (no killfeed/money/equipment rows).
     KdaOnly,
-    /// Scoreboard money rows present (optionally with equipment/killfeed/KDA).
+    /// Public + noisy scoreboard KDA rows.
+    KdaNoisy,
+    /// Noisy scoreboard money rows present (optionally with equipment/killfeed/KDA).
     ScoreboardMoney,
+    /// Precise scoreboard money rows present (confidence >= 0.999, e.g. exact rows).
+    ScoreboardMoneyPrecise,
     /// Scoreboard equipment rows present without money rows.
     ScoreboardEquipOnly,
 }
@@ -67,16 +73,29 @@ impl IntervalRegime {
         match self {
             Self::Public => "public",
             Self::Killfeed => "killfeed",
+            Self::KillfeedNoisy => "killfeed_noisy",
             Self::KdaOnly => "kda_only",
+            Self::KdaNoisy => "kda_noisy",
             Self::ScoreboardMoney => "scoreboard_money",
+            Self::ScoreboardMoneyPrecise => "scoreboard_money_precise",
             Self::ScoreboardEquipOnly => "scoreboard_equip_only",
         }
     }
 
     /// Derive the regime from a normalized observation frame.
     pub fn from_frame(frame: &RoundObservationSnapshot) -> Self {
-        if frame.scoreboard.iter().any(|row| row.money.is_some()) {
-            return Self::ScoreboardMoney;
+        let money_rows: Vec<_> = frame
+            .scoreboard
+            .iter()
+            .filter(|row| row.money.is_some())
+            .collect();
+        if !money_rows.is_empty() {
+            let precise = money_rows.iter().all(|row| row.confidence >= 0.999);
+            return if precise {
+                Self::ScoreboardMoneyPrecise
+            } else {
+                Self::ScoreboardMoney
+            };
         }
         if frame
             .scoreboard
@@ -86,16 +105,27 @@ impl IntervalRegime {
             return Self::ScoreboardEquipOnly;
         }
         if !frame.kills.is_empty() {
-            return Self::Killfeed;
+            let precise = frame.kills.iter().all(|kill| kill.confidence >= 0.999);
+            return if precise {
+                Self::Killfeed
+            } else {
+                Self::KillfeedNoisy
+            };
         }
-        if frame.scoreboard.iter().any(|row| {
-            row.kills.is_some()
-                || row.deaths.is_some()
-                || row.assists.is_some()
-                || row.headshots.is_some()
-                || row.damage.is_some()
-        }) {
-            return Self::KdaOnly;
+        let kda_rows: Vec<_> = frame
+            .scoreboard
+            .iter()
+            .filter(|row| {
+                row.kills.is_some()
+                    || row.deaths.is_some()
+                    || row.assists.is_some()
+                    || row.headshots.is_some()
+                    || row.damage.is_some()
+            })
+            .collect();
+        if !kda_rows.is_empty() {
+            let noisy = kda_rows.iter().any(|row| row.confidence < 0.999);
+            return if noisy { Self::KdaNoisy } else { Self::KdaOnly };
         }
         Self::Public
     }
@@ -103,12 +133,20 @@ impl IntervalRegime {
     /// Derive the regime from legacy enemy-economy freeze observations plus
     /// accumulated evidence sources.
     pub fn from_enemy_observation(freeze: &FreezeObservation, evidence_sources: &[String]) -> Self {
-        if freeze
+        let money_rows: Vec<_> = freeze
             .scoreboard_money
             .iter()
-            .any(|row| row.money.is_some())
-        {
-            return Self::ScoreboardMoney;
+            .filter(|row| row.money.is_some())
+            .collect();
+        if !money_rows.is_empty() {
+            let precise = money_rows
+                .iter()
+                .all(|row| row.confidence.unwrap_or(0.85) >= 0.999);
+            return if precise {
+                Self::ScoreboardMoneyPrecise
+            } else {
+                Self::ScoreboardMoney
+            };
         }
         if freeze
             .scoreboard_money
@@ -121,7 +159,11 @@ impl IntervalRegime {
             return Self::Killfeed;
         }
         if !freeze.scoreboard_kda.is_empty() {
-            return Self::KdaOnly;
+            let noisy = freeze
+                .scoreboard_kda
+                .iter()
+                .any(|row| row.confidence.unwrap_or(0.85) < 0.999);
+            return if noisy { Self::KdaNoisy } else { Self::KdaOnly };
         }
         Self::Public
     }
@@ -452,15 +494,26 @@ mod tests {
         use crate::economy_estimation::observations::{KillObservation, ScoreboardRowObservation};
         let mut frame = RoundObservationSnapshot::default();
         assert_eq!(IntervalRegime::from_frame(&frame), IntervalRegime::Public);
-        frame.kills.push(KillObservation::default());
+        frame.kills.push(KillObservation {
+            confidence: 1.0,
+            ..Default::default()
+        });
         assert_eq!(IntervalRegime::from_frame(&frame), IntervalRegime::Killfeed);
+        frame.kills[0].confidence = 0.85;
+        assert_eq!(
+            IntervalRegime::from_frame(&frame),
+            IntervalRegime::KillfeedNoisy
+        );
+        frame.kills[0].confidence = 1.0;
         frame.scoreboard.push(ScoreboardRowObservation {
             kills: Some(3),
+            confidence: 1.0,
             ..Default::default()
         });
         assert_eq!(IntervalRegime::from_frame(&frame), IntervalRegime::Killfeed);
         frame.scoreboard.push(ScoreboardRowObservation {
             equipment_value: Some(1200),
+            confidence: 1.0,
             ..Default::default()
         });
         assert_eq!(
@@ -469,20 +522,32 @@ mod tests {
         );
         frame.scoreboard.push(ScoreboardRowObservation {
             money: Some(500),
+            confidence: 0.9,
             ..Default::default()
         });
         assert_eq!(
             IntervalRegime::from_frame(&frame),
             IntervalRegime::ScoreboardMoney
         );
+        frame.scoreboard[2].confidence = 1.0;
+        assert_eq!(
+            IntervalRegime::from_frame(&frame),
+            IntervalRegime::ScoreboardMoneyPrecise
+        );
         let mut kda_only = RoundObservationSnapshot::default();
         kda_only.scoreboard.push(ScoreboardRowObservation {
             deaths: Some(2),
+            confidence: 1.0,
             ..Default::default()
         });
         assert_eq!(
             IntervalRegime::from_frame(&kda_only),
             IntervalRegime::KdaOnly
+        );
+        kda_only.scoreboard[0].confidence = 0.85;
+        assert_eq!(
+            IntervalRegime::from_frame(&kda_only),
+            IntervalRegime::KdaNoisy
         );
     }
 
