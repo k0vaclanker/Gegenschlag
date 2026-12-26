@@ -129,16 +129,24 @@ Pure segmentation/entity/evidence/identity/timing/icon contracts live in
 without models. The workspace CLI `gegenschlag-vision` consumes external probe
 OCR JSON and emits structured killfeed/scoreboard extraction with warnings,
 identity resolution, observations and ROI scaling. Local validation against the
-8 captured killfeed frames and 2 scoreboard screenshots (plus upscaled geometry
-variants) is documented with metrics/failure modes in
+8 captured killfeed frames, 2 scoreboard screenshots, synthetic resolution/
+layout/equipment fixtures (plus upscaled geometry variants) is documented with
+metrics/failure modes in
 [`docs/vision-extraction-validation.md`](docs/vision-extraction-validation.md);
-scripts are `scripts/ocr/vision-validation.py` and
-`scripts/vision/probe-weapon-icons.py` (weapon icon extraction is blocked by the
-missing `csgo/pak01_dir.vpk` index locally; synthetic placeholder manifest
-fixtures + pure scorer/seam are in place). Model-dependent runs stay local
-under gitignored `eval/vision/`; no OCR models/capture deps were added to the
-default engine binary, and the reserved `vision.observation` protocol remains
-additive/stub-only.
+scripts are `scripts/ocr/vision-validation.py`,
+`scripts/ocr/compare-ocr-tiers.py` (small vs medium:
+`fixtures/vision/validation/tier-comparison.json`; medium costs ~4.4× disk,
+~2.7× RSS and ~5–9× latency without fixing known failures, so small remains
+the default) and `scripts/vision/probe-weapon-icons.py` (weapon icon extraction
+is blocked by the missing `csgo/pak01_dir.vpk` index locally; synthetic
+placeholder manifest fixtures + pure scorer/seam are in place). The CLI also
+has a pure headless `bridge` command wrapping extraction output into a
+validated `ObservationBatch` / `economy.observe`-compatible `visionBatches`
+payload (`fixtures/vision/bridge/`, tested through core adaptation and engine
+`economy.observe`; no runtime capture/OCR/UI ingestion is wired).
+Model-dependent runs stay local under gitignored `eval/vision/`; no OCR
+models/capture deps were added to the default engine binary, and the reserved
+`vision.observation` protocol remains additive/stub-only.
 
 ## OBS capture validation
 

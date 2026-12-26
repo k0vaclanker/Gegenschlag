@@ -1,0 +1,2220 @@
+{
+  "description": "Local PP-OCRv6 small vs medium comparison on committed OCR/vision fixtures. Upscaled variants resize the same 1366x768 fixtures; they are not real 1080p/1440p captures. Timings/RSS are machine-specific/noisy; raw probe JSON stays under gitignored eval/.",
+  "environment": {
+    "cpuModel": "Intel(R) Core(TM) i5-3337U CPU @ 1.80GHz",
+    "logicalCpus": 4,
+    "memTotalKiB": 5870888,
+    "platform": "linux"
+  },
+  "extractionValidation": {
+    "medium": {
+      "base_1366x768": {
+        "killfeed": {
+          "actualRows": 23,
+          "assistsLooseText": 19,
+          "assistsStrict": 22,
+          "expectedRows": 23,
+          "failures": [
+            "s1_19 row 1: expected K=76561198000000001 A=['76561198000000003'] V=76561198000000009 got K=76561198000000003 A=[] V=aobpeok Shten1k"
+          ],
+          "frames": 8,
+          "killerLooseText": 19,
+          "killerStrict": 22,
+          "rowCountExactFrames": 8,
+          "strictRows": 22,
+          "victimLooseText": 17,
+          "victimStrict": 22
+        },
+        "ocrPerformance": {
+          "killfeed": {
+            "cases": 8,
+            "maxColdMs": 17126.4,
+            "maxCpuUserS": 25.86,
+            "maxPeakRssKb": 472568,
+            "maxThreadsObserved": 8,
+            "meanColdMs": 9349.2,
+            "meanCpuUserS": 15.984,
+            "meanLoadMs": 267.2,
+            "meanTotalElapsedMs": 9616.4
+          },
+          "scoreboard": {
+            "cases": 2,
+            "maxColdMs": 43713.7,
+            "maxCpuUserS": 73.54,
+            "maxPeakRssKb": 437136,
+            "maxThreadsObserved": 8,
+            "meanColdMs": 42436.0,
+            "meanCpuUserS": 72.31,
+            "meanLoadMs": 337.4,
+            "meanTotalElapsedMs": 42773.4
+          }
+        },
+        "scoreboard": {
+          "checks": 18,
+          "failures": [
+            "scoreboard_8-6_team_magnojezzz_dust2 team_-R3ZLOO row 0 [nespal5let] -R3ZLOO assists: expected 4 got None",
+            "scoreboard_8-6_team_magnojezzz_dust2 team_-R3ZLOO row 2 n1neteenn hsPercent: expected 70.0 got 76.0"
+          ],
+          "fields": {
+            "assists": {
+              "ok": 19,
+              "total": 20
+            },
+            "damage": {
+              "ok": 20,
+              "total": 20
+            },
+            "deaths": {
+              "ok": 20,
+              "total": 20
+            },
+            "halfWins": {
+              "ok": 2,
+              "total": 2
+            },
+            "hsPercent": {
+              "ok": 19,
+              "total": 20
+            },
+            "kills": {
+              "ok": 20,
+              "total": 20
+            },
+            "lossBonus": {
+              "ok": 2,
+              "total": 2
+            },
+            "map": {
+              "ok": 2,
+              "total": 2
+            },
+            "mode": {
+              "ok": 2,
+              "total": 2
+            },
+            "money": {
+              "ok": 20,
+              "total": 20
+            },
+            "rosterNameIdentity": {
+              "ok": 20,
+              "total": 20
+            },
+            "rosterNameLoose": {
+              "ok": 14,
+              "total": 20
+            },
+            "rowOrder": {
+              "ok": 2,
+              "total": 2
+            },
+            "teamAlive": {
+              "ok": 4,
+              "total": 4
+            },
+            "teamName": {
+              "ok": 4,
+              "total": 4
+            },
+            "teamScore": {
+              "ok": 4,
+              "total": 4
+            },
+            "teamSide": {
+              "ok": 4,
+              "total": 4
+            },
+            "timer": {
+              "ok": 2,
+              "total": 2
+            }
+          }
+        },
+        "targetSize": [
+          1366,
+          768
+        ]
+      },
+      "upscaled_1920x1080": {
+        "killfeed": {
+          "actualRows": 23,
+          "assistsLooseText": 20,
+          "assistsStrict": 22,
+          "expectedRows": 23,
+          "failures": [
+            "s1_19 row 1: expected K=76561198000000001 A=['76561198000000003'] V=76561198000000009 got K=76561198000000003 A=[] V=Lopeok Shten1k"
+          ],
+          "frames": 8,
+          "killerLooseText": 16,
+          "killerStrict": 22,
+          "rowCountExactFrames": 8,
+          "strictRows": 22,
+          "victimLooseText": 18,
+          "victimStrict": 22
+        },
+        "ocrPerformance": {
+          "killfeed": {
+            "cases": 8,
+            "maxColdMs": 16566.3,
+            "maxCpuUserS": 27.81,
+            "maxPeakRssKb": 506844,
+            "maxThreadsObserved": 8,
+            "meanColdMs": 12405.9,
+            "meanCpuUserS": 18.63,
+            "meanLoadMs": 379.7,
+            "meanTotalElapsedMs": 12785.6
+          },
+          "scoreboard": {
+            "cases": 2,
+            "maxColdMs": 104357.8,
+            "maxCpuUserS": 105.21,
+            "maxPeakRssKb": 525776,
+            "maxThreadsObserved": 8,
+            "meanColdMs": 69470.9,
+            "meanCpuUserS": 83.0,
+            "meanLoadMs": 383.3,
+            "meanTotalElapsedMs": 69854.4
+          }
+        },
+        "scoreboard": {
+          "checks": 18,
+          "failures": [
+            "scoreboard_8-6_team_magnojezzz_dust2 halfWins: expected {'labels': ['1st', '2nd'], 'top': [7, 1], 'bottom': [5, 1]} got {'bottom': [5, 1], 'labels': ['1st', '2nd'], 'top': [1, 1]}",
+            "scoreboard_8-6_team_magnojezzz_dust2 team 0 score: expected 8 got 2",
+            "scoreboard_8-6_team_magnojezzz_dust2 team_-R3ZLOO row 2 n1neteenn hsPercent: expected 70.0 got 76.0"
+          ],
+          "fields": {
+            "assists": {
+              "ok": 20,
+              "total": 20
+            },
+            "damage": {
+              "ok": 20,
+              "total": 20
+            },
+            "deaths": {
+              "ok": 20,
+              "total": 20
+            },
+            "halfWins": {
+              "ok": 1,
+              "total": 2
+            },
+            "hsPercent": {
+              "ok": 19,
+              "total": 20
+            },
+            "kills": {
+              "ok": 20,
+              "total": 20
+            },
+            "lossBonus": {
+              "ok": 2,
+              "total": 2
+            },
+            "map": {
+              "ok": 2,
+              "total": 2
+            },
+            "mode": {
+              "ok": 2,
+              "total": 2
+            },
+            "money": {
+              "ok": 20,
+              "total": 20
+            },
+            "rosterNameIdentity": {
+              "ok": 20,
+              "total": 20
+            },
+            "rosterNameLoose": {
+              "ok": 15,
+              "total": 20
+            },
+            "rowOrder": {
+              "ok": 2,
+              "total": 2
+            },
+            "teamAlive": {
+              "ok": 4,
+              "total": 4
+            },
+            "teamName": {
+              "ok": 4,
+              "total": 4
+            },
+            "teamScore": {
+              "ok": 3,
+              "total": 4
+            },
+            "teamSide": {
+              "ok": 4,
+              "total": 4
+            },
+            "timer": {
+              "ok": 2,
+              "total": 2
+            }
+          }
+        },
+        "targetSize": [
+          1920,
+          1080
+        ]
+      },
+      "upscaled_2560x1440": {
+        "killfeed": {
+          "actualRows": 24,
+          "assistsLooseText": 18,
+          "assistsStrict": 21,
+          "expectedRows": 23,
+          "failures": [
+            "s1_19 row 1: expected K=76561198000000001 A=['76561198000000003'] V=76561198000000009 got K=76561198000000003 A=[] V=Laobpeiok Shten1k",
+            "s2_17 row 1: expected K=76561198000000002 A=[] V=76561198000000006 got K=None A=[] V=None",
+            "s2_17 row 2: expected K=76561198000000009 A=['76561198000000006'] V=76561198000000002 got K=76561198000000002 A=[] V=76561198000000006",
+            "s2_17 row 3: extra actual row"
+          ],
+          "frames": 8,
+          "killerLooseText": 16,
+          "killerStrict": 20,
+          "rowCountExactFrames": 7,
+          "strictRows": 20,
+          "victimLooseText": 19,
+          "victimStrict": 20
+        },
+        "ocrPerformance": {
+          "killfeed": {
+            "cases": 8,
+            "maxColdMs": 12133.5,
+            "maxCpuUserS": 20.32,
+            "maxPeakRssKb": 445924,
+            "maxThreadsObserved": 8,
+            "meanColdMs": 8932.5,
+            "meanCpuUserS": 16.152,
+            "meanLoadMs": 254.6,
+            "meanTotalElapsedMs": 9187.1
+          },
+          "scoreboard": {
+            "cases": 2,
+            "maxColdMs": 37468.0,
+            "maxCpuUserS": 69.17,
+            "maxPeakRssKb": 526452,
+            "maxThreadsObserved": 8,
+            "meanColdMs": 32863.6,
+            "meanCpuUserS": 60.84,
+            "meanLoadMs": 242.9,
+            "meanTotalElapsedMs": 33106.6
+          }
+        },
+        "scoreboard": {
+          "checks": 18,
+          "failures": [
+            "scoreboard_8-6_team_magnojezzz_dust2 team_Magnojezzz row 0 identity: expected [..\u2665] donk666 got 2|donk666 / None",
+            "scoreboard_8-6_team_magnojezzz_dust2 team_-R3ZLOO row 2 n1neteenn hsPercent: expected 70.0 got 76.0"
+          ],
+          "fields": {
+            "assists": {
+              "ok": 20,
+              "total": 20
+            },
+            "damage": {
+              "ok": 20,
+              "total": 20
+            },
+            "deaths": {
+              "ok": 20,
+              "total": 20
+            },
+            "halfWins": {
+              "ok": 2,
+              "total": 2
+            },
+            "hsPercent": {
+              "ok": 19,
+              "total": 20
+            },
+            "kills": {
+              "ok": 20,
+              "total": 20
+            },
+            "lossBonus": {
+              "ok": 2,
+              "total": 2
+            },
+            "map": {
+              "ok": 2,
+              "total": 2
+            },
+            "mode": {
+              "ok": 2,
+              "total": 2
+            },
+            "money": {
+              "ok": 20,
+              "total": 20
+            },
+            "rosterNameIdentity": {
+              "ok": 19,
+              "total": 20
+            },
+            "rosterNameLoose": {
+              "ok": 13,
+              "total": 20
+            },
+            "rowOrder": {
+              "ok": 2,
+              "total": 2
+            },
+            "teamAlive": {
+              "ok": 4,
+              "total": 4
+            },
+            "teamName": {
+              "ok": 4,
+              "total": 4
+            },
+            "teamScore": {
+              "ok": 4,
+              "total": 4
+            },
+            "teamSide": {
+              "ok": 4,
+              "total": 4
+            },
+            "timer": {
+              "ok": 2,
+              "total": 2
+            }
+          }
+        },
+        "targetSize": [
+          2560,
+          1440
+        ]
+      }
+    },
+    "small": {
+      "base_1366x768": {
+        "killfeed": {
+          "actualRows": 23,
+          "assistsLooseText": 20,
+          "assistsStrict": 22,
+          "expectedRows": 23,
+          "failures": [
+            "s1_19 row 1: expected K=76561198000000001 A=['76561198000000003'] V=76561198000000009 got K=76561198000000003 A=[] V=76561198000000009",
+            "s2_15 row 0: expected K=76561198000000006 A=['76561198000000008'] V=76561198000000001 got K=76561198000000006 A=['76561198000000008'] V=None"
+          ],
+          "frames": 8,
+          "killerLooseText": 18,
+          "killerStrict": 22,
+          "rowCountExactFrames": 8,
+          "strictRows": 21,
+          "victimLooseText": 21,
+          "victimStrict": 22
+        },
+        "ocrPerformance": {
+          "killfeed": {
+            "cases": 8,
+            "maxColdMs": 2275.9,
+            "maxCpuUserS": 4.13,
+            "maxPeakRssKb": 180140,
+            "maxThreadsObserved": 8,
+            "meanColdMs": 1501.8,
+            "meanCpuUserS": 2.658,
+            "meanLoadMs": 58.2,
+            "meanTotalElapsedMs": 1560.0
+          },
+          "scoreboard": {
+            "cases": 2,
+            "maxColdMs": 6987.8,
+            "maxCpuUserS": 12.39,
+            "maxPeakRssKb": 191380,
+            "maxThreadsObserved": 8,
+            "meanColdMs": 6628.6,
+            "meanCpuUserS": 11.9,
+            "meanLoadMs": 52.2,
+            "meanTotalElapsedMs": 6680.7
+          }
+        },
+        "scoreboard": {
+          "checks": 18,
+          "failures": [
+            "scoreboard_8-6_team_magnojezzz_dust2 team_-R3ZLOO row 2 n1neteenn hsPercent: expected 70.0 got 78.0"
+          ],
+          "fields": {
+            "assists": {
+              "ok": 20,
+              "total": 20
+            },
+            "damage": {
+              "ok": 20,
+              "total": 20
+            },
+            "deaths": {
+              "ok": 20,
+              "total": 20
+            },
+            "halfWins": {
+              "ok": 2,
+              "total": 2
+            },
+            "hsPercent": {
+              "ok": 19,
+              "total": 20
+            },
+            "kills": {
+              "ok": 20,
+              "total": 20
+            },
+            "lossBonus": {
+              "ok": 2,
+              "total": 2
+            },
+            "map": {
+              "ok": 2,
+              "total": 2
+            },
+            "mode": {
+              "ok": 2,
+              "total": 2
+            },
+            "money": {
+              "ok": 20,
+              "total": 20
+            },
+            "rosterNameIdentity": {
+              "ok": 20,
+              "total": 20
+            },
+            "rosterNameLoose": {
+              "ok": 18,
+              "total": 20
+            },
+            "rowOrder": {
+              "ok": 2,
+              "total": 2
+            },
+            "teamAlive": {
+              "ok": 4,
+              "total": 4
+            },
+            "teamName": {
+              "ok": 4,
+              "total": 4
+            },
+            "teamScore": {
+              "ok": 4,
+              "total": 4
+            },
+            "teamSide": {
+              "ok": 4,
+              "total": 4
+            },
+            "timer": {
+              "ok": 2,
+              "total": 2
+            }
+          }
+        },
+        "targetSize": [
+          1366,
+          768
+        ]
+      },
+      "upscaled_1920x1080": {
+        "killfeed": {
+          "actualRows": 23,
+          "assistsLooseText": 20,
+          "assistsStrict": 22,
+          "expectedRows": 23,
+          "failures": [
+            "s1_19 row 1: expected K=76561198000000001 A=['76561198000000003'] V=76561198000000009 got K=me roll KEx3rcice A=[] V=76561198000000009"
+          ],
+          "frames": 8,
+          "killerLooseText": 21,
+          "killerStrict": 22,
+          "rowCountExactFrames": 8,
+          "strictRows": 22,
+          "victimLooseText": 22,
+          "victimStrict": 23
+        },
+        "ocrPerformance": {
+          "killfeed": {
+            "cases": 8,
+            "maxColdMs": 2596.2,
+            "maxCpuUserS": 4.87,
+            "maxPeakRssKb": 157592,
+            "maxThreadsObserved": 8,
+            "meanColdMs": 1832.1,
+            "meanCpuUserS": 3.356,
+            "meanLoadMs": 61.0,
+            "meanTotalElapsedMs": 1893.1
+          },
+          "scoreboard": {
+            "cases": 2,
+            "maxColdMs": 9035.6,
+            "maxCpuUserS": 16.81,
+            "maxPeakRssKb": 161840,
+            "maxThreadsObserved": 8,
+            "meanColdMs": 8569.5,
+            "meanCpuUserS": 15.81,
+            "meanLoadMs": 53.1,
+            "meanTotalElapsedMs": 8622.7
+          }
+        },
+        "scoreboard": {
+          "checks": 18,
+          "failures": [
+            "scoreboard_8-6_team_magnojezzz_dust2 halfWins: expected {'labels': ['1st', '2nd'], 'top': [7, 1], 'bottom': [5, 1]} got {'bottom': [5, 1], 'labels': ['1st', '2nd'], 'top': [7, None]}",
+            "scoreboard_8-6_team_magnojezzz_dust2 team_Magnojezzz row 4 [PL] ant3k-- damage: expected 563 got 568",
+            "scoreboard_8-6_team_magnojezzz_dust2 team_-R3ZLOO row 2 n1neteenn hsPercent: expected 70.0 got None"
+          ],
+          "fields": {
+            "assists": {
+              "ok": 20,
+              "total": 20
+            },
+            "damage": {
+              "ok": 19,
+              "total": 20
+            },
+            "deaths": {
+              "ok": 20,
+              "total": 20
+            },
+            "halfWins": {
+              "ok": 1,
+              "total": 2
+            },
+            "hsPercent": {
+              "ok": 19,
+              "total": 20
+            },
+            "kills": {
+              "ok": 20,
+              "total": 20
+            },
+            "lossBonus": {
+              "ok": 2,
+              "total": 2
+            },
+            "map": {
+              "ok": 2,
+              "total": 2
+            },
+            "mode": {
+              "ok": 2,
+              "total": 2
+            },
+            "money": {
+              "ok": 20,
+              "total": 20
+            },
+            "rosterNameIdentity": {
+              "ok": 20,
+              "total": 20
+            },
+            "rosterNameLoose": {
+              "ok": 14,
+              "total": 20
+            },
+            "rowOrder": {
+              "ok": 2,
+              "total": 2
+            },
+            "teamAlive": {
+              "ok": 4,
+              "total": 4
+            },
+            "teamName": {
+              "ok": 4,
+              "total": 4
+            },
+            "teamScore": {
+              "ok": 4,
+              "total": 4
+            },
+            "teamSide": {
+              "ok": 4,
+              "total": 4
+            },
+            "timer": {
+              "ok": 2,
+              "total": 2
+            }
+          }
+        },
+        "targetSize": [
+          1920,
+          1080
+        ]
+      },
+      "upscaled_2560x1440": {
+        "killfeed": {
+          "actualRows": 23,
+          "assistsLooseText": 20,
+          "assistsStrict": 22,
+          "expectedRows": 23,
+          "failures": [
+            "s1_19 row 1: expected K=76561198000000001 A=['76561198000000003'] V=76561198000000009 got K=mo XEx3rcice A=[] V=76561198000000009"
+          ],
+          "frames": 8,
+          "killerLooseText": 19,
+          "killerStrict": 22,
+          "rowCountExactFrames": 8,
+          "strictRows": 22,
+          "victimLooseText": 23,
+          "victimStrict": 23
+        },
+        "ocrPerformance": {
+          "killfeed": {
+            "cases": 8,
+            "maxColdMs": 3427.1,
+            "maxCpuUserS": 6.3,
+            "maxPeakRssKb": 183700,
+            "maxThreadsObserved": 8,
+            "meanColdMs": 2386.6,
+            "meanCpuUserS": 4.421,
+            "meanLoadMs": 60.1,
+            "meanTotalElapsedMs": 2446.6
+          },
+          "scoreboard": {
+            "cases": 2,
+            "maxColdMs": 9342.0,
+            "maxCpuUserS": 17.89,
+            "maxPeakRssKb": 168944,
+            "maxThreadsObserved": 8,
+            "meanColdMs": 8854.0,
+            "meanCpuUserS": 16.775,
+            "meanLoadMs": 52.0,
+            "meanTotalElapsedMs": 8906.0
+          }
+        },
+        "scoreboard": {
+          "checks": 18,
+          "failures": [
+            "scoreboard_8-6_team_magnojezzz_dust2 halfWins: expected {'labels': ['1st', '2nd'], 'top': [7, 1], 'bottom': [5, 1]} got {'bottom': [5, 1], 'labels': ['1st', '2nd'], 'top': [7, None]}",
+            "scoreboard_8-6_team_magnojezzz_dust2 team_-R3ZLOO row 2 n1neteenn hsPercent: expected 70.0 got None"
+          ],
+          "fields": {
+            "assists": {
+              "ok": 20,
+              "total": 20
+            },
+            "damage": {
+              "ok": 20,
+              "total": 20
+            },
+            "deaths": {
+              "ok": 20,
+              "total": 20
+            },
+            "halfWins": {
+              "ok": 1,
+              "total": 2
+            },
+            "hsPercent": {
+              "ok": 19,
+              "total": 20
+            },
+            "kills": {
+              "ok": 20,
+              "total": 20
+            },
+            "lossBonus": {
+              "ok": 2,
+              "total": 2
+            },
+            "map": {
+              "ok": 2,
+              "total": 2
+            },
+            "mode": {
+              "ok": 2,
+              "total": 2
+            },
+            "money": {
+              "ok": 20,
+              "total": 20
+            },
+            "rosterNameIdentity": {
+              "ok": 20,
+              "total": 20
+            },
+            "rosterNameLoose": {
+              "ok": 15,
+              "total": 20
+            },
+            "rowOrder": {
+              "ok": 2,
+              "total": 2
+            },
+            "teamAlive": {
+              "ok": 4,
+              "total": 4
+            },
+            "teamName": {
+              "ok": 4,
+              "total": 4
+            },
+            "teamScore": {
+              "ok": 4,
+              "total": 4
+            },
+            "teamSide": {
+              "ok": 4,
+              "total": 4
+            },
+            "timer": {
+              "ok": 2,
+              "total": 2
+            }
+          }
+        },
+        "targetSize": [
+          2560,
+          1440
+        ]
+      }
+    }
+  },
+  "minConfidence": 0.15,
+  "models": {
+    "medium": {
+      "charsetBytes": 74947,
+      "detBytes": 31078716,
+      "license": "Apache-2.0",
+      "recBytes": 38382108,
+      "totalBytes": 69535771,
+      "totalMiB": 66.31
+    },
+    "small": {
+      "charsetBytes": 74947,
+      "detBytes": 4965224,
+      "license": "Apache-2.0",
+      "recBytes": 10646760,
+      "totalBytes": 15686931,
+      "totalMiB": 14.96
+    }
+  },
+  "referenceScreenshots": {
+    "1080p-2kills-cs2-screen.jpg": {
+      "anchors": [
+        "$150",
+        "1:42",
+        "Lower Tunnel",
+        "Butterfly Knife"
+      ],
+      "smallVsMedium": {
+        "onlyMedium": [
+          "$450",
+          "$o",
+          "(buti) Magnojezzz",
+          "0",
+          "7",
+          "Doppler",
+          "[0 80] warbringer",
+          "donk6o5",
+          "jipanp\u00e9",
+          "\u2192 [] letmecrys",
+          "\u4e00\u65e9\u6210&\u5929\u4e0b\u77e5",
+          "\u5341\u5e74\u5bd2\u7a97\u65e0\u4eba\u95ee\uff0c\u4e00\u4e3e\u6210\u540d\u5929\u4e0b",
+          "\u738b\u4eba\u95f4\uff0c"
+        ],
+        "onlySmall": [
+          "09",
+          "100",
+          "4",
+          "450",
+          "5",
+          "8",
+          "G)",
+          "[B] warbringer",
+          "donk665",
+          "ecry9",
+          "s",
+          "sa",
+          "\u201c\u5341\u5e74\u5bd2\u7a97\u65e0\u4eba\u95ee\uff0c",
+          "\u4e00\u4e3e\u6210\u540d\u5929\u4e0b",
+          "\u5341\u5e74\u5ba3\u4eba\u95f4\uff0c",
+          "\u6210\u5929\u4e0b\u77e5",
+          "\u7532"
+        ],
+        "resultCountDelta": -6
+      },
+      "tiers": {
+        "medium": {
+          "anchorsFound": [
+            "$150",
+            "1:42",
+            "Lower Tunnel",
+            "Butterfly Knife"
+          ],
+          "anchorsMissing": [],
+          "coldMs": 23850.0,
+          "cpuSysS": 1.39,
+          "cpuUserS": 45.69,
+          "loadMs": 209.1,
+          "meanConfidence": 0.929,
+          "peakRssKb": 495164,
+          "resultCount": 31,
+          "sampleTexts": [
+            "7",
+            "$150",
+            "1:42",
+            "$450",
+            "$150",
+            "100",
+            "$150",
+            "$150",
+            "$150",
+            "100"
+          ],
+          "texts": [
+            "$150",
+            "$150",
+            "$150",
+            "$150",
+            "$150",
+            "$150",
+            "$150",
+            "$150",
+            "$450",
+            "$450",
+            "$o",
+            "(buti) Magnojezzz",
+            "0",
+            "100",
+            "100",
+            "100",
+            "100",
+            "1:42",
+            "7",
+            "732-06/07",
+            "Doppler",
+            "Lower Tunnel",
+            "[0 80] warbringer",
+            "donk6o5",
+            "jipanp\u00e9",
+            "t3zisswes",
+            "\u2192 [] letmecrys",
+            "\u2605 Butterfly Knife",
+            "\u4e00\u65e9\u6210&\u5929\u4e0b\u77e5",
+            "\u5341\u5e74\u5bd2\u7a97\u65e0\u4eba\u95ee\uff0c\u4e00\u4e3e\u6210\u540d\u5929\u4e0b",
+            "\u738b\u4eba\u95f4\uff0c"
+          ],
+          "threadsObserved": 8,
+          "totalElapsedMs": 24059.1,
+          "warmMaxMs": 23850.0,
+          "warmMedianMs": 23850.0,
+          "warmMinMs": 23850.0
+        },
+        "small": {
+          "anchorsFound": [
+            "$150",
+            "1:42",
+            "Lower Tunnel",
+            "Butterfly Knife"
+          ],
+          "anchorsMissing": [],
+          "coldMs": 4539.4,
+          "cpuSysS": 0.67,
+          "cpuUserS": 8.22,
+          "loadMs": 82.7,
+          "meanConfidence": 0.934,
+          "peakRssKb": 178084,
+          "resultCount": 37,
+          "sampleTexts": [
+            "5",
+            "1:42",
+            "450",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "$150",
+            "$150"
+          ],
+          "texts": [
+            "$150",
+            "$150",
+            "$150",
+            "$150",
+            "$150",
+            "$150",
+            "$150",
+            "$150",
+            "$450",
+            "09",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "1:42",
+            "4",
+            "450",
+            "5",
+            "732-06/07",
+            "8",
+            "G)",
+            "Lower Tunnel",
+            "[B] warbringer",
+            "donk665",
+            "ecry9",
+            "s",
+            "sa",
+            "t3zisswes",
+            "\u201c\u5341\u5e74\u5bd2\u7a97\u65e0\u4eba\u95ee\uff0c",
+            "\u2605 Butterfly Knife",
+            "\u4e00\u4e3e\u6210\u540d\u5929\u4e0b",
+            "\u5341\u5e74\u5ba3\u4eba\u95f4\uff0c",
+            "\u6210\u5929\u4e0b\u77e5",
+            "\u7532"
+          ],
+          "threadsObserved": 8,
+          "totalElapsedMs": 4622.1,
+          "warmMaxMs": 4539.4,
+          "warmMedianMs": 4539.4,
+          "warmMinMs": 4539.4
+        }
+      }
+    },
+    "3kills-1080p-screen.jpg": {
+      "anchors": [
+        "$550",
+        "Bombsite B",
+        "M4A1-S"
+      ],
+      "smallVsMedium": {
+        "onlyMedium": [
+          "$450",
+          "(0 80) warbringar",
+          "000",
+          "A0",
+          "[eo sachu] vinther",
+          "[rtpak] stormy",
+          "[\u2661]donk6",
+          "ameto the Jungle",
+          "donki",
+          "pae Co)t",
+          "t3zisswes",
+          "vinther"
+        ],
+        "onlySmall": [
+          "",
+          "100",
+          "31",
+          "450",
+          "donk656"
+        ],
+        "resultCountDelta": 7
+      },
+      "tiers": {
+        "medium": {
+          "anchorsFound": [
+            "$550",
+            "Bombsite B",
+            "M4A1-S"
+          ],
+          "anchorsMissing": [],
+          "coldMs": 23250.6,
+          "cpuSysS": 3.9,
+          "cpuUserS": 37.93,
+          "loadMs": 260.4,
+          "meanConfidence": 0.918,
+          "peakRssKb": 486452,
+          "resultCount": 25,
+          "sampleTexts": [
+            "$2950",
+            "$550",
+            "100",
+            "$150",
+            "$950",
+            "$1000",
+            "$300",
+            "$550",
+            "$2200",
+            "$450"
+          ],
+          "texts": [
+            "$1000",
+            "$150",
+            "$2200",
+            "$2200",
+            "$2950",
+            "$300",
+            "$450",
+            "$550",
+            "$550",
+            "$600",
+            "$950",
+            "(0 80) warbringar",
+            "000",
+            "100",
+            "A0",
+            "Bombsite B",
+            "Souvenir M4A1-S",
+            "[eo sachu] vinther",
+            "[rtpak] stormy",
+            "[\u2661]donk6",
+            "ameto the Jungle",
+            "donki",
+            "pae Co)t",
+            "t3zisswes",
+            "vinther"
+          ],
+          "threadsObserved": 8,
+          "totalElapsedMs": 23511.0,
+          "warmMaxMs": 23250.6,
+          "warmMedianMs": 23250.6,
+          "warmMinMs": 23250.6
+        },
+        "small": {
+          "anchorsFound": [
+            "$550",
+            "Bombsite B",
+            "M4A1-S"
+          ],
+          "anchorsMissing": [],
+          "coldMs": 2965.3,
+          "cpuSysS": 0.28,
+          "cpuUserS": 5.53,
+          "loadMs": 69.7,
+          "meanConfidence": 0.983,
+          "peakRssKb": 177768,
+          "resultCount": 18,
+          "sampleTexts": [
+            "100",
+            "100",
+            "$550",
+            "31",
+            "$2200",
+            "Bombsite B",
+            "$150",
+            "$2950",
+            "$300",
+            "$950"
+          ],
+          "texts": [
+            "",
+            "$1000",
+            "$150",
+            "$2200",
+            "$2200",
+            "$2950",
+            "$300",
+            "$550",
+            "$550",
+            "$600",
+            "$950",
+            "100",
+            "100",
+            "31",
+            "450",
+            "Bombsite B",
+            "Souvenir M4A1-S",
+            "donk656"
+          ],
+          "threadsObserved": 8,
+          "totalElapsedMs": 3035.0,
+          "warmMaxMs": 2965.3,
+          "warmMedianMs": 2965.3,
+          "warmMinMs": 2965.3
+        }
+      }
+    },
+    "csscreen1.jpg": {
+      "anchors": [
+        "$2150",
+        "AK-47",
+        "1:27",
+        "Tunnel Stairs"
+      ],
+      "smallVsMedium": {
+        "onlyMedium": [
+          "'s AK-47 | Inheritance",
+          "08",
+          "1",
+          "3",
+          "Inheritance",
+          "[V) letmecrys",
+          "[butMagnojezzz",
+          "[\u2661]donks"
+        ],
+        "onlySmall": [
+          "(0] letmecrya",
+          "-47 |",
+          "100",
+          "46",
+          "Inheritan",
+          "Inheritar",
+          "Magnojezzz",
+          "donksss"
+        ],
+        "resultCountDelta": 0
+      },
+      "tiers": {
+        "medium": {
+          "anchorsFound": [
+            "$2150",
+            "AK-47",
+            "1:27",
+            "Tunnel Stairs"
+          ],
+          "anchorsMissing": [],
+          "coldMs": 17438.6,
+          "cpuSysS": 2.49,
+          "cpuUserS": 32.05,
+          "loadMs": 219.0,
+          "meanConfidence": 0.961,
+          "peakRssKb": 491396,
+          "resultCount": 29,
+          "sampleTexts": [
+            "AK-47",
+            "$350",
+            "1:27",
+            "100",
+            "$1900",
+            "$2150",
+            "100",
+            "3",
+            "100",
+            "$2150"
+          ],
+          "texts": [
+            "$100",
+            "$1600",
+            "$1850",
+            "$1900",
+            "$1950",
+            "$2150",
+            "$2150",
+            "$350",
+            "$800",
+            "$900",
+            "'s AK-47 | Inheritance",
+            "08",
+            "1",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "1:27",
+            "3",
+            "AK-47",
+            "Inheritance",
+            "S160",
+            "Tunnel Stairs",
+            "[V) letmecrys",
+            "[butMagnojezzz",
+            "[\u2661]donks",
+            "donk686"
+          ],
+          "threadsObserved": 8,
+          "totalElapsedMs": 17657.7,
+          "warmMaxMs": 17438.6,
+          "warmMedianMs": 17438.6,
+          "warmMinMs": 17438.6
+        },
+        "small": {
+          "anchorsFound": [
+            "$2150",
+            "AK-47",
+            "1:27",
+            "Tunnel Stairs"
+          ],
+          "anchorsMissing": [],
+          "coldMs": 3390.9,
+          "cpuSysS": 0.4,
+          "cpuUserS": 6.12,
+          "loadMs": 60.7,
+          "meanConfidence": 0.956,
+          "peakRssKb": 174884,
+          "resultCount": 29,
+          "sampleTexts": [
+            "AK-47",
+            "100",
+            "100",
+            "100",
+            "1:27",
+            "100",
+            "$2150",
+            "$350",
+            "$1900",
+            "100"
+          ],
+          "texts": [
+            "$100",
+            "$1600",
+            "$1850",
+            "$1900",
+            "$1950",
+            "$2150",
+            "$2150",
+            "$350",
+            "$800",
+            "$900",
+            "(0] letmecrya",
+            "-47 |",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "100",
+            "1:27",
+            "46",
+            "AK-47",
+            "Inheritan",
+            "Inheritar",
+            "Magnojezzz",
+            "S160",
+            "Tunnel Stairs",
+            "donk686",
+            "donksss"
+          ],
+          "threadsObserved": 8,
+          "totalElapsedMs": 3451.6,
+          "warmMaxMs": 3390.9,
+          "warmMedianMs": 3390.9,
+          "warmMinMs": 3390.9
+        }
+      }
+    }
+  },
+  "sourceFixtureSize": [
+    1366,
+    768
+  ],
+  "syntheticFixtures": {
+    "blank_400x100.png": {
+      "height": 100,
+      "minConfidence": 0.5,
+      "smallVsMedium": {
+        "onlyMedium": [],
+        "onlySmall": [],
+        "resultCountDelta": 0
+      },
+      "sourceHeight": 100,
+      "sourceWidth": 400,
+      "tiers": {
+        "medium": {
+          "coldMs": 441.2,
+          "cpuSysS": 0.18,
+          "cpuUserS": 0.77,
+          "golden": {
+            "case": null,
+            "exactTextMatch": true,
+            "expectedCount": 0,
+            "extraActual": [],
+            "matchedCount": 0,
+            "missingExpected": []
+          },
+          "loadMs": 193.5,
+          "meanConfidence": null,
+          "peakRssKb": 232088,
+          "resultCount": 0,
+          "texts": [],
+          "threadsObserved": 4,
+          "totalElapsedMs": 634.7,
+          "warmMaxMs": 441.2,
+          "warmMedianMs": 441.2,
+          "warmMinMs": 441.2
+        },
+        "small": {
+          "coldMs": 76.8,
+          "cpuSysS": 0.05,
+          "cpuUserS": 0.14,
+          "golden": {
+            "case": "small_blank",
+            "exactTextMatch": true,
+            "expectedCount": 0,
+            "extraActual": [],
+            "matchedCount": 0,
+            "missingExpected": []
+          },
+          "loadMs": 79.6,
+          "meanConfidence": null,
+          "peakRssKb": 58712,
+          "resultCount": 0,
+          "texts": [],
+          "threadsObserved": 4,
+          "totalElapsedMs": 156.4,
+          "warmMaxMs": 76.8,
+          "warmMedianMs": 76.8,
+          "warmMinMs": 76.8
+        }
+      },
+      "width": 400
+    },
+    "cs2_hud_720p.png": {
+      "height": 720,
+      "minConfidence": 0.0,
+      "smallVsMedium": {
+        "onlyMedium": [
+          "5 / 2",
+          "B SITE BUY [B]"
+        ],
+        "onlySmall": [
+          "5/2",
+          "B SITE",
+          "BUY",
+          "[B]"
+        ],
+        "resultCountDelta": -2
+      },
+      "sourceHeight": 720,
+      "sourceWidth": 1280,
+      "tiers": {
+        "medium": {
+          "coldMs": 8749.4,
+          "cpuSysS": 1.18,
+          "cpuUserS": 16.22,
+          "golden": {
+            "case": null,
+            "exactTextMatch": false,
+            "expectedCount": 16,
+            "extraActual": [
+              "5 / 2",
+              "B SITE BUY [B]"
+            ],
+            "matchedCount": 12,
+            "missingExpected": [
+              "5/2",
+              "B SITE",
+              "BUY",
+              "[B]"
+            ]
+          },
+          "loadMs": 205.5,
+          "meanConfidence": 0.991,
+          "peakRssKb": 493796,
+          "resultCount": 14,
+          "texts": [
+            "$4750",
+            "100",
+            "13",
+            "1:47",
+            "30/90",
+            "5 / 2",
+            "7",
+            "73 armor",
+            "AK-47",
+            "B SITE BUY [B]",
+            "FragLight",
+            "FragLight [AK-47] k0valik",
+            "KomaHawk [AWP] Wissler",
+            "n0scope [M4A1-S] Rytis"
+          ],
+          "threadsObserved": 8,
+          "totalElapsedMs": 8955.0,
+          "warmMaxMs": 8749.4,
+          "warmMedianMs": 8749.4,
+          "warmMinMs": 8749.4
+        },
+        "small": {
+          "coldMs": 1818.5,
+          "cpuSysS": 0.3,
+          "cpuUserS": 3.29,
+          "golden": {
+            "case": "small_hud",
+            "exactTextMatch": true,
+            "expectedCount": 16,
+            "extraActual": [],
+            "matchedCount": 16,
+            "missingExpected": []
+          },
+          "loadMs": 46.0,
+          "meanConfidence": 0.995,
+          "peakRssKb": 182724,
+          "resultCount": 16,
+          "texts": [
+            "$4750",
+            "100",
+            "13",
+            "1:47",
+            "30/90",
+            "5/2",
+            "7",
+            "73 armor",
+            "AK-47",
+            "B SITE",
+            "BUY",
+            "FragLight",
+            "FragLight [AK-47] k0valik",
+            "KomaHawk [AWP] Wissler",
+            "[B]",
+            "n0scope [M4A1-S] Rytis"
+          ],
+          "threadsObserved": 8,
+          "totalElapsedMs": 1864.5,
+          "warmMaxMs": 1818.5,
+          "warmMedianMs": 1818.5,
+          "warmMinMs": 1818.5
+        }
+      },
+      "width": 1280
+    },
+    "cs2_labels_crop.png": {
+      "height": 130,
+      "minConfidence": 0.0,
+      "smallVsMedium": {
+        "onlyMedium": [],
+        "onlySmall": [],
+        "resultCountDelta": 0
+      },
+      "sourceHeight": 130,
+      "sourceWidth": 660,
+      "tiers": {
+        "medium": {
+          "coldMs": 3663.7,
+          "cpuSysS": 0.63,
+          "cpuUserS": 6.63,
+          "golden": {
+            "case": "medium_labels",
+            "exactTextMatch": true,
+            "expectedCount": 2,
+            "extraActual": [],
+            "matchedCount": 2,
+            "missingExpected": []
+          },
+          "loadMs": 198.6,
+          "meanConfidence": 0.984,
+          "peakRssKb": 420140,
+          "resultCount": 2,
+          "texts": [
+            "$1,250 100% 30/90 AK-47 HP 73",
+            "de_dust2 ROUND 21 1:47"
+          ],
+          "threadsObserved": 4,
+          "totalElapsedMs": 3862.3,
+          "warmMaxMs": 3663.7,
+          "warmMedianMs": 3663.7,
+          "warmMinMs": 3663.7
+        },
+        "small": {
+          "coldMs": 830.2,
+          "cpuSysS": 0.17,
+          "cpuUserS": 1.44,
+          "golden": {
+            "case": "small_labels",
+            "exactTextMatch": true,
+            "expectedCount": 2,
+            "extraActual": [],
+            "matchedCount": 2,
+            "missingExpected": []
+          },
+          "loadMs": 54.2,
+          "meanConfidence": 0.992,
+          "peakRssKb": 165844,
+          "resultCount": 2,
+          "texts": [
+            "$1,250 100% 30/90 AK-47 HP 73",
+            "de_dust2 ROUND 21 1:47"
+          ],
+          "threadsObserved": 4,
+          "totalElapsedMs": 884.5,
+          "warmMaxMs": 830.2,
+          "warmMedianMs": 830.2,
+          "warmMinMs": 830.2
+        }
+      },
+      "width": 660
+    },
+    "killfeed_crop.png": {
+      "height": 96,
+      "minConfidence": 0.15,
+      "smallVsMedium": {
+        "onlyMedium": [],
+        "onlySmall": [],
+        "resultCountDelta": 0
+      },
+      "sourceHeight": 96,
+      "sourceWidth": 480,
+      "tiers": {
+        "medium": {
+          "coldMs": 2528.3,
+          "cpuSysS": 0.49,
+          "cpuUserS": 4.49,
+          "golden": null,
+          "loadMs": 199.6,
+          "meanConfidence": 0.992,
+          "peakRssKb": 370852,
+          "resultCount": 2,
+          "texts": [
+            "FragLight [AK-47] k0valik",
+            "n0scope [AWP] Wissler"
+          ],
+          "threadsObserved": 4,
+          "totalElapsedMs": 2727.9,
+          "warmMaxMs": 2528.3,
+          "warmMedianMs": 2528.3,
+          "warmMinMs": 2528.3
+        },
+        "small": {
+          "coldMs": 517.2,
+          "cpuSysS": 0.12,
+          "cpuUserS": 0.88,
+          "golden": null,
+          "loadMs": 49.9,
+          "meanConfidence": 0.99,
+          "peakRssKb": 127364,
+          "resultCount": 2,
+          "texts": [
+            "FragLight [AK-47] k0valik",
+            "n0scope [AWP] Wissler"
+          ],
+          "threadsObserved": 4,
+          "totalElapsedMs": 567.1,
+          "warmMaxMs": 517.2,
+          "warmMedianMs": 517.2,
+          "warmMinMs": 517.2
+        }
+      },
+      "width": 480
+    },
+    "killfeed_rgba.png": {
+      "height": 96,
+      "minConfidence": 0.5,
+      "smallVsMedium": {
+        "onlyMedium": [],
+        "onlySmall": [],
+        "resultCountDelta": 0
+      },
+      "sourceHeight": 96,
+      "sourceWidth": 480,
+      "tiers": {
+        "medium": {
+          "coldMs": 2538.2,
+          "cpuSysS": 0.51,
+          "cpuUserS": 4.52,
+          "golden": {
+            "case": null,
+            "exactTextMatch": true,
+            "expectedCount": 2,
+            "extraActual": [],
+            "matchedCount": 2,
+            "missingExpected": []
+          },
+          "loadMs": 212.0,
+          "meanConfidence": 0.992,
+          "peakRssKb": 371088,
+          "resultCount": 2,
+          "texts": [
+            "FragLight [AK-47] k0valik",
+            "n0scope [AWP] Wissler"
+          ],
+          "threadsObserved": 4,
+          "totalElapsedMs": 2750.3,
+          "warmMaxMs": 2538.2,
+          "warmMedianMs": 2538.2,
+          "warmMinMs": 2538.2
+        },
+        "small": {
+          "coldMs": 531.5,
+          "cpuSysS": 0.12,
+          "cpuUserS": 0.9,
+          "golden": {
+            "case": "small_killfeed_rgba",
+            "exactTextMatch": true,
+            "expectedCount": 2,
+            "extraActual": [],
+            "matchedCount": 2,
+            "missingExpected": []
+          },
+          "loadMs": 47.2,
+          "meanConfidence": 0.99,
+          "peakRssKb": 127484,
+          "resultCount": 2,
+          "texts": [
+            "FragLight [AK-47] k0valik",
+            "n0scope [AWP] Wissler"
+          ],
+          "threadsObserved": 4,
+          "totalElapsedMs": 578.6,
+          "warmMaxMs": 531.5,
+          "warmMedianMs": 531.5,
+          "warmMinMs": 531.5
+        }
+      },
+      "width": 480
+    },
+    "scoreboard_crop.png": {
+      "height": 290,
+      "minConfidence": 0.15,
+      "smallVsMedium": {
+        "onlyMedium": [],
+        "onlySmall": [
+          "1",
+          "I"
+        ],
+        "resultCountDelta": -4
+      },
+      "sourceHeight": 290,
+      "sourceWidth": 600,
+      "tiers": {
+        "medium": {
+          "coldMs": 6309.5,
+          "cpuSysS": 1.04,
+          "cpuUserS": 11.47,
+          "golden": null,
+          "loadMs": 198.0,
+          "meanConfidence": 0.999,
+          "peakRssKb": 373480,
+          "resultCount": 24,
+          "texts": [
+            "$2300",
+            "$3400",
+            "$4750",
+            "$6150",
+            "$800",
+            "10",
+            "11",
+            "12",
+            "14",
+            "16",
+            "7",
+            "8",
+            "9",
+            "9",
+            "9",
+            "D",
+            "FragLight",
+            "K",
+            "KomaHawk",
+            "MONEY",
+            "NAME",
+            "Wissler",
+            "k0valik",
+            "n0scope"
+          ],
+          "threadsObserved": 8,
+          "totalElapsedMs": 6507.5,
+          "warmMaxMs": 6309.5,
+          "warmMedianMs": 6309.5,
+          "warmMinMs": 6309.5
+        },
+        "small": {
+          "coldMs": 1373.9,
+          "cpuSysS": 0.27,
+          "cpuUserS": 2.43,
+          "golden": null,
+          "loadMs": 46.5,
+          "meanConfidence": 0.935,
+          "peakRssKb": 117968,
+          "resultCount": 28,
+          "texts": [
+            "$2300",
+            "$3400",
+            "$4750",
+            "$6150",
+            "$800",
+            "1",
+            "1",
+            "10",
+            "11",
+            "12",
+            "14",
+            "16",
+            "7",
+            "8",
+            "9",
+            "9",
+            "9",
+            "D",
+            "FragLight",
+            "I",
+            "I",
+            "K",
+            "KomaHawk",
+            "MONEY",
+            "NAME",
+            "Wissler",
+            "k0valik",
+            "n0scope"
+          ],
+          "threadsObserved": 8,
+          "totalElapsedMs": 1420.4,
+          "warmMaxMs": 1373.9,
+          "warmMedianMs": 1373.9,
+          "warmMinMs": 1373.9
+        }
+      },
+      "width": 600
+    },
+    "tight_line_604x52.png": {
+      "height": 52,
+      "minConfidence": 0.15,
+      "smallVsMedium": {
+        "onlyMedium": [],
+        "onlySmall": [],
+        "resultCountDelta": 0
+      },
+      "sourceHeight": 52,
+      "sourceWidth": 604,
+      "tiers": {
+        "medium": {
+          "coldMs": 2311.0,
+          "cpuSysS": 0.46,
+          "cpuUserS": 3.97,
+          "golden": null,
+          "loadMs": 241.8,
+          "meanConfidence": 0.977,
+          "peakRssKb": 343832,
+          "resultCount": 1,
+          "texts": [
+            "$1,250 100% 30/90 AK-47 HP 73"
+          ],
+          "threadsObserved": 4,
+          "totalElapsedMs": 2552.8,
+          "warmMaxMs": 2311.0,
+          "warmMedianMs": 2311.0,
+          "warmMinMs": 2311.0
+        },
+        "small": {
+          "coldMs": 542.8,
+          "cpuSysS": 0.14,
+          "cpuUserS": 0.89,
+          "golden": null,
+          "loadMs": 58.6,
+          "meanConfidence": 0.989,
+          "peakRssKb": 115848,
+          "resultCount": 1,
+          "texts": [
+            "$1,250 100% 30/90 AK-47 HP 73"
+          ],
+          "threadsObserved": 4,
+          "totalElapsedMs": 601.5,
+          "warmMaxMs": 542.8,
+          "warmMedianMs": 542.8,
+          "warmMinMs": 542.8
+        }
+      },
+      "width": 604
+    }
+  },
+  "threadBenchmark": {
+    "fixtures": {
+      "cs2_hud_720p.png": {
+        "runs": 2,
+        "tiers": {
+          "medium": {
+            "1": {
+              "coldMs": 15721.3,
+              "cpuSysS": 0.45,
+              "cpuUserS": 56.33,
+              "loadMs": 246.8,
+              "peakRssKb": 503828,
+              "resultCount": 14,
+              "threadsObserved": 7,
+              "threadsRequested": 1,
+              "totalElapsedMs": 68093.9,
+              "warmMaxMs": 38159.6,
+              "warmMedianMs": 38159.6,
+              "warmMinMs": 13966.1,
+              "warmRunsMs": [
+                13966.1,
+                38159.6
+              ]
+            },
+            "2": {
+              "coldMs": 31556.5,
+              "cpuSysS": 9.6,
+              "cpuUserS": 95.53,
+              "loadMs": 668.1,
+              "peakRssKb": 499944,
+              "resultCount": 14,
+              "threadsObserved": 8,
+              "threadsRequested": 2,
+              "totalElapsedMs": 69921.7,
+              "warmMaxMs": 20891.1,
+              "warmMedianMs": 20891.1,
+              "warmMinMs": 16806.0,
+              "warmRunsMs": [
+                20891.1,
+                16806.0
+              ]
+            },
+            "4": {
+              "coldMs": 22797.7,
+              "cpuSysS": 23.32,
+              "cpuUserS": 111.45,
+              "loadMs": 297.0,
+              "peakRssKb": 514832,
+              "resultCount": 14,
+              "threadsObserved": 10,
+              "threadsRequested": 4,
+              "totalElapsedMs": 88322.2,
+              "warmMaxMs": 36329.1,
+              "warmMedianMs": 36329.1,
+              "warmMinMs": 28898.4,
+              "warmRunsMs": [
+                28898.4,
+                36329.1
+              ]
+            }
+          },
+          "small": {
+            "1": {
+              "coldMs": 3082.9,
+              "cpuSysS": 0.15,
+              "cpuUserS": 8.89,
+              "loadMs": 63.4,
+              "peakRssKb": 189660,
+              "resultCount": 16,
+              "threadsObserved": 7,
+              "threadsRequested": 1,
+              "totalElapsedMs": 8929.8,
+              "warmMaxMs": 3105.1,
+              "warmMedianMs": 3105.1,
+              "warmMinMs": 2678.3,
+              "warmRunsMs": [
+                3105.1,
+                2678.3
+              ]
+            },
+            "2": {
+              "coldMs": 2038.3,
+              "cpuSysS": 1.02,
+              "cpuUserS": 12.04,
+              "loadMs": 50.0,
+              "peakRssKb": 189788,
+              "resultCount": 16,
+              "threadsObserved": 8,
+              "threadsRequested": 2,
+              "totalElapsedMs": 6639.2,
+              "warmMaxMs": 2280.9,
+              "warmMedianMs": 2280.9,
+              "warmMinMs": 2270.0,
+              "warmRunsMs": [
+                2280.9,
+                2270.0
+              ]
+            },
+            "4": {
+              "coldMs": 3523.4,
+              "cpuSysS": 8.44,
+              "cpuUserS": 23.64,
+              "loadMs": 55.0,
+              "peakRssKb": 189760,
+              "resultCount": 16,
+              "threadsObserved": 10,
+              "threadsRequested": 4,
+              "totalElapsedMs": 9408.0,
+              "warmMaxMs": 3041.6,
+              "warmMedianMs": 3041.6,
+              "warmMinMs": 2788.0,
+              "warmRunsMs": [
+                2788.0,
+                3041.6
+              ]
+            }
+          }
+        },
+        "warmup": 1
+      },
+      "cs2_labels_crop.png": {
+        "runs": 3,
+        "tiers": {
+          "medium": {
+            "1": {
+              "coldMs": 5333.6,
+              "cpuSysS": 0.24,
+              "cpuUserS": 21.37,
+              "loadMs": 196.6,
+              "peakRssKb": 414488,
+              "resultCount": 2,
+              "threadsObserved": 3,
+              "threadsRequested": 1,
+              "totalElapsedMs": 21619.2,
+              "warmMaxMs": 5597.4,
+              "warmMedianMs": 5392.3,
+              "warmMinMs": 5099.4,
+              "warmRunsMs": [
+                5392.3,
+                5597.4,
+                5099.4
+              ]
+            },
+            "2": {
+              "coldMs": 6672.1,
+              "cpuSysS": 2.69,
+              "cpuUserS": 33.63,
+              "loadMs": 243.8,
+              "peakRssKb": 420064,
+              "resultCount": 2,
+              "threadsObserved": 4,
+              "threadsRequested": 2,
+              "totalElapsedMs": 19588.4,
+              "warmMaxMs": 4238.4,
+              "warmMedianMs": 4222.2,
+              "warmMinMs": 4212.0,
+              "warmRunsMs": [
+                4238.4,
+                4222.2,
+                4212.0
+              ]
+            },
+            "4": {
+              "coldMs": 5075.8,
+              "cpuSysS": 11.92,
+              "cpuUserS": 56.46,
+              "loadMs": 203.8,
+              "peakRssKb": 406428,
+              "resultCount": 2,
+              "threadsObserved": 6,
+              "threadsRequested": 4,
+              "totalElapsedMs": 21354.0,
+              "warmMaxMs": 6064.4,
+              "warmMedianMs": 5379.7,
+              "warmMinMs": 4630.2,
+              "warmRunsMs": [
+                4630.2,
+                5379.7,
+                6064.4
+              ]
+            }
+          },
+          "small": {
+            "1": {
+              "coldMs": 1394.6,
+              "cpuSysS": 0.15,
+              "cpuUserS": 5.18,
+              "loadMs": 66.1,
+              "peakRssKb": 166612,
+              "resultCount": 2,
+              "threadsObserved": 3,
+              "threadsRequested": 1,
+              "totalElapsedMs": 5330.8,
+              "warmMaxMs": 1399.5,
+              "warmMedianMs": 1278.6,
+              "warmMinMs": 1191.9,
+              "warmRunsMs": [
+                1399.5,
+                1191.9,
+                1278.6
+              ]
+            },
+            "2": {
+              "coldMs": 1018.7,
+              "cpuSysS": 0.58,
+              "cpuUserS": 6.58,
+              "loadMs": 48.7,
+              "peakRssKb": 166800,
+              "resultCount": 2,
+              "threadsObserved": 4,
+              "threadsRequested": 2,
+              "totalElapsedMs": 3706.2,
+              "warmMaxMs": 938.8,
+              "warmMedianMs": 852.8,
+              "warmMinMs": 847.1,
+              "warmRunsMs": [
+                847.1,
+                852.8,
+                938.8
+              ]
+            },
+            "4": {
+              "coldMs": 1194.9,
+              "cpuSysS": 3.01,
+              "cpuUserS": 11.28,
+              "loadMs": 47.6,
+              "peakRssKb": 166636,
+              "resultCount": 2,
+              "threadsObserved": 6,
+              "threadsRequested": 4,
+              "totalElapsedMs": 4188.7,
+              "warmMaxMs": 986.0,
+              "warmMedianMs": 980.4,
+              "warmMinMs": 979.7,
+              "warmRunsMs": [
+                979.7,
+                980.4,
+                986.0
+              ]
+            }
+          }
+        },
+        "warmup": 1
+      },
+      "killfeed_rgba.png": {
+        "runs": 3,
+        "tiers": {
+          "medium": {
+            "1": {
+              "coldMs": 3779.2,
+              "cpuSysS": 0.32,
+              "cpuUserS": 15.41,
+              "loadMs": 223.6,
+              "peakRssKb": 378644,
+              "resultCount": 2,
+              "threadsObserved": 3,
+              "threadsRequested": 1,
+              "totalElapsedMs": 15740.4,
+              "warmMaxMs": 4307.2,
+              "warmMedianMs": 4117.1,
+              "warmMinMs": 3313.3,
+              "warmRunsMs": [
+                4307.2,
+                4117.1,
+                3313.3
+              ]
+            },
+            "2": {
+              "coldMs": 2888.8,
+              "cpuSysS": 1.66,
+              "cpuUserS": 21.07,
+              "loadMs": 205.3,
+              "peakRssKb": 371132,
+              "resultCount": 2,
+              "threadsObserved": 4,
+              "threadsRequested": 2,
+              "totalElapsedMs": 11652.5,
+              "warmMaxMs": 3017.9,
+              "warmMedianMs": 2817.9,
+              "warmMinMs": 2722.5,
+              "warmRunsMs": [
+                2817.9,
+                3017.9,
+                2722.5
+              ]
+            },
+            "4": {
+              "coldMs": 3694.6,
+              "cpuSysS": 9.39,
+              "cpuUserS": 39.16,
+              "loadMs": 217.2,
+              "peakRssKb": 378080,
+              "resultCount": 2,
+              "threadsObserved": 6,
+              "threadsRequested": 4,
+              "totalElapsedMs": 14369.2,
+              "warmMaxMs": 3556.4,
+              "warmMedianMs": 3492.6,
+              "warmMinMs": 3408.2,
+              "warmRunsMs": [
+                3408.2,
+                3556.4,
+                3492.6
+              ]
+            }
+          },
+          "small": {
+            "1": {
+              "coldMs": 1062.3,
+              "cpuSysS": 0.08,
+              "cpuUserS": 4.78,
+              "loadMs": 50.1,
+              "peakRssKb": 127468,
+              "resultCount": 2,
+              "threadsObserved": 3,
+              "threadsRequested": 1,
+              "totalElapsedMs": 4933.8,
+              "warmMaxMs": 1337.8,
+              "warmMedianMs": 1319.8,
+              "warmMinMs": 1163.8,
+              "warmRunsMs": [
+                1163.8,
+                1337.8,
+                1319.8
+              ]
+            },
+            "2": {
+              "coldMs": 1095.4,
+              "cpuSysS": 0.56,
+              "cpuUserS": 5.32,
+              "loadMs": 66.9,
+              "peakRssKb": 127424,
+              "resultCount": 2,
+              "threadsObserved": 4,
+              "threadsRequested": 2,
+              "totalElapsedMs": 3204.4,
+              "warmMaxMs": 820.9,
+              "warmMedianMs": 640.2,
+              "warmMinMs": 581.0,
+              "warmRunsMs": [
+                640.2,
+                820.9,
+                581.0
+              ]
+            },
+            "4": {
+              "coldMs": 829.6,
+              "cpuSysS": 3.26,
+              "cpuUserS": 8.24,
+              "loadMs": 55.2,
+              "peakRssKb": 127656,
+              "resultCount": 2,
+              "threadsObserved": 6,
+              "threadsRequested": 4,
+              "totalElapsedMs": 3539.0,
+              "warmMaxMs": 1011.0,
+              "warmMedianMs": 945.3,
+              "warmMinMs": 697.7,
+              "warmRunsMs": [
+                1011.0,
+                697.7,
+                945.3
+              ]
+            }
+          }
+        },
+        "warmup": 1
+      }
+    },
+    "notes": "Probe --mode engine, fresh process per run; cold=first recognize after load, warm median over runs after warmup. MNN CPU thread pool is process-global; set one fixed thread budget before loading models in a long-lived worker."
+  },
+  "threadsRequested": 2,
+  "tiers": [
+    "small",
+    "medium"
+  ],
+  "tradeoff": {
+    "extractionDeltas": {
+      "base_1366x768": {
+        "killfeedRowCountExactDelta": 0,
+        "killfeedStrictRowDelta": 1,
+        "scoreboardFailureDelta": 1
+      },
+      "upscaled_1920x1080": {
+        "killfeedRowCountExactDelta": 0,
+        "killfeedStrictRowDelta": 0,
+        "scoreboardFailureDelta": 0
+      },
+      "upscaled_2560x1440": {
+        "killfeedRowCountExactDelta": -1,
+        "killfeedStrictRowDelta": -2,
+        "scoreboardFailureDelta": 0
+      }
+    },
+    "modelSizeRatio": 4.43,
+    "peakRssRatioAt2Threads": 2.67,
+    "screenshotAnchorTotal": 11,
+    "screenshotAnchorsFound": {
+      "medium": 11,
+      "small": 11
+    },
+    "screenshotTotalResults": {
+      "medium": 85,
+      "small": 84
+    },
+    "syntheticGoldenCases": 4,
+    "syntheticGoldenExact": {
+      "medium": 3,
+      "small": 4
+    },
+    "syntheticTotalResults": {
+      "medium": 45,
+      "small": 51
+    },
+    "warmMedianLatencyRatioAt2Threads": 7.4
+  }
+}

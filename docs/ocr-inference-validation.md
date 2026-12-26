@@ -305,6 +305,160 @@ to verify hashes and check the small model finds HUD text (>=5 results each;
 sample texts printed; raw JSON under gitignored `eval/ocr/results/`). Hashes are
 recorded in `MODEL_PINS.json` (`reference_screenshots`).
 
+## PP-OCRv6 small vs medium comparison (2026-12-26)
+
+Reproducible local comparison on the committed OCR/vision fixtures (8 captured
+killfeed frames, 2 scoreboard PNGs, 7 deterministic synthetic fixtures, 3
+reference HUD screenshots) using the same probe, preprocessing, charsets and
+extraction pipeline as above. Script:
+
+```bash
+cargo build --locked --release -p gegenschlag-vision
+python3 scripts/ocr/compare-ocr-tiers.py \
+  --probe-bin eval/ocr/probe/target/release/ocr-probe \
+  --models-dir prior-art/ocr-rs/models \
+  --cli-bin target/release/gegenschlag-vision \
+  --out-dir eval/ocr/tier-comparison \
+  --summary-out fixtures/vision/validation/tier-comparison.json
+# add --reuse-ocr to reuse already generated raw probe JSON under eval/
+```
+
+Raw probe JSON/logs stay gitignored under `eval/`; the committed
+`fixtures/vision/validation/tier-comparison.json` stores compact metrics,
+failures, text diffs and thread-benchmark results only. Machine: Intel
+i5-3337U (2 physical/4 logical threads, no AVX2), 5.6 GiB RAM, Ubuntu
+glibc 2.43, CPU-only MNN 3.6.1; all timings are **machine-specific and noisy**
+(other desktop load/CPU frequency variance produced ~2x run-to-run spreads).
+
+### Footprint
+
+| Tier | det + rec + charset (bytes) | MiB | Ratio |
+|---|---:|---:|---:|
+| small | 4,965,224 + 10,646,760 + 74,947 = 15,686,931 | 14.96 | 1.00× |
+| medium | 31,078,716 + 38,382,108 + 74,947 = 69,535,771 | 66.31 | **4.43×** |
+
+### Extraction accuracy / field differences (small vs medium)
+
+Same committed ground truth and profiling as
+[`vision-extraction-validation.md`](vision-extraction-validation.md) §7:
+
+| Variant | Killfeed strict small / medium | Killfeed row count small / medium | Scoreboard failures small / medium |
+|---|---:|---:|---:|
+| base 1366×768 | 21/23 / **22/23** | 8/8 / 8/8 | **1** / 2 |
+| upscaled 1920×1080 | 22/23 / 22/23 | 8/8 / 8/8 | 3 / 3 |
+| upscaled 2560×1440 | **22/23** / 20/23 | **8/8** / 7/8 | 2 / 2 |
+| total | **65/69** / 64/69 | 24/24 / 23/24 | **6** / 7 |
+
+What medium actually changes/fixes (and what it does not):
+
+- **Medium fixes one base overlay failure:** on `s2_15` row 1 (red death
+  overlay) medium reads the victim `certa1n` (strict +1 on base); small keeps
+  the victim explicit `null` with the assist preserved (no fabrication).
+- **HS% 70 is not fixed:** small reads `78` on base and misses the cell in
+  upscaled variants (`None`); medium reads `76` in every variant. Neither
+  matches the human-transcribed `70` — medium changes the misread, not the
+  accuracy.
+- **Faded `s1_19` row is not fixed:** both tiers still lose the faded killer
+  `certa1n`/assist structure; medium additionally mangles the victim text
+  (`aobpeok Shten1k`/`Lopeok Shten1k`/`Laobpeiok Shten1k`, unresolved) whereas
+  small preserves raw text/unresolved identities more cleanly on base.
+- **Upscaled 1080p ties strict rows (22/23)** after the attached-tag-noise
+  roster-split fix in small; but medium misreads complete half-wins as
+  `[1, 1]` and therefore derives team score `2` instead of `8` (small keeps
+  the incomplete `[7, None]` and explicit no-derivation/conflict handling).
+- **Upscaled 1440p medium is worse for killfeed:** 20/23 strict, 7/8 exact row
+  counts (`s2_17` missing row + extra row, misassigned roles) vs small 22/23,
+  8/8. For scoreboard medium recovers the 8-6 half-wins but fails row-0
+  identity (`2|donk666` unresolved) and still misreads HS% `76`; small has
+  2 failures too (missing second half-win digit, missing HS%).
+- Base scoreboard medium also drops row-0 assists (`None` vs small correct
+  `4`), so base scoreboard failures are 2 (medium) vs 1 (small).
+
+Validation ROI probe costs (`--roi` crop, 2 threads, warmup=0/runs=1, mean
+cold recognize): killfeed small ~1.5–2.4 s vs medium ~8.9–12.4 s (~5–6×);
+scoreboard small ~6.6–8.9 s vs medium ~32.9–69.5 s (~5–8×). Peak RSS:
+small ~158–191 MB vs medium ~437–526 MB. Details per variant/frame are in
+`fixtures/vision/validation/tier-comparison.json` (`ocrPerformance`).
+
+### Synthetic fixtures (7 deterministic PNGs)
+
+Run with each fixture's golden `min_conf` where a golden exists (`0.0`
+labels/HUD, `0.5` blank/RGBA killfeed), else `0.15`; threads=2, warmup=0,
+runs=1. Golden text-exact comparison: **small 4/4, medium 3/4**.
+
+| Fixture | small results | medium results | Notes / diff |
+|---|---:|---:|---|
+| `blank_400x100.png` | 0 | 0 | both return empty, no error |
+| `cs2_labels_crop.png` | 2 | 2 | identical texts both match golden |
+| `killfeed_crop.png` | 2 | 2 | identical texts |
+| `killfeed_rgba.png` | 2 | 2 | RGBA input works; identical texts match golden |
+| `tight_line_604x52.png` | 1 | 1 | identical texts |
+| `scoreboard_crop.png` | 28 | 24 | medium drops 4 small tokens (`1`,`1`,`I`,`I`) |
+| `cs2_hud_720p.png` | 16 | 14 | golden fail for medium: misses `5/2`,`B SITE`,`BUY`,`[B]`; emits merged `5 / 2`, `B SITE BUY [B]` |
+
+Synthetic cold-run scale: small ~0.08–1.8 s, medium ~0.44–8.75 s; peak RSS
+small ~58–183 MB, medium ~232–494 MB (blank/labels/RGBA/RGBA/HUD).
+
+### Reference HUD screenshots (3 committed 1366×768 JPEGs, non-golden)
+
+Full-frame `--min-conf 0.5`, threads=2, warmup=0, runs=1. Both tiers find
+**11/11** visible quick-check anchors (`$2150`, `AK-47`, `1:27`,
+`Tunnel Stairs`; `$150`, `1:42`, `Lower Tunnel`, `Butterfly Knife`; `$550`,
+`Bombsite B`, `M4A1-S`). Raw token output differs without a clear accuracy
+winner (small 84 total tokens vs medium 85): e.g. medium reads more
+`3kills` skin/player fragments (25 vs 18 tokens) and recovers fuller
+`AK-47 | Inheritance` on `csscreen1`, but emits fewer tokens on
+`1080p-2kills` (31 vs 37) and different CJK/player fragments. These
+screenshots remain smoke checks, not golden accuracy assertions.
+
+Cold latency/RSS: small ~3.0–4.5 s / ~175–178 MB; medium ~17.4–23.9 s /
+~486–495 MB (~5–6× slower, ~2.8× RSS).
+
+### Thread / warm-cold timing behavior (probe `--mode engine`)
+
+Warm median ms (cold first-run ms) on this 2C/4T CPU; each cell fresh process
+with warmup=1 and 2–3 timed runs. MNN thread work scales only to the old 2
+physical cores and higher thread counts add CPU/sys overhead rather than
+speedup:
+
+| Fixture | Tier | threads=1 | threads=2 | threads=4 |
+|---|---|---:|---:|---:|
+| `cs2_labels_crop.png` | small | 1279 (1395) | **853 (1019)** | 980 (1195) |
+| | medium | 5392 (5334) | **4222 (6672)** | 5380 (5076) |
+| `killfeed_rgba.png` | small | 1320 (1062) | **640 (1095)** | 945 (830) |
+| | medium | 4117 (3779) | **2818 (2889)** | 3493 (3695) |
+| `cs2_hud_720p.png` | small | 3105 (3083) | **2281 (2038)** | 3042 (3523) |
+| | medium | 38160 (15721) | **20891 (31557)** | 36329 (22798) |
+
+- Model load time: small ~48–67 ms; medium ~197–668 ms (includes MNN weight
+  initialization).
+- Peak RSS: small ~127–190 MB depending on crop size; medium ~344–515 MB
+  (~2.7–2.9×).
+- Observed OS threads rise with requested threads (`threads+2` or more; MNN
+  worker pool + runtime threads). MNN's CPU thread pool is process-global and
+  initialized by the first model: keep one fixed budget (2 here, adapt to
+  physical cores, cap ~4) and load only the selected tier in a long-lived
+  worker; do not switch thread counts across loaded models in-process.
+- CPU time scales ~4–6× for medium (e.g. labels threads=2 user CPU ~6.6 s
+  small vs ~33.6 s medium for the same four recognize calls; threads=4 raises
+  user+sys CPU further to ~56+12 s medium while wall time does not improve).
+- Medium timing on the 720p HUD is noisy/high-variance on this throttled old
+  CPU (~16–38 s/run), so treat latency ratios as order-of-magnitude (~5–9×,
+  mean warm-median ratio reported in the JSON **7.4×** at threads=2; RSS ratio
+  **2.67×**).
+
+### Recommendation / tradeoff
+
+**Keep small as the default/bundled tier; medium stays optional
+accuracy-first for faster machines.** On this corpus medium costs **4.43×
+disk, ~2.7× RSS and ~5–9× latency/CPU**, does not fix the known HS%/faded-row
+failures, loses a killfeed row at 1440p, and introduces a wrong derived team
+score on 1080p; its only clear win is one base overlay victim recovery and
+some extra screenshot fragments. Re-evaluate medium only with real 1080p/1440p
+captures or targeted crop/threshold changes. `gegenschlag-vision` extraction
+tier differences are recorded per frame/variant in
+deterministic `fixtures/vision/validation/tier-comparison.json`.
+
 ## Known limitations / remaining work
 
 1. Real Windows/CS2 frames, capture integration and ROI calibration are not
@@ -315,7 +469,8 @@ recorded in `MODEL_PINS.json` (`reference_screenshots`).
    committed `Cargo.lock`; no `mnn` source build/bindgen/libclang path needed.
 4. Linux prebuilt requires glibc >= 2.39; Windows MSVC static-CRT packaging is
    future work and unvalidated.
-5. Real-time budgets on very old CPUs: medium is ~5x small; prefer small default.
+5. Real-time budgets on very old CPUs: medium is ~4.4× disk, ~2.7× RSS,
+   ~5–9× latency small (see the comparison section); prefer small default.
 
 ## Canonical home
 
