@@ -64,7 +64,7 @@ jobs:
       - name: Engine selftest (Ubuntu)
         if: runner.os == 'Linux'
         shell: bash
-        run: cargo run --locked --quiet -p gegenschlag-engine -- --selftest
+        run: cargo run --locked --quiet -p gegenschlag-engine --bin gegenschlag-engine -- --selftest
       - name: Build
         shell: bash
         run: cargo build --locked --release
