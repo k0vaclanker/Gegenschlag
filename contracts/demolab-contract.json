@@ -22,7 +22,11 @@
     "enemy-priors",
     "calibration",
     "enemy-economy",
-    "obs-capture"
+    "obs-capture",
+    "economy-foundation",
+    "economy-forecast",
+    "economy-observations",
+    "economy-adaptive"
   ],
   "methods": [
     "hello",
@@ -37,6 +41,10 @@
     "session.list",
     "session.replay",
     "rules.get",
+    "economy.estimate",
+    "economy.forecast",
+    "economy.observe",
+    "economy.strategy",
     "vision.status",
     "capture.status",
     "capture.preflight",
@@ -51,6 +59,7 @@
   "events": [
     "capture.frame",
     "capture.status",
+    "economy.observation",
     "economy.snapshot",
     "gsi.status",
     "warning"
@@ -59,7 +68,8 @@
     "slice1.jsonl",
     "slice2.jsonl",
     "slice3.jsonl",
-    "slice4.jsonl"
+    "slice4.jsonl",
+    "slice5.jsonl"
   ],
   "docs": [
     "docs/protocol.md",

@@ -91,9 +91,9 @@ def parse_engine_contract():
         "crates/gegenschlag-engine/src/protocol.rs",
     ):
         src = strip_test_module(read(rel))
-        events.update(re.findall(r'push_event\("([^"]+)"', src))
-        events.update(re.findall(r'event\("([^"]+)"', src))
-        events.update(re.findall(r'emit_event\("([^"]+)"', src))
+        events.update(re.findall(r'push_event\(\s*"([^"]+)"', src))
+        events.update(re.findall(r'(?<!push_)event\(\s*"([^"]+)"', src))
+        events.update(re.findall(r'emit_event\(\s*"([^"]+)"', src))
     result["events"] = sorted(events)
 
     # workspace Cargo metadata
