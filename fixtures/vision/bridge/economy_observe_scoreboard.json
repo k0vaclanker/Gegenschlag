@@ -1,0 +1,192 @@
+{
+  "visionBatches": [
+    {
+      "batch": {
+        "confidence": 0.9886666536331177,
+        "frame": {
+          "capturedAtMs": 1766658000990,
+          "height": 1440,
+          "id": 43,
+          "width": 2560
+        },
+        "observations": [
+          {
+            "scoreboardRow": {
+              "alive": true,
+              "assists": 3,
+              "canonicalName": "alpha_one",
+              "confidence": 0.9900000095367432,
+              "damage": 858,
+              "deaths": 6,
+              "equipmentValue": 4250,
+              "hsPercent": 60.0,
+              "identityKey": "76561198000000201",
+              "kills": 10,
+              "money": 2500,
+              "side": "CT",
+              "steamidOrName": "76561198000000201"
+            }
+          },
+          {
+            "scoreboardRow": {
+              "alive": true,
+              "assists": 1,
+              "canonicalName": "bravo_two",
+              "confidence": 0.9911110997200012,
+              "damage": 754,
+              "deaths": 8,
+              "equipmentValue": 2100,
+              "hsPercent": 11.0,
+              "identityKey": "76561198000000202",
+              "kills": 9,
+              "money": 2050,
+              "side": "CT",
+              "steamidOrName": "76561198000000202"
+            }
+          },
+          {
+            "scoreboardRow": {
+              "alive": true,
+              "assists": 2,
+              "canonicalName": "charlie_3",
+              "confidence": 0.9900000095367432,
+              "damage": 560,
+              "deaths": 7,
+              "equipmentValue": 1200,
+              "hsPercent": 50.0,
+              "identityKey": "76561198000000203",
+              "kills": 6,
+              "money": 1900,
+              "side": "CT",
+              "steamidOrName": "76561198000000203"
+            }
+          },
+          {
+            "scoreboardRow": {
+              "alive": true,
+              "assists": 3,
+              "canonicalName": "delta_4",
+              "confidence": 0.9855555295944214,
+              "damage": 345,
+              "deaths": 7,
+              "equipmentValue": 2900,
+              "hsPercent": 0.0,
+              "identityKey": "76561198000000204",
+              "kills": 1,
+              "money": 2050,
+              "side": "CT",
+              "steamidOrName": "76561198000000204"
+            }
+          },
+          {
+            "scoreboardRow": {
+              "alive": true,
+              "assists": 0,
+              "canonicalName": "echo_five",
+              "confidence": 0.9888888597488403,
+              "damage": 135,
+              "deaths": 6,
+              "equipmentValue": 4050,
+              "hsPercent": 100.0,
+              "identityKey": "76561198000000205",
+              "kills": 1,
+              "money": 2050,
+              "side": "CT",
+              "steamidOrName": "76561198000000205"
+            }
+          },
+          {
+            "scoreboardRow": {
+              "alive": true,
+              "assists": 5,
+              "canonicalName": "foxtrot_six",
+              "confidence": 0.9900000095367432,
+              "damage": 875,
+              "deaths": 5,
+              "equipmentValue": 5150,
+              "hsPercent": 75.0,
+              "identityKey": "76561198000000206",
+              "kills": 12,
+              "money": 5650,
+              "side": "T",
+              "steamidOrName": "76561198000000206"
+            }
+          },
+          {
+            "scoreboardRow": {
+              "alive": true,
+              "assists": 3,
+              "canonicalName": "golf_seven",
+              "confidence": 0.9900000095367432,
+              "damage": 788,
+              "deaths": 4,
+              "equipmentValue": 3200,
+              "hsPercent": 42.0,
+              "identityKey": "76561198000000207",
+              "kills": 7,
+              "money": 3600,
+              "side": "T",
+              "steamidOrName": "76561198000000207"
+            }
+          },
+          {
+            "scoreboardRow": {
+              "alive": true,
+              "assists": 2,
+              "canonicalName": "hotel_eight",
+              "confidence": 0.9900000095367432,
+              "damage": 482,
+              "deaths": 6,
+              "equipmentValue": 4900,
+              "hsPercent": 66.0,
+              "identityKey": "76561198000000208",
+              "kills": 6,
+              "money": 4650,
+              "side": "T",
+              "steamidOrName": "76561198000000208"
+            }
+          },
+          {
+            "scoreboardRow": {
+              "alive": true,
+              "assists": 1,
+              "canonicalName": "india_nine",
+              "confidence": 0.9855555295944214,
+              "damage": 446,
+              "deaths": 6,
+              "equipmentValue": 5600,
+              "hsPercent": 33.0,
+              "identityKey": "76561198000000209",
+              "kills": 6,
+              "money": 6800,
+              "side": "T",
+              "steamidOrName": "76561198000000209"
+            }
+          },
+          {
+            "scoreboardRow": {
+              "alive": true,
+              "assists": 1,
+              "canonicalName": "juliet_ten",
+              "confidence": 0.9855555295944214,
+              "damage": 332,
+              "deaths": 6,
+              "equipmentValue": 3500,
+              "hsPercent": 66.0,
+              "identityKey": "76561198000000210",
+              "kills": 3,
+              "money": 4300,
+              "side": "T",
+              "steamidOrName": "76561198000000210"
+            }
+          }
+        ],
+        "observedAtMs": 1766658001000,
+        "seq": 8,
+        "source": "local-ocr"
+      },
+      "moment": "freeze_end",
+      "round": 5
+    }
+  ]
+}

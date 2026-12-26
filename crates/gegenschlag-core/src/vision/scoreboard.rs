@@ -70,6 +70,10 @@ pub struct ScoreboardColumns {
     pub hs_percent: f32,
     /// DMG column center `u`.
     pub dmg: f32,
+    /// Optional equipment-value column center `u` when the overlay exposes
+    /// an explicit equipment/gear column (absent on standard CS2 scoreboards).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub equipment: Option<f32>,
 }
 
 impl Default for ScoreboardColumns {
@@ -81,6 +85,7 @@ impl Default for ScoreboardColumns {
             assists: 0.755,
             hs_percent: 0.815,
             dmg: 0.868,
+            equipment: None,
         }
     }
 }
@@ -155,6 +160,9 @@ pub struct ScoreboardPlayerRow {
     /// Money in dollars.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub money: Option<i32>,
+    /// Optional equipment value when an explicit equipment column was parsed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub equipment_value: Option<i32>,
     /// Kills.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kills: Option<i32>,
@@ -264,7 +272,7 @@ impl ScoreboardExtraction {
                     money: row.money,
                     kills: row.kills,
                     deaths: row.deaths,
-                    equipment_value: None,
+                    equipment_value: row.equipment_value,
                     confidence: row.confidence,
                     assists: row.assists,
                     hs_percent: row.hs_percent,
@@ -546,6 +554,7 @@ fn discover_columns_and_header(
     let mut found_assists = None;
     let mut found_hs = None;
     let mut found_dmg = None;
+    let mut found_equipment = None;
     let mut header_words = Vec::new();
     for token in tokens {
         let lower = normalize_ocr_text(&token.token.text).to_ascii_lowercase();
@@ -570,6 +579,12 @@ fn discover_columns_and_header(
             } else if matches!(lower.as_str(), "dmg" | "omg" | "dmq") {
                 found_dmg = Some(token.u);
                 header_words.push(token.token.normalized_text());
+            } else if matches!(
+                lower.as_str(),
+                "equip" | "equipment" | "equipvalue" | "equipmentvalue" | "gear"
+            ) {
+                found_equipment = Some(token.u);
+                header_words.push(token.token.normalized_text());
             }
         }
     }
@@ -591,6 +606,7 @@ fn discover_columns_and_header(
     if let Some(u) = found_dmg {
         columns.dmg = u;
     }
+    columns.equipment = found_equipment;
     // Enforce monotonic column anchors (OCR misread guard): if discovered
     // anchors collide/out-of-order, keep fallback for the affected column.
     let fallback = ScoreboardColumns::default();
@@ -616,6 +632,23 @@ fn discover_columns_and_header(
         }
         if !ordered(columns.hs_percent, columns.dmg) {
             columns.dmg = (columns.hs_percent + (fallback.dmg - fallback.hs_percent)).min(0.99);
+        }
+    }
+    // Optional equipment anchor must be in range and not collide with any
+    // standard column (otherwise ignore it and leave equipment unparsed).
+    if let Some(e) = columns.equipment {
+        let collides = [
+            columns.money,
+            columns.kills,
+            columns.deaths,
+            columns.assists,
+            columns.hs_percent,
+            columns.dmg,
+        ]
+        .iter()
+        .any(|u| (u - e).abs() < 0.025);
+        if !e.is_finite() || !(0.0..=1.0).contains(&e) || collides {
+            columns.equipment = None;
         }
     }
     header.columns.extend(header_words);
@@ -851,21 +884,34 @@ fn parse_player_row(
     let is_header = lower_texts.iter().any(|t| {
         matches!(
             t.as_str(),
-            "money" | "kills" | "kill" | "deaths" | "assists" | "hs%" | "dmg" | "omg"
+            "money"
+                | "kills"
+                | "kill"
+                | "deaths"
+                | "assists"
+                | "hs%"
+                | "dmg"
+                | "omg"
+                | "equip"
+                | "equipment"
+                | "equipvalue"
+                | "equipmentvalue"
         )
     });
     if is_header {
         return None;
     }
     // Must have a money token or >= 4 numeric values and a name-ish token.
-    let money_candidates: Vec<(usize, &OcrToken, i32)> = tokens
+    let token_u = |t: &OcrToken| t.bbox.center_x() / roi.w.max(1) as f32;
+    let money_candidates: Vec<(usize, i32)> = tokens
         .iter()
         .enumerate()
         .filter_map(|(i, (_, t))| {
             let lower = t.normalized_text().to_ascii_lowercase();
-            parse_money(&lower).map(|value| (i, t, value))
+            parse_money(&lower).map(|value| (i, value))
         })
         .collect();
+    let explicit_money = !money_candidates.is_empty();
     let numeric_count = tokens
         .iter()
         .filter(|(_, t)| parse_numeric_parts(&t.normalized_text()).is_some())
@@ -876,31 +922,94 @@ fn parse_player_row(
         .any(|t| t.starts_with("alive") || t.contains("team_"));
     let mut row_warnings = Vec::new();
     let mut money = None;
+    let mut equipment_value = None;
+    let mut money_token_idx: Option<usize> = None;
+    let mut equip_token_idx: Option<usize> = None;
     let mut kills = None;
     let mut deaths = None;
     let mut assists = None;
     let mut hs_percent = None;
     let mut damage = None;
     let mut name_tokens: Vec<String> = Vec::new();
-    let money_u = money_candidates
-        .first()
-        .map(|(_, t, _)| t.bbox.center_x() / roi.w.max(1) as f32)
-        .unwrap_or(columns.money);
-    if let Some((_, _, value)) = money_candidates.first() {
-        money = Some(*value);
+
+    if !money_candidates.is_empty() {
+        // Pick the money token closest to the money column anchor; a second
+        // explicit currency-like token near an optional equipment anchor is
+        // parsed as equipment rather than discarded/duplicated.
+        if let Some((idx, value)) = money_candidates.iter().copied().min_by(|a, b| {
+            (token_u(&tokens[a.0].1) - columns.money)
+                .abs()
+                .total_cmp(&(token_u(&tokens[b.0].1) - columns.money).abs())
+                .then_with(|| a.0.cmp(&b.0))
+        }) {
+            money = Some(value);
+            money_token_idx = Some(idx);
+        }
+        if let Some(equip_anchor) = columns.equipment {
+            if let Some((idx, value)) = money_candidates
+                .iter()
+                .copied()
+                .filter(|(i, _)| Some(*i) != money_token_idx)
+                .map(|(i, v)| (i, v, (token_u(&tokens[i].1) - equip_anchor).abs()))
+                .filter(|(_, _, dist)| *dist <= 0.09)
+                .min_by(|a, b| a.2.total_cmp(&b.2).then_with(|| a.0.cmp(&b.0)))
+                .map(|(i, v, _)| (i, v))
+            {
+                equipment_value = Some(value);
+                equip_token_idx = Some(idx);
+            }
+        }
     }
+    // OCR sometimes drops the `$`/`S` currency prefix: accept a bare integer
+    // when it sits tightly on the calibrated money column.
+    if money_token_idx.is_none() {
+        let bare = tokens
+            .iter()
+            .enumerate()
+            .filter_map(|(i, (_, t))| {
+                let u = token_u(t);
+                let dist = (u - columns.money).abs();
+                if dist > 0.045 {
+                    return None;
+                }
+                // Do not reinterpret another column's numeric cell as bare
+                // money when it is closer to that column's anchor.
+                let other_dist = [
+                    columns.kills,
+                    columns.deaths,
+                    columns.assists,
+                    columns.hs_percent,
+                    columns.dmg,
+                ]
+                .iter()
+                .chain(columns.equipment.iter())
+                .map(|anchor| (u - anchor).abs())
+                .fold(f32::INFINITY, f32::min);
+                if other_dist <= dist + 0.005 {
+                    return None;
+                }
+                let lower = t.normalized_text().to_ascii_lowercase();
+                parse_bare_money(&lower).map(|value| (i, value, dist))
+            })
+            .min_by(|a, b| a.2.total_cmp(&b.2).then_with(|| a.0.cmp(&b.0)))
+            .map(|(i, value, _)| (i, value));
+        if let Some((idx, value)) = bare {
+            money = Some(value);
+            money_token_idx = Some(idx);
+        }
+    }
+    let money_u = money_token_idx
+        .map(|i| token_u(&tokens[i].1))
+        .unwrap_or(columns.money);
     let name_column_limit = (money_u.min(columns.money) - 0.055).max(0.05);
 
     // Collect name-side tokens left of the money/name boundary.
-    for (_, token) in &tokens {
-        let text = token.normalized_text();
-        let u = token.bbox.center_x() / roi.w.max(1) as f32;
-        if money_candidates
-            .iter()
-            .any(|(_, mt, _)| std::ptr::eq(*mt, token))
-        {
+    for (i, (_, token)) in tokens.iter().enumerate() {
+        if Some(i) == money_token_idx || Some(i) == equip_token_idx {
             continue;
         }
+        let text = token.normalized_text();
+        let u = token_u(token);
         if u < name_column_limit {
             let lower = text.to_ascii_lowercase();
             let is_meta = lower.starts_with("alive")
@@ -917,33 +1026,34 @@ fn parse_player_row(
         warnings.push(format!("row v={mean_v:.2}: skipped (no player name token)"));
         return None;
     }
-    if money_candidates.is_empty() && numeric_count < 4 {
+    if money_token_idx.is_none() && numeric_count < 4 {
         return None;
     }
-    if has_alive_or_team && money_candidates.is_empty() {
+    if has_alive_or_team && money_token_idx.is_none() {
         return None;
     }
     // Assign numeric fields to columns by nearest anchor, resolving collisions
     // by keeping the nearest and marking duplicate column values.
-    let anchors = [
+    let mut anchors: Vec<(&str, f32)> = vec![
         ("kills", columns.kills),
         ("deaths", columns.deaths),
         ("assists", columns.assists),
         ("hs", columns.hs_percent),
         ("dmg", columns.dmg),
     ];
+    if let Some(equip) = columns.equipment {
+        anchors.push(("equipment", equip));
+    }
+    anchors.sort_by(|a, b| a.1.total_cmp(&b.1));
     // Expand multi-number tokens into sequential columns starting at nearest.
     let mut used = std::collections::BTreeSet::new();
     // Re-collect with raw text to know percent / multi-part.
-    for (_, token) in &tokens {
-        let text = token.normalized_text();
-        let u = token.bbox.center_x() / roi.w.max(1) as f32;
-        if money_candidates
-            .iter()
-            .any(|(_, mt, _)| std::ptr::eq(*mt, token))
-        {
+    for (i, (_, token)) in tokens.iter().enumerate() {
+        if Some(i) == money_token_idx || Some(i) == equip_token_idx {
             continue;
         }
+        let text = token.normalized_text();
+        let u = token_u(token);
         if u < name_column_limit {
             continue;
         }
@@ -971,17 +1081,26 @@ fn parse_player_row(
                             .filter(|v| (0.0..=100.0).contains(v));
                     }
                     "dmg" => damage = int_in_range(0, 10_000),
+                    "equipment" => equipment_value = int_in_range(0, 16_000),
                     _ => {}
                 }
             }
         }
     }
-    if [kills, deaths, assists, hs_percent.map(|v| v as i32), damage]
-        .iter()
-        .all(|v| v.is_none())
+    if [
+        kills,
+        deaths,
+        assists,
+        hs_percent.map(|v| v as i32),
+        damage,
+        equipment_value,
+    ]
+    .iter()
+    .all(|v| v.is_none())
     {
         row_warnings.push("column anchors matched no numeric fields".to_string());
     }
+    let expected_fields: u8 = if columns.equipment.is_some() { 8 } else { 7 };
     let fields_found = [
         name_text.is_some(),
         money.is_some(),
@@ -990,15 +1109,38 @@ fn parse_player_row(
         assists.is_some(),
         hs_percent.is_some(),
         damage.is_some(),
+        equipment_value.is_some(),
     ]
     .iter()
+    .take(expected_fields as usize)
     .filter(|x| **x)
     .count() as u8;
     if fields_found < 3 && money.is_none() {
         return None;
     }
+    // A bare (no `$`/`S`) money token needs corroborating stat cells so
+    // half-win/aux rows cannot turn into bogus two-field player rows.
+    if !explicit_money {
+        let stat_fields = [
+            kills.is_some(),
+            deaths.is_some(),
+            assists.is_some(),
+            hs_percent.is_some(),
+            damage.is_some(),
+            equipment_value.is_some(),
+        ]
+        .iter()
+        .filter(|x| **x)
+        .count();
+        if stat_fields < 2 {
+            warnings.push(format!(
+                "row v={mean_v:.2}: skipped (bare money token without enough stat cells)"
+            ));
+            return None;
+        }
+    }
     let mean_conf = tokens.iter().map(|(_, t)| t.confidence).sum::<f32>() / tokens.len() as f32;
-    let mut confidence = mean_conf * (0.55 + 0.45 * (fields_found as f32 / 7.0));
+    let mut confidence = mean_conf * (0.55 + 0.45 * (fields_found as f32 / expected_fields as f32));
     if money.is_none() {
         confidence *= 0.85;
         row_warnings.push("money column missing".to_string());
@@ -1007,8 +1149,10 @@ fn parse_player_row(
         confidence *= 0.8;
         row_warnings.push("name not parsed".to_string());
     }
-    if fields_found < 7 {
-        row_warnings.push(format!("only {fields_found}/7 fields parsed"));
+    if fields_found < expected_fields {
+        row_warnings.push(format!(
+            "only {fields_found}/{expected_fields} fields parsed"
+        ));
     }
     warnings.extend(
         row_warnings
@@ -1026,6 +1170,7 @@ fn parse_player_row(
         row: ScoreboardPlayerRow {
             name_text,
             money,
+            equipment_value,
             kills,
             deaths,
             assists,
@@ -1147,7 +1292,19 @@ fn is_name_like(text: &str) -> bool {
     let lower = trimmed.to_ascii_lowercase();
     if matches!(
         lower.as_str(),
-        "money" | "kills" | "kill" | "deaths" | "assists" | "hs%" | "dmg" | "omg" | "alive"
+        "money"
+            | "kills"
+            | "kill"
+            | "deaths"
+            | "assists"
+            | "hs%"
+            | "dmg"
+            | "omg"
+            | "alive"
+            | "equip"
+            | "equipment"
+            | "equipvalue"
+            | "equipmentvalue"
     ) {
         return false;
     }
@@ -1160,45 +1317,111 @@ fn is_name_like(text: &str) -> bool {
 
 fn is_money_text(lower: &str) -> bool {
     strip_money_prefix(lower)
-        .map(|rest| {
-            let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
-            digits.len() >= 2 && digits.len() <= 5
-        })
-        .unwrap_or(false)
+        .and_then(parse_money_digits)
+        .is_some()
 }
 
 fn strip_money_prefix(lower: &str) -> Option<&str> {
     let trimmed = lower.trim();
-    let rest = trimmed
+    trimmed
         .strip_prefix('$')
         .or_else(|| trimmed.strip_prefix("\\$"))
+        .or_else(|| trimmed.strip_prefix('§'))
         .or_else(|| {
             trimmed
                 .strip_prefix('s')
                 .filter(|r| r.chars().next().is_some_and(|c| c.is_ascii_digit()))
-        });
-    rest
+        })
 }
 
-fn parse_money(lower: &str) -> Option<i32> {
-    let rest = strip_money_prefix(lower)?;
-    let digits: String = rest
-        .chars()
-        .take_while(|c| c.is_ascii_digit() || *c == 'o' || *c == 'O')
-        .map(|c| match c {
-            'o' | 'O' => '0',
-            other => other,
-        })
-        .collect();
+fn parse_money_digits(rest: &str) -> Option<i32> {
+    let rest = rest.trim_start();
+    let mut digits = String::new();
+    for ch in rest.chars() {
+        match ch {
+            '0'..='9' => digits.push(ch),
+            'o' | 'O' => digits.push('0'),
+            ',' => {}
+            c if c.is_whitespace() || c == '.' || c == '%' => {
+                if digits.is_empty() {
+                    return None;
+                }
+                break;
+            }
+            _ => {
+                if digits.is_empty() {
+                    return None;
+                }
+                break;
+            }
+        }
+    }
     if digits.len() < 2 || digits.len() > 6 {
         return None;
     }
     let value = digits.parse::<i32>().ok()?;
-    if (0..=16_000).contains(&value) {
-        Some(value)
-    } else {
-        None
+    (0..=16_000).contains(&value).then_some(value)
+}
+
+fn parse_money(lower: &str) -> Option<i32> {
+    let rest = strip_money_prefix(lower)?;
+    parse_money_digits(rest)
+}
+
+fn parse_bare_money(lower: &str) -> Option<i32> {
+    let trimmed = lower.trim();
+    if trimmed.is_empty()
+        || !trimmed
+            .chars()
+            .all(|c| c.is_ascii_digit() || c == 'o' || c == 'O' || c == ',')
+    {
+        return None;
     }
+    parse_money_digits(trimmed)
+}
+
+/// Normalize an OCR numeric cell token (`1O`, `7O%`, `S0%`) conservatively.
+/// Only applies letter->digit confusables when the token already contains a
+/// digit or percent sign, so plain names/words are never treated as numbers.
+fn normalize_numeric_token(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let has_digit_or_percent = trimmed.chars().any(|c| c.is_ascii_digit() || c == '%');
+    let mut out = String::new();
+    for ch in trimmed.chars() {
+        let mapped = match ch {
+            '0'..='9' | '.' | '-' | '+' | '%' => ch,
+            'o' | 'O' | 'Q' => {
+                if !has_digit_or_percent {
+                    return None;
+                }
+                '0'
+            }
+            'l' | 'I' | '|' => {
+                if !has_digit_or_percent {
+                    return None;
+                }
+                '1'
+            }
+            's' | 'S' => {
+                if !has_digit_or_percent {
+                    return None;
+                }
+                '5'
+            }
+            ',' => {
+                if !has_digit_or_percent {
+                    return None;
+                }
+                ','
+            }
+            _ => return None,
+        };
+        out.push(mapped);
+    }
+    Some(out)
 }
 
 /// Parse one or more numeric parts from an OCR token (e.g. `"6 60"`).
@@ -1211,20 +1434,14 @@ fn parse_numeric_parts(text: &str) -> Option<Vec<(String, bool)>> {
     let mut parts = Vec::new();
     for raw in trimmed.split_whitespace() {
         let has_percent = raw.contains('%');
-        let cleaned: String = raw
+        let normalized = normalize_numeric_token(raw)?;
+        let cleaned: String = normalized
             .chars()
             .filter(|c| c.is_ascii_digit() || *c == '.' || *c == '%')
             .collect();
-        let cleaned = cleaned.replace('%', "");
+        let cleaned = cleaned.replace(['%', ','], "");
         if cleaned.is_empty() {
             continue;
-        }
-        // Reject strings containing unrelated letters (except lone x noise).
-        let allowed_chars = raw
-            .chars()
-            .all(|c| c.is_ascii_digit() || c == '%' || c == '.' || c == '-' || c == '+');
-        if !allowed_chars {
-            return None;
         }
         if cleaned.parse::<f64>().is_err() {
             return None;
@@ -1552,6 +1769,111 @@ mod tests {
         assert_eq!(out.teams[0].side.as_deref(), Some("CT"));
         assert_eq!(out.teams[1].side.as_deref(), Some("T"));
         assert!(out.assumptions.iter().any(|a| a.contains("top block=CT")));
+    }
+
+    #[test]
+    fn ocr_numeric_variants_bare_money_and_equipment_column() {
+        let mut tokens = vec![
+            tok("Competitive | Dust II", 300.0, 205.0, 200.0, 14.0),
+            tok("13:04", 1000.0, 205.0, 60.0, 14.0),
+            tok("Money", 740.0, 225.0, 50.0, 12.0),
+            tok("Kills", 805.0, 225.0, 30.0, 12.0),
+            tok("Deaths", 845.0, 225.0, 40.0, 12.0),
+            tok("Assists", 900.0, 225.0, 40.0, 12.0),
+            tok("HS%", 955.0, 225.0, 30.0, 12.0),
+            tok("DMG", 1010.0, 225.0, 30.0, 12.0),
+            tok("Equipment", 1030.0, 225.0, 70.0, 12.0),
+        ];
+        // Row 1: OCR confusables in numeric cells, `S` money prefix, comma,
+        // explicit `$` equipment value.
+        tokens.extend([
+            tok("alpha_one", 390.0, 275.0, 80.0, 12.0),
+            tok("S2,500", 735.0, 275.0, 40.0, 12.0),
+            tok("1O", 805.0, 275.0, 30.0, 12.0),
+            tok("6", 861.0, 275.0, 12.0, 12.0),
+            tok("3", 900.0, 275.0, 12.0, 12.0),
+            tok("7O%", 955.0, 275.0, 30.0, 12.0),
+            tok("8S8", 1010.0, 275.0, 30.0, 12.0),
+            tok("$4200", 1035.0, 275.0, 60.0, 12.0),
+        ]);
+        // Row 2: bare money token (no currency prefix), bare equipment value,
+        // ambiguous `O` assist is not fabricated as a number.
+        tokens.extend([
+            tok("bravo_two", 390.0, 300.0, 80.0, 12.0),
+            tok("1900", 735.0, 300.0, 40.0, 12.0),
+            tok("7", 805.0, 300.0, 30.0, 12.0),
+            tok("3", 861.0, 300.0, 12.0, 12.0),
+            tok("O", 900.0, 300.0, 12.0, 12.0),
+            tok("5O%", 955.0, 300.0, 30.0, 12.0),
+            tok("439", 1010.0, 300.0, 30.0, 12.0),
+            tok("3100", 1038.0, 300.0, 54.0, 12.0),
+        ]);
+        let out = extract_scoreboard(
+            &tokens,
+            1366,
+            768,
+            &RoiProfile::cs2_default(),
+            &ScoreboardConfig::default(),
+        );
+        assert!(out.detection.detected, "{:?}", out.detection);
+        assert!(out.columns.equipment.is_some(), "{:?}", out.columns);
+        let rows: Vec<&ScoreboardPlayerRow> =
+            out.teams.iter().flat_map(|t| t.players.iter()).collect();
+        assert_eq!(rows.len(), 2, "{:#?}", out.warnings);
+        assert_eq!(rows[0].name_text.as_deref(), Some("alpha_one"));
+        assert_eq!(rows[0].money, Some(2500));
+        assert_eq!(rows[0].kills, Some(10));
+        assert_eq!(rows[0].deaths, Some(6));
+        assert_eq!(rows[0].assists, Some(3));
+        assert_eq!(rows[0].hs_percent, Some(70.0));
+        assert_eq!(rows[0].damage, Some(858));
+        assert_eq!(rows[0].equipment_value, Some(4200));
+        assert_eq!(rows[0].fields_found, 8);
+
+        assert_eq!(rows[1].name_text.as_deref(), Some("bravo_two"));
+        assert_eq!(rows[1].money, Some(1900));
+        assert_eq!(rows[1].kills, Some(7));
+        assert_eq!(rows[1].deaths, Some(3));
+        assert_eq!(rows[1].assists, None);
+        assert_eq!(rows[1].hs_percent, Some(50.0));
+        assert_eq!(rows[1].damage, Some(439));
+        assert_eq!(rows[1].equipment_value, Some(3100));
+        assert!(rows[1].warnings.iter().any(|w| w.contains("only")));
+    }
+
+    #[test]
+    fn scoreboard_unknown_malformed_fields_stay_none() {
+        let mut tokens = synthetic_scoreboard_tokens();
+        // Corrupt/remove fields on the first roster row; unknown data must stay
+        // explicit None with warnings, never fabricated from nearby columns.
+        tokens.retain(|t| !(t.bbox.y == 275.0 && t.text == "$2500"));
+        for t in &mut tokens {
+            if t.bbox.y == 275.0 && t.text == "10" {
+                t.text = "9999".to_string();
+            }
+            if t.bbox.y == 275.0 && t.text == "800" {
+                t.text = "??".to_string();
+            }
+        }
+        let out = extract_scoreboard(
+            &tokens,
+            1366,
+            768,
+            &RoiProfile::cs2_default(),
+            &ScoreboardConfig::default(),
+        );
+        let row = &out.teams[0].players[0];
+        assert_eq!(row.name_text.as_deref(), Some("alpha_one"));
+        assert_eq!(row.money, None);
+        assert_eq!(row.kills, None);
+        assert_eq!(row.hs_percent, Some(60.0));
+        assert_eq!(row.damage, None);
+        assert_eq!(row.equipment_value, None);
+        assert!(row
+            .warnings
+            .iter()
+            .any(|w| w.contains("money column missing")));
+        assert!(row.fields_found < 7);
     }
 
     #[test]

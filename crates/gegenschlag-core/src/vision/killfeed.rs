@@ -654,21 +654,35 @@ fn is_noise_token(text: &str) -> bool {
 }
 
 fn detect_marker_token(lower: &str, markers: &mut KillfeedMarkers) -> bool {
-    match lower {
-        "hs" | "headshot" | "headshot!" | "hshot" => {
+    match normalize_marker_token(lower).as_str() {
+        "hs" | "headshot" | "hshot" => {
             markers.headshot = Some(true);
             true
         }
-        "pen" | "penetrated" | "wallbang" | "wallbang!" => {
+        "pen" | "penetrated" | "wallbang" => {
             markers.penetration = Some(true);
             true
         }
-        "blind" | "blinded" => {
+        "blind" | "blinded" | "flashed" | "flash" => {
             markers.blinded = Some(true);
             true
         }
         _ => false,
     }
+}
+
+/// Normalize a potential marker token for punctuation/case-insensitive
+/// matching (`HS!`, `Pen.`, `HEADSHOT`, `wall-bang` -> compact aliases).
+fn normalize_marker_token(lower: &str) -> String {
+    lower
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect()
+}
+
+fn is_marker_text(text: &str) -> bool {
+    let mut markers = KillfeedMarkers::default();
+    detect_marker_token(text, &mut markers)
 }
 
 /// Map common CS2 weapon aliases (including OCR-confusable spellings) to
@@ -689,16 +703,20 @@ pub fn canonical_weapon_text(raw: &str) -> Option<String> {
     // OCR-confusable replacements only when the compact token is short and
     // matches a known alias set below.
     let alias = match compact.as_str() {
-        "ak47" | "ak-47" | "ak47s" | "ak" | "ak74" | "akm" => "ak47",
-        "m4a4" | "m4" | "m4a4s" => "m4a4",
-        "m4a1s" | "m4a1" | "m4a1silencer" | "m4a1-s" | "ma1s" => "m4a1_s",
+        "ak47" | "ak" | "ak74" | "akm" => "ak47",
+        "m4a4" | "m4" => "m4a4",
+        "m4a1s" | "m4a1" | "m4a1silencer" | "ma1s" => "m4a1_s",
         "awp" | "avp" => "awp",
-        "deagle" | "desert-eagle" => "deagle",
-        "usp" | "usps" | "usp-s" => "usp_s",
+        "deagle" | "deserteagle" => "deagle",
+        "usp" | "usps" | "uspsilencer" => "usp_s",
         "glock" | "glock18" => "glock",
+        "p2000" => "p2000",
         "p250" => "p250",
         "fiveseven" | "fivesevn" | "57" => "fiveseven",
         "tec9" => "tec9",
+        "dualberettas" | "elite" | "berettas" => "dualberettas",
+        "cz75" | "cz75a" | "cz75auto" => "cz75_auto",
+        "revolver" | "r8" | "r8revolver" => "revolver",
         "mp9" => "mp9",
         "mac10" => "mac10",
         "mp7" => "mp7",
@@ -706,7 +724,7 @@ pub fn canonical_weapon_text(raw: &str) -> Option<String> {
         "ump45" | "ump" => "ump45",
         "p90" => "p90",
         "bizon" => "bizon",
-        "galil" | "galilar" | "galil-ar" => "galil",
+        "galil" | "galilar" => "galil",
         "famas" => "famas",
         "aug" => "aug",
         "sg556" | "sg553" | "sg" => "sg556",
@@ -719,19 +737,19 @@ pub fn canonical_weapon_text(raw: &str) -> Option<String> {
         "sawedoff" => "sawedoff",
         "m249" => "m249",
         "negev" => "negev",
-        "taser" | "zeus" => "taser",
-        "knife" | "melee" => "knife",
-        "knife-bayonet" | "bayonet" => "knife_bayonet",
-        "knife-karambit" | "karambit" => "knife_karambit",
-        "knife-butterfly" | "butterfly" => "knife_butterfly",
-        "knife-m9" | "m9bayonet" => "knife_m9_bayonet",
-        "knife-ursus" | "ursus" => "knife_ursus",
+        "taser" | "zeus" | "zeusx27" => "taser",
+        "knife" | "melee" | "knifet" | "knifect" => "knife",
+        "knifebayonet" | "bayonet" => "knife_bayonet",
+        "knifekarambit" | "karambit" => "knife_karambit",
+        "knifebutterfly" | "butterfly" => "knife_butterfly",
+        "knifem9" | "knifem9bayonet" | "m9bayonet" => "knife_m9_bayonet",
+        "knifeursus" | "ursus" => "knife_ursus",
         "c4" | "bomb" => "c4",
         "flashbang" | "flash" => "flashbang",
         "smoke" | "smokegrenade" => "smokegrenade",
         "hegrenade" | "he" | "frag" => "hegrenade",
         "molotov" => "molotov",
-        "incendiary" | "inc" => "incendiary",
+        "incendiary" | "incgrenade" | "inc" => "incendiary",
         "decoy" => "decoy",
         _ => {
             // Fallback to the shared rules canonicalizer only for exact ASCII
@@ -854,10 +872,7 @@ fn parse_combined_text(
         let mut filtered = Vec::new();
         for token in tokens.drain(..) {
             let lower = token.to_ascii_lowercase();
-            if matches!(
-                lower.as_str(),
-                "hs" | "headshot" | "headshot!" | "pen" | "wallbang"
-            ) {
+            if is_marker_text(&lower) {
                 continue;
             }
             if let Some(canon) = canonical_weapon_text(&lower) {
@@ -958,30 +973,63 @@ fn has_unexplained_name_content(raw: &str, mentions: &[crate::identity::NameMent
             cursor = pos + needle.len();
         }
     }
-    let leftover: String = chars
-        .iter()
-        .zip(covered.iter())
-        .filter(|(_, cov)| !**cov)
-        .map(|(c, _)| *c)
-        .collect();
-    // Strip bracketed tags (including malformed/empty tags).
-    let mut without_tags = String::new();
-    let mut in_tag = false;
-    for ch in leftover.chars() {
-        if ch == '[' {
-            in_tag = true;
-            continue;
-        }
-        if ch == ']' {
-            in_tag = false;
-            continue;
-        }
-        if !in_tag {
-            without_tags.push(ch);
+    // Uncovered characters retaining their raw indices so attached tag/noise
+    // fragments can be distinguished from independent unknown names.
+    let mut leftover: Vec<(usize, char)> = Vec::new();
+    for (idx, ch) in chars.iter().copied().enumerate() {
+        if !covered[idx] {
+            leftover.push((idx, ch));
         }
     }
-    for token in without_tags.split_whitespace() {
-        let lower = token.to_ascii_lowercase();
+    // Strip complete `[...]` tags from leftover while keeping unmatched `]`
+    // or unclosed `[` fragments as visible noise tokens.
+    let mut without_tags: Vec<(usize, char)> = Vec::new();
+    let mut in_tag_buf: Vec<(usize, char)> = Vec::new();
+    let mut in_tag = false;
+    for (idx, ch) in leftover {
+        if in_tag {
+            in_tag_buf.push((idx, ch));
+            if ch == ']' {
+                in_tag_buf.clear();
+                in_tag = false;
+            }
+            continue;
+        }
+        if ch == '[' {
+            in_tag = true;
+            in_tag_buf.clear();
+            in_tag_buf.push((idx, ch));
+            continue;
+        }
+        without_tags.push((idx, ch));
+    }
+    if in_tag {
+        without_tags.extend(in_tag_buf);
+    }
+    // Split into whitespace-separated tokens with their raw index ranges.
+    // Covered mentions break tokens too, so `donk666` between `+]` and
+    // `MBAPPEEEK` never glues the leftover fragments into one token.
+    let mut token: Vec<(usize, char)> = Vec::new();
+    let mut tokens: Vec<Vec<(usize, char)>> = Vec::new();
+    let mut last_idx: Option<usize> = None;
+    for item in without_tags {
+        let gap = last_idx.map(|p| p + 1 != item.0).unwrap_or(false);
+        if (item.1.is_whitespace() || gap) && !token.is_empty() {
+            tokens.push(std::mem::take(&mut token));
+        }
+        if item.1.is_whitespace() {
+            last_idx = None;
+        } else {
+            token.push(item);
+            last_idx = Some(item.0);
+        }
+    }
+    if !token.is_empty() {
+        tokens.push(token);
+    }
+    for token in tokens {
+        let token_text: String = token.iter().map(|(_, c)| *c).collect();
+        let lower = token_text.to_ascii_lowercase();
         let lower = lower.trim_matches(|c: char| !c.is_alphanumeric());
         if lower.is_empty() {
             continue;
@@ -989,19 +1037,51 @@ fn has_unexplained_name_content(raw: &str, mentions: &[crate::identity::NameMent
         if lower.chars().all(|c| c == '+') || lower == "|" {
             continue;
         }
-        if matches!(
-            lower,
-            "hs" | "headshot" | "headshot!" | "pen" | "wallbang" | "blind" | "blinded"
-        ) {
+        if is_marker_text(lower) {
             continue;
         }
         if canonical_weapon_text(lower).is_some() {
             continue;
         }
-        // Remaining alphanumeric name-like content is unexplained.
-        if lower.chars().filter(|c| c.is_alphanumeric()).count() >= 2 {
-            return true;
+        if lower.chars().filter(|c| c.is_alphanumeric()).count() < 2 {
+            continue;
         }
+        // Attached OCR tag/pipe noise glued to a covered roster mention (e.g.
+        // `Ex3rciceopNok]` or `donk666MBAPPEEEK|`) is not an independent name.
+        let start = token.first().map(|(i, _)| *i).unwrap_or(0);
+        let end = token.last().map(|(i, _)| *i).unwrap_or(start);
+        let has_tag_noise = token_text
+            .chars()
+            .any(|c| matches!(c, '[' | ']' | '|' | '(' | ')'));
+        if has_tag_noise {
+            let adjacent_strict =
+                (start > 0 && covered[start - 1]) || (end + 1 < chars.len() && covered[end + 1]);
+            let mut prev = start;
+            let mut adjacent_prev = false;
+            while prev > 0 {
+                prev -= 1;
+                if chars[prev].is_whitespace() {
+                    continue;
+                }
+                adjacent_prev = covered[prev];
+                break;
+            }
+            let mut next = end + 1;
+            let mut adjacent_next = false;
+            while next < chars.len() {
+                if chars[next].is_whitespace() {
+                    next += 1;
+                    continue;
+                }
+                adjacent_next = covered[next];
+                break;
+            }
+            if adjacent_strict || adjacent_prev || adjacent_next {
+                continue;
+            }
+        }
+        // Remaining alphanumeric name-like content is unexplained.
+        return true;
     }
     false
 }
@@ -1199,6 +1279,32 @@ mod tests {
     }
 
     #[test]
+    fn roster_mention_split_tolerates_attached_ocr_tag_noise() {
+        let mut resolver = IdentityResolver::new();
+        resolver.add_gsi_profile("1", "certa1n", Some(IdentitySide::CT));
+        resolver.add_gsi_profile("2", "[MBAPPEEEK] Ex3rcice", Some(IdentitySide::CT));
+        resolver.add_gsi_profile("3", "[добрячок] Shten1k", Some(IdentitySide::T));
+        resolver.add_gsi_profile("4", "[..♥] donk666", Some(IdentitySide::T));
+        resolver.add_gsi_profile("5", "Kazior1", Some(IdentitySide::T));
+
+        let (k, a, v) =
+            roster_mention_split("certa1n + [MBAPPEEEK] Ex3rciceopNok] Shten1k", &resolver)
+                .expect("attached tag noise should not block roster split");
+        assert_eq!(k.as_deref(), Some("certa1n"));
+        assert_eq!(a, vec!["[MBAPPEEEK] Ex3rcice"]);
+        assert_eq!(v.as_deref(), Some("Shten1k"));
+
+        let (k, a, v) = roster_mention_split("Kazior1 +]donk666MBAPPEEEK| Ex3rcice", &resolver)
+            .expect("attached pipe/tag noise should not block roster split");
+        assert_eq!(k.as_deref(), Some("Kazior1"));
+        assert_eq!(a, vec!["donk666"]);
+        assert_eq!(v.as_deref(), Some("Ex3rcice"));
+
+        // Unknown independent name content still blocks the roster split.
+        assert!(roster_mention_split("certa1n + UnknownPlayer Shten1k", &resolver).is_none());
+    }
+
+    #[test]
     fn parses_merged_single_token_row() {
         let tokens = vec![tok(
             "certa1n + [MBAPPEE] Ex3rcice [paok] Shten1k",
@@ -1238,11 +1344,24 @@ mod tests {
     fn weapon_text_aliases_and_markers() {
         assert_eq!(canonical_weapon_text("AK-47").as_deref(), Some("ak47"));
         assert_eq!(canonical_weapon_text("M4A1-S").as_deref(), Some("m4a1_s"));
+        assert_eq!(
+            canonical_weapon_text("Desert Eagle").as_deref(),
+            Some("deagle")
+        );
+        assert_eq!(canonical_weapon_text("P2000").as_deref(), Some("p2000"));
+        assert_eq!(
+            canonical_weapon_text("CZ75-Auto").as_deref(),
+            Some("cz75_auto")
+        );
         assert_eq!(canonical_weapon_text("knife").as_deref(), Some("knife"));
+        assert_eq!(
+            canonical_weapon_text("Knife M9 Bayonet").as_deref(),
+            Some("knife_m9_bayonet")
+        );
         let tokens = vec![
             tok("certa1n", 0.95, 100.0, 60.0, 50.0, 12.0),
             tok("AK-47", 0.9, 170.0, 60.0, 30.0, 12.0),
-            tok("HS", 0.9, 205.0, 60.0, 14.0, 12.0),
+            tok("HS!", 0.9, 205.0, 60.0, 14.0, 12.0),
             tok("donk666", 0.95, 280.0, 60.0, 55.0, 12.0),
         ];
         let out = extract_killfeed(
@@ -1258,6 +1377,76 @@ mod tests {
         assert_eq!(out.rows[0].weapon_canonical.as_deref(), Some("ak47"));
         assert_eq!(out.rows[0].markers.headshot, Some(true));
         assert_eq!(out.rows[0].victim_text.as_deref(), Some("donk666"));
+        // Punctuation-tolerant marker aliases and weapon names are not names.
+        for (token, pump) in [("PEN.", true), ("Wall-bang", true), ("Blinded!", false)] {
+            let toks = vec![
+                tok("certa1n", 0.95, 100.0, 60.0, 50.0, 12.0),
+                tok(token, 0.9, 170.0, 60.0, 30.0, 12.0),
+                tok("donk666", 0.95, 280.0, 60.0, 55.0, 12.0),
+            ];
+            let row = extract_killfeed(
+                &toks,
+                1366,
+                768,
+                &KillfeedConfig::default(),
+                &[],
+                None,
+                None,
+            )
+            .rows
+            .remove(0);
+            assert_eq!(row.victim_text.as_deref(), Some("donk666"));
+            if pump {
+                assert_eq!(row.markers.penetration, Some(true));
+            } else {
+                assert_eq!(row.markers.blinded, Some(true));
+            }
+        }
+    }
+
+    #[test]
+    fn unknown_names_stay_unresolved_and_are_never_fabricated() {
+        let tokens = vec![
+            tok("MysteryPlayer", 0.95, 100.0, 60.0, 70.0, 12.0),
+            tok("OtherUnknown", 0.94, 300.0, 60.0, 70.0, 12.0),
+        ];
+        let resolver = test_resolver();
+        let out = extract_killfeed(
+            &tokens,
+            1366,
+            768,
+            &KillfeedConfig::default(),
+            &[],
+            Some(&resolver),
+            None,
+        );
+        assert_eq!(out.rows.len(), 1);
+        let row = &out.rows[0];
+        assert_eq!(row.killer_text.as_deref(), Some("MysteryPlayer"));
+        assert_eq!(row.victim_text.as_deref(), Some("OtherUnknown"));
+        for identity in [&row.killer_identity, &row.victim_identity] {
+            let identity = identity.as_ref().expect("resolver result present");
+            assert!(!identity.is_resolved());
+            assert!(identity.key.is_none());
+            assert!(identity.canonical_name.is_none());
+        }
+        let observations = out.to_observations();
+        assert_eq!(observations.len(), 1);
+        match &observations[0] {
+            crate::vision::VisionObservation::KillfeedKill {
+                killer,
+                victim,
+                killer_identity_key,
+                victim_identity_key,
+                ..
+            } => {
+                assert_eq!(killer.as_deref(), Some("MysteryPlayer"));
+                assert_eq!(victim.as_deref(), Some("OtherUnknown"));
+                assert!(killer_identity_key.is_none());
+                assert!(victim_identity_key.is_none());
+            }
+            other => panic!("unexpected observation: {other:?}"),
+        }
     }
 
     #[test]

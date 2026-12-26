@@ -1469,9 +1469,7 @@
         "actualRows": 23,
         "comparison": {
           "failures": [
-            "s1_05 row 2: expected K=76561198000000007 A=['76561198000000006'] V=76561198000000003 got K=76561198000000007 A=[None] V=76561198000000003",
-            "s1_19 row 1: expected K=76561198000000001 A=['76561198000000003'] V=76561198000000009 got K=me roll KEx3rcice A=[] V=76561198000000009",
-            "s1_21 row 1: expected K=76561198000000001 A=['76561198000000003'] V=76561198000000009 got K=76561198000000001 A=[None] V=76561198000000009"
+            "s1_19 row 1: expected K=76561198000000001 A=['76561198000000003'] V=76561198000000009 got K=me roll KEx3rcice A=[] V=76561198000000009"
           ],
           "frames": {
             "s1_05": {
@@ -1539,21 +1537,21 @@
                 {
                   "actual": {
                     "assistKeys": [
-                      null
+                      "76561198000000006"
                     ],
                     "assistsText": [
-                      "]donk666MBAPPEEEK"
+                      "donk666"
                     ],
                     "killerKey": "76561198000000007",
                     "killerText": "Kazior1",
                     "victimKey": "76561198000000003",
                     "victimText": "Ex3rcice",
                     "warnings": [
-                      "merged single-token row split heuristically"
+                      "roster mention split of merged OCR text"
                     ]
                   },
-                  "assists_loose_text": false,
-                  "assists_ok": false,
+                  "assists_loose_text": true,
+                  "assists_ok": true,
                   "expected": {
                     "assists": [
                       "[..\u2665] donk666"
@@ -1564,7 +1562,7 @@
                   "index": 2,
                   "killer_loose_text": true,
                   "killer_ok": true,
-                  "strict": false,
+                  "strict": true,
                   "victim_loose_text": true,
                   "victim_ok": true
                 },
@@ -1689,21 +1687,21 @@
                 {
                   "actual": {
                     "assistKeys": [
-                      null
+                      "76561198000000003"
                     ],
                     "assistsText": [
-                      "[MBAPPEEEK] Ex3rciceopNok]"
+                      "[MBAPPEEEK] Ex3rcice"
                     ],
                     "killerKey": "76561198000000001",
                     "killerText": "certa1n",
                     "victimKey": "76561198000000009",
                     "victimText": "Shten1k",
                     "warnings": [
-                      "merged single-token row split heuristically"
+                      "roster mention split of merged OCR text"
                     ]
                   },
-                  "assists_loose_text": false,
-                  "assists_ok": false,
+                  "assists_loose_text": true,
+                  "assists_ok": true,
                   "expected": {
                     "assists": [
                       "[MBAPPEEEK] Ex3rcice"
@@ -1714,7 +1712,7 @@
                   "index": 1,
                   "killer_loose_text": true,
                   "killer_ok": true,
-                  "strict": false,
+                  "strict": true,
                   "victim_loose_text": true,
                   "victim_ok": true
                 },
@@ -2200,14 +2198,14 @@
           "totals": {
             "actual_rows": 23,
             "aligned_rows": 23,
-            "assists_loose_text": 18,
-            "assists_strict": 20,
+            "assists_loose_text": 20,
+            "assists_strict": 22,
             "expected_rows": 23,
             "frames": 8,
             "killer_loose_text": 21,
             "killer_strict": 22,
             "row_count_exact_frames": 8,
-            "strict_rows": 20,
+            "strict_rows": 22,
             "victim_loose_text": 22,
             "victim_strict": 23
           }
@@ -3964,6 +3962,7 @@
               ],
               "warnings": [
                 "row v=0.54: skipped (no player name token)",
+                "row v=0.59: skipped (bare money token without enough stat cells)",
                 "row v=0.64: skipped (no player name token)"
               ]
             },

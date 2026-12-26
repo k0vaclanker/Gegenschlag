@@ -1494,6 +1494,17 @@ session artifacts.
   CLI and fixtures are validation-only; `vision.status` remains the disabled
   stub. See [`vision-extraction-validation.md`](vision-extraction-validation.md).
 
+- 2026-12-26: vision extraction follow-up (additive docs/tests only, no
+  protocol methods/events/fields changed): headless `gegenschlag-vision bridge`
+  emits validated `ObservationBatch` and `economy.observe`-compatible
+  `visionBatches` payloads from pure extraction output (fixtures tested through
+  core adaptation and engine `economy.observe` integration), plus
+  small-vs-medium OCR comparison/fixture-robustness coverage. `vision.status`
+  remains the disabled stub; no runtime capture/OCR/provider is wired into the
+  engine and no runtime UI ingestion is claimed. See
+  [`vision-extraction-validation.md`](vision-extraction-validation.md) and
+  [`ocr-inference-validation.md`](ocr-inference-validation.md).
+
 - 2026-12-25/26: recorded-GGSC_TestTool ingestion hardening (additive, all
   prior fields/events preserved): `GameState::from_slice`/`from_str` and engine
   raw payload parsing tolerate a leading UTF-8 BOM; `player.xpoverload` is

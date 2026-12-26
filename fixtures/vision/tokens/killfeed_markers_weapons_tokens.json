@@ -1,0 +1,107 @@
+{
+  "frameWidth": 1366,
+  "frameHeight": 768,
+  "source": "synthetic-killfeed-markers-weapons",
+  "results": [
+    {
+      "text": "alpha_one",
+      "confidence": 0.96,
+      "bbox": {
+        "x": 1000,
+        "y": 60,
+        "w": 60,
+        "h": 12
+      }
+    },
+    {
+      "text": "Desert Eagle",
+      "confidence": 0.93,
+      "bbox": {
+        "x": 1120,
+        "y": 60,
+        "w": 75,
+        "h": 12
+      }
+    },
+    {
+      "text": "PEN.",
+      "confidence": 0.92,
+      "bbox": {
+        "x": 1200,
+        "y": 60,
+        "w": 35,
+        "h": 12
+      }
+    },
+    {
+      "text": "HS!",
+      "confidence": 0.94,
+      "bbox": {
+        "x": 1240,
+        "y": 60,
+        "w": 25,
+        "h": 12
+      }
+    },
+    {
+      "text": "bravo_two",
+      "confidence": 0.96,
+      "bbox": {
+        "x": 1270,
+        "y": 60,
+        "w": 60,
+        "h": 12
+      }
+    },
+    {
+      "text": "charlie_3",
+      "confidence": 0.95,
+      "bbox": {
+        "x": 950,
+        "y": 95,
+        "w": 60,
+        "h": 12
+      }
+    },
+    {
+      "text": "P2000",
+      "confidence": 0.93,
+      "bbox": {
+        "x": 1080,
+        "y": 95,
+        "w": 45,
+        "h": 12
+      }
+    },
+    {
+      "text": "Wall-bang",
+      "confidence": 0.91,
+      "bbox": {
+        "x": 1160,
+        "y": 95,
+        "w": 60,
+        "h": 12
+      }
+    },
+    {
+      "text": "Blinded!",
+      "confidence": 0.91,
+      "bbox": {
+        "x": 1240,
+        "y": 95,
+        "w": 55,
+        "h": 12
+      }
+    },
+    {
+      "text": "delta_4",
+      "confidence": 0.96,
+      "bbox": {
+        "x": 1300,
+        "y": 95,
+        "w": 50,
+        "h": 12
+      }
+    }
+  ]
+}

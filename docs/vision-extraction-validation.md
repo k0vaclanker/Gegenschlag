@@ -1,14 +1,16 @@
 # Vision/OCR extraction validation: killfeed + scoreboard segmentation
 
-Status: **first real pure/core + headless extraction building blocks validated
-against committed CS2 video-derived fixtures (2026-12-25/26)**. This is an
+Status: **pure/core + headless extraction blocks validated against committed
+CS2 video-derived fixtures, with fixture-robustness/OCR-normalization follow-up
+and a headless vision→economy observation bridge (2026-12-25/26)**. This is an
 offline/local validation pipeline and model-free Rust library/CLI only — the
 engine provider remains the `DisabledVisionProvider` stub (`vision.status`
 `available:false, provider:"stub"`), no runtime capture/OCR/provider is wired
 into `gegenschlag-engine`, and no images/models are added to the default
 workspace binary. The standalone PP-OCRv6 MNN probe and model files remain
 external/pinned/gitignored as documented in
-[`ocr-inference-validation.md`](ocr-inference-validation.md).
+[`ocr-inference-validation.md`](ocr-inference-validation.md) (which also
+carries the small-vs-medium comparison).
 
 Related: [`protocol.md`](protocol.md) §8 (reserved `vision.observation` event
 and additive shapes), [`obs-capture.md`](obs-capture.md), `fixtures/vision/`
@@ -19,17 +21,18 @@ and `scripts/ocr/`.
 | Path | Purpose |
 |---|---|
 | `crates/gegenschlag-core/src/vision/layout.rs` | `NormalizedRect`/`PixelRect`, versioned `RoiProfile` (`cs2-16x9-normalized-v1`) in viewport fractions with validation/scale helpers |
-| `crates/gegenschlag-core/src/vision/ocr.rs` | OCR token/bbox geometry, confidence/length filters, resolution-independent row grouping (`group_rows`), gap/bounds helpers |
-| `crates/gegenschlag-core/src/vision/killfeed.rs` | Killfeed ROI row segmentation + entity recognition (killer/assists/victim colour hints, weapon text aliases/markers, confidence gating, roster mention splitting, observations conversion) |
-| `crates/gegenschlag-core/src/vision/scoreboard.rs` | Scoreboard detection, header/mode/map/timer, team blocks/scores/alive/sides, half-win/round-history parsing, 7-column roster rows, identity resolution, observations |
+| `crates/gegenschlag-core/src/vision/ocr.rs` | OCR token/bbox geometry, invisible/odd-whitespace normalization, confidence/length filters, resolution-independent row grouping (`group_rows`), gap/bounds helpers |
+| `crates/gegenschlag-core/src/vision/killfeed.rs` | Killfeed ROI row segmentation + entity recognition (killer/assists/victim colour hints, punctuation-tolerant weapon/marker aliases, confidence gating, roster mention splitting tolerant of attached OCR tag noise, observations conversion) |
+| `crates/gegenschlag-core/src/vision/scoreboard.rs` | Scoreboard detection, header/mode/map/timer, team blocks/scores/alive/sides, half-win/round-history parsing, roster rows with money/KDA/HS%/DMG and optional Equip column, OCR numeric normalization/range guards, identity resolution, observations |
 | `crates/gegenschlag-core/src/identity.rs` | SteamID-first conservative identity resolver (aliases, OCR-confusables, homoglyphs, side gating, review-only fuzzy tier, bounded roster mention scanner `find_mentions`) |
 | `crates/gegenschlag-core/src/evidence.rs` | Pure per-round evidence buffer/auditor: dedup, malformed/low-confidence/dead-killer/ghost/side rejection, GSI local-anchor inviolability, scoreboard death-delta caps, killfeed↔scoreboard cross-validation |
 | `crates/gegenschlag-core/src/vision/timing.rs` | Pure `TabHoldDetector` debounce/re-arm state machine, bounded `CaptureBurstScheduler`, capped exponential `CaptureBackoff` (no hooks/timers/OS capture) |
 | `crates/gegenschlag-core/src/vision/icon.rs` | Pure weapon-icon template scorer/seam: grayscale resampling, alpha-masked contrast-normalized ZNCC, scale/aspect search, confidence gates, manifest validation + `IconTemplateProvider` |
 | `crates/gegenschlag-core/src/provenance.rs` | Additive vision merge helpers (`merge_with_vision`, `tracked_vision`, `vision_confidence_from_score`): GSI > manual > vision > unknown; vision confidence capped at Medium; conflicts surfaced |
-| `crates/gegenschlag-vision-cli/` (`gegenschlag-vision`) | Model-free workspace CLI: OCR JSON → structured killfeed/scoreboard/identity/ROI/icon-manifest output (no image/model/network deps) |
+| `crates/gegenschlag-vision-cli/` (`gegenschlag-vision`) | Model-free workspace CLI: OCR JSON → structured killfeed/scoreboard/identity/ROI/icon-manifest output plus `bridge` → validated `ObservationBatch` + `economy.observe`-compatible payload (no image/model/network deps) |
 | `scripts/ocr/probe/src/main.rs` | External pinned OCR probe extended additively with `--roi X,Y,W,H` and `--resize W,H`; default behavior/goldens preserved |
-| `scripts/ocr/vision-validation.py` | Local orchestrator: probe → CLI → expected comparison → scale variants → per-frame JSON + summary |
+| `scripts/ocr/vision-validation.py` | Local orchestrator: probe → CLI → expected comparison → scale variants → per-frame JSON + summary (`--reuse-ocr` skips model reruns when raw probe JSON exists) |
+| `scripts/ocr/compare-ocr-tiers.py` | Local small-vs-medium comparison over validation fixtures, synthetic fixtures, reference HUD screenshots and thread/RSS/latency benchmarks → compact `fixtures/vision/validation/tier-comparison.json` |
 | `scripts/vision/probe-weapon-icons.py` | Local-only weapon-icon extraction prerequisite probe (never downloads/reads old GGSC assets) |
 
 Default `cargo test --locked`, `cargo clippy --locked --all-targets -- -D
@@ -136,21 +139,56 @@ crop JSON; it emits structured rows/teams + additive `observations`
 (`VisionObservation` camelCase wire shape) + warnings/assumptions. `--kind
 auto` runs both; `--no-roi-filter` disables the killfeed ROI token filter.
 
+### Vision→economy observation bridge (headless, model-free)
+
+The `bridge` command runs the same pure extraction and wraps the resulting
+`VisionObservation` list into a validated `vision::ObservationBatch` (frame,
+source/seq/timestamp/confidence metadata) and, when `--round` is given, an
+`economy.observe`-compatible `visionBatches` request payload:
+
+```bash
+target/release/gegenschlag-vision bridge --kind killfeed \
+  --ocr fixtures/vision/tokens/killfeed_tokens.json \
+  --roster fixtures/vision/tokens/roster.json \
+  --seq 7 --observed-at-ms 1766658000000 --source local-ocr \
+  --frame-id 42 --captured-at-ms 1766657999990 \
+  --round 5 --moment freeze_end --model-version synthetic-fixture --compact
+```
+
+Output shape: `{kind:"vision-observation-bridge", schemaVersion:1, batch:
+ObservationBatch, metadata:{layoutProfile, frame size, observation counts,
+confidence min/mean/max, warnings, assumptions, validation bounds, economy
+batch/adaptation summary, optional modelVersion}, economyObserve?:{visionBatches:
+[{round, moment?, batch}]}}`. The command validates the batch with
+`ObservationBatch::validate` and adapts it through
+`economy_estimation::adapt_vision_batch`; no engine, image, model or network
+call is made. Committed deterministic payloads live under
+`fixtures/vision/bridge/` and are covered by CLI/core tests plus an engine
+integration test that sends them through `economy.observe` (accepted killfeed
+kills/scoreboard rows). This is an offline headless handoff path only — the
+engine's `vision.status` remains the disabled stub and no runtime UI ingestion
+is claimed.
+
 ## 4. Killfeed segmentation + entity recognition
 
-- **ROI/rows:** usable tokens are filtered by confidence/length, then grouped
-  into top-to-bottom rows via adaptive center-distance clustering (tolerance
+- **ROI/rows:** usable tokens are filtered by confidence/length after
+  normalizing invisible characters/odd Unicode spaces, then grouped into
+  top-to-bottom rows via adaptive center-distance clustering (tolerance
   `0.38 × median token height`, clamped 2–40 px). Overlap-only merging is
   intentionally disabled so tall score/HUD boxes cannot bridge adjacent rows.
 - **Noise gates:** single-character OCR junk, currency/numeric HUD tokens
   (`$3550`, `78`, `000`), standalone punctuation, and marker/weapon tokens are
   filtered before name parsing.
-- **Row parsing:** clears weapon-text aliases (`AK-47`, `M4A1-S`, `USP-S`,
-  knife variants, etc.), explicit markers (`HS`, `PEN`, `BLIND`), then:
+- **Row parsing:** clears punctuation-tolerant weapon-text aliases (`AK-47`,
+  `M4A1-S`, `USP-S`, `Desert Eagle`, `P2000`, `CZ75-Auto`, knife variants,
+  etc.) and marker variants (`HS!`, `PEN.`, `Wall-bang`, `Blinded!`), then:
   1. if a roster resolver is supplied and roster mentions explain all name-like
      OCR content, split conservatively by known player mentions (first=killer,
      middle=assists, last=victim; a `+` with only two mentions means assist
-     present and victim unread, leaving victim explicit `None`);
+     present and victim unread, leaving victim explicit `None`). Attached
+     bracket/pipe tag noise adjacent to a covered mention (e.g.
+     `Ex3rciceopNok]`) is tolerated, but independent unknown name tokens still
+     block the mention split so they are surfaced rather than dropped;
   2. otherwise fall back to `+`/weapon-gap/unit heuristics preserving raw OCR
      text and warnings (`rawText` retained for audit);
   3. low-confidence rows (<0.35) are dropped with a warning.
@@ -186,10 +224,17 @@ auto` runs both; `--no-roi-filter` disables the killfeed ROI token filter.
   tokens (aliases handled) and checked monotonic; fallback normalized columns
   apply if an anchor is missing/out-of-order.
 - **Roster rows:** 10-row 5v5 parsing with fields money, kills, deaths,
-  assists, HS%, DMG (range checks, money `$`/OCR `o/O` normalized), missing
-  columns reported per row/team; fields are never invented. Name tokens left
-  of the money/name boundary become `nameText`; names resolve through the
-  same roster identity seam (side hint omitted to survive halftime swaps).
+  assists, HS%, DMG, plus an optional explicit `Equip`/`Equipment` column when
+  that header/anchor is present (else `equipmentValue` stays `null`). Range
+  checks and conservative OCR numeric normalization apply (`S2,500`/`$2,5OO`,
+  `1O`, `6O%`, `8S8`, `l2`, bare equipment values); a bare money token without
+  `$`/`S` is only accepted near the money anchor when at least two stat cells
+  corroborate the row, preventing half-win/aux rows becoming bogus players.
+  Missing/malformed/out-of-range fields stay explicit `None` with per-row
+  warnings and are never fabricated; fields found/confidence are reported per
+  row. Name tokens left of the money/name boundary become `nameText`; names
+  resolve through the same roster identity seam (side hint omitted to survive
+  halftime swaps).
 - **Cross-validation seam:** `ScoreboardDeathDeltas` + `RoundEvidenceBuffer`
   reconciler compare killfeed counts against scoreboard kill/death deltas and
   cap kills per victim; `TabHoldDetector` + `CaptureBurstScheduler` +
@@ -280,16 +325,61 @@ reflects the small model/upscaling and is documented rather than hidden.
 | Variant | Killfeed strict rows | Killfeed row count exact | Scoreboard keys/columns failures |
 |---|---|---|---|
 | base 1366×768 | 21/23 | 8/8 | 1 (HS% 70→78) |
-| upscaled 1920×1080 | 20/23 | 8/8 | 3 (halfWins top second digit missing; damage 563→568; HS% missing) |
+| upscaled 1920×1080 | 22/23 | 8/8 | 3 (halfWins top second digit missing; damage 563→568; HS% missing) |
 | upscaled 2560×1440 | 22/23 | 8/8 | 2 (halfWins top second digit missing; HS% missing) |
 
 All variants keep 8/8 exact row counts, 20/20 resolved roster identities, team
 names/scores/sides/alive/money/kills/deaths/assists checks and geometry
-alignment; upscaled failures are OCR content errors (merged/misread tokens,
-dropped half-win digit) and assist identity resolution on malformed bracket
-tags, not ROI/scale breakage. Full per-frame/per-variant details are in
-`fixtures/vision/validation/summary.json`; base per-frame extraction+comparison
-JSON is in `fixtures/vision/validation/frames/base_1366x768/`.
+alignment. The 1920×1080 killfeed strict score improved from 20/23 to 22/23
+in the robustness follow-up: attached bracket/pipe OCR tag noise next to
+covered roster mentions (e.g. `Ex3rciceopNok]`, `Kazior1+donk666`) now still
+uses conservative roster-mention splitting instead of falling back to a
+heuristic split that left the assist unresolved; the remaining killfeed
+failure in every variant is the `s1_19` faded/occluded row whose killer
+`certa1n` is absent from OCR (no fabrication). Upscaled scoreboard failures
+are OCR content errors (merged/stylized half-win digit `7B`, misread
+`563→568`, dropped HS% cell), not ROI/scale breakage; the scoreboard parser
+keeps missing values explicit `null` with warnings. Full per-frame/per-variant
+details are in `fixtures/vision/validation/summary.json`; base per-frame
+extraction+comparison JSON is in
+`fixtures/vision/validation/frames/base_1366x768/`.
+
+### 7.3 Fixture robustness additions (pure-core + CLI tests, no OCR models)
+
+- **OCR token normalization:** invisible/BOM/zero-width characters are dropped
+  and odd Unicode spaces normalized without touching non-Latin player names.
+- **Weapon/marker parsing:** punctuation/case-tolerant markers (`HS!`, `PEN.`,
+  `Wall-bang`, `Blinded!`) and additional weapon aliases (`Desert Eagle`,
+  `P2000`, `CZ75-Auto`, `Dual Berettas`, `R8 Revolver`, knife variants) are
+  scored; unknown weapon/marker text is not forced into a name.
+- **Resolution / layout fixtures:** `killfeed_1080p_tokens.json` and
+  `scoreboard_1440p_equip_tokens.json` exercise scaled geometry (and optional
+  Equip/OCR numeric variants) through the CLI; `killfeed_4x3_ui_tokens.json`
+  plus `layout_1024x768_4x3.json` exercise a synthetic 4:3 / 75% UI-scale
+  profile and verify the default 16:9 profile does not silently claim the
+  same rows.
+- **Scoreboard rows:** optional `Equipment` column parsing →
+  `equipmentValue` (observations included), OCR numeric normalization (`S2,500`,
+  `6O%`, `8S8`, `l2`), bare-money acceptance guarded by corroborating stat
+  cells, malformed/out-of-range fields stay `None` with warnings; unknown names
+  stay unresolved and are never invented.
+- **Killfeed entities:** independent unknown names remain unresolved with raw
+  text kept and null identity keys; attached tag noise is tolerated only for
+  covered roster mentions; confidence gates/warnings unchanged.
+
+### 7.4 PP-OCRv6 small vs medium (committed fixtures, local machine-specific)
+
+Reproduce with `scripts/ocr/compare-ocr-tiers.py` (raw probe outputs stay in
+gitignored `eval/`; compact metrics are committed in
+`fixtures/vision/validation/tier-comparison.json`). The comparison covers the
+extraction validation variants above, the 7 synthetic fixtures (golden/text
+diffs), the 3 reference HUD screenshots (non-golden anchors), and threads
+1/2/4 warm/cold latency/RSS/CPU benchmarks. Headline result: **medium costs
+about 4.5× disk and ~4× RSS/latency on this old CPU without fixing the known
+failures (`HS% 70→78/76`, faded `s1_19`, missing scoreboard cells); small
+remains the default.** Full tables and per-case diffs are in
+[`ocr-inference-validation.md`](ocr-inference-validation.md#pp-ocrv6-small-vs-medium-comparison-2026-12-26)
+and `fixtures/vision/validation/tier-comparison.json`.
 
 ## 8. Failure modes and guardrails
 
@@ -298,12 +388,13 @@ JSON is in `fixtures/vision/validation/frames/base_1366x768/`.
   avoids guessing but can shift roles (documented above). Row confidence
   gating drops low-confidence OCR; dark/red/black backgrounds are otherwise
   handled cleanly by the committed frames.
-- **Merged OCR rows:** small model sometimes emits one token per whole row
-  (including bracket tags glued/truncated). Roster mention splitting requires
-  every name-like token to be explained by known profiles; unknown names fall
-  back to heuristic split with explicit warnings/`rawText`. Malformed bracket
-  characters (`|`, `)`, `[`) are normalized but can still corrupt tags (e.g.
-  `[MBAPEEEK]`→identity resolution fails in an upscaled variant).
+- **Merged OCR rows:** OCR can emit one token per whole row (including bracket
+  tags glued/truncated). Roster mention splitting requires every independent
+  name-like token to be explained by known profiles; unknown names fall back
+  to heuristic split with explicit warnings/`rawText`. Attached bracket/pipe
+  tag noise next to a covered mention is tolerated, but corrupted tags can
+  still lower resolver confidence/looseness (e.g. medium model `aobpeok
+  Shten1k` stays unresolved rather than guessed).
 - **Weapon icons vs weapon text:** OCR tokens only contain names/numbers; CS2
   killfeed weapon icons/headshot/penetration icons are images, not text.
   `weaponText`/markers are only populated when OCR reads them; icon matching
@@ -311,8 +402,10 @@ JSON is in `fixtures/vision/validation/frames/base_1366x768/`.
   scored in this validation.
 - **Scoreboard digits:** stylized big team score digits are frequently missed
   or misread (5-3 bottom 5, 8-6 top 8); complete half-win numbers recover them,
-  otherwise score is explicit `null`. Small HS% can be misread by OCR
-  (`70`→`78`). Row/team warnings are surfaced; no fields are fabricated.
+  otherwise score is explicit `null`. HS% can be misread by OCR (`70`→`78`
+  small, `76` medium) or dropped; row/team warnings are surfaced and missing
+  fields stay `null`; no fields are fabricated. Numeric OCR confusables are
+  normalized only in numeric-column context and range-checked.
 - **HUD noise/ROI:** a too-wide killfeed ROI admits HUD/economy tokens; the
   profile ROI excludes them and parser noise gates drop currency/numeric/
   single-character junk. Very wide assist names still require a calibrated
@@ -327,17 +420,24 @@ JSON is in `fixtures/vision/validation/frames/base_1366x768/`.
 1. Complete standard CS2 install (`csgo/pak01_dir.vpk`) and a pinned local
    VRF/Source2Viewer CLI; extract weapon icon templates to gitignored
    `eval/vision/icons/`, generate manifest hashes and calibrate per-weapon icon
-   thresholds against fixture killfeed crops.
+   thresholds against fixture killfeed crops. Weapon-icon extraction/accuracy
+   remains blocked and unscored.
 2. Capture real OBS display-capture 1920×1080 and 2560×1440 frames (and any
    non-16:9/UI-scale layout) and add pinned `RoiProfile` calibrations +
    validation fixtures; wire pixel colour sampling for side hints using
-   `classify_team_color_rgb/pixels`.
-3. Optional medium-model comparison on the same fixtures; evaluate OCR text
-   improvements vs CPU cost.
-4. Wire a future optional local provider to emit validated `ObservationBatch`
-   (layout profile/model version/capabilities/warnings) through the reserved
-   `vision.observation` path and persist normalized observations/evidence;
-   keep GSI > manual > vision > inferred precedence and explicit unknowns.
+   `classify_team_color_rgb/pixels`. Real Windows/CS2 capture and 1080p/1440p
+   calibration remain deferred.
+3. Small-vs-medium comparison is complete (medium does not fix the known OCR
+   failures on this corpus and costs ~4.5× disk/~4× latency/RSS); revisit only
+   with new captures or if a targeted crop/ROI/threshold change makes medium
+   worthwhile.
+4. The headless `gegenschlag-vision bridge` → `ObservationBatch`/`economy.observe`
+   payload path is validated against core adaptation/engine ingestion fixtures
+   without OCR. Wire a future optional local runtime provider (with provenance,
+   layout profile/model version/capabilities/warnings) and persist normalized
+   observations/evidence through the reserved `vision.observation` path; keep
+   GSI > manual > vision > inferred precedence and explicit unknowns; do not
+   claim runtime UI ingestion yet.
 5. Use the pure `TabHoldDetector`/`CaptureBurstScheduler`/`CaptureBackoff`
    contracts when integrating scoreboard capture later; keep no game hooks or
    injection.

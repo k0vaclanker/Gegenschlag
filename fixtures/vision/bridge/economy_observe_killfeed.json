@@ -1,0 +1,64 @@
+{
+  "visionBatches": [
+    {
+      "batch": {
+        "confidence": 0.8822222352027893,
+        "frame": {
+          "capturedAtMs": 1766657999990,
+          "height": 768,
+          "id": 42,
+          "width": 1366
+        },
+        "observations": [
+          {
+            "killfeedKill": {
+              "assistIdentityKeys": [
+                "76561198000000102"
+              ],
+              "assists": [
+                "bravo_two"
+              ],
+              "confidence": 0.9416666626930237,
+              "headshot": true,
+              "killer": "alpha_one",
+              "killerIdentityKey": "76561198000000101",
+              "rawText": "alpha_one + bravo_two charlie_3",
+              "victim": "charlie_3",
+              "victimIdentityKey": "76561198000000103",
+              "weapon": "ak47"
+            }
+          },
+          {
+            "killfeedKill": {
+              "confidence": 0.7649999856948853,
+              "headshot": null,
+              "killer": "delta_4",
+              "killerIdentityKey": "76561198000000104",
+              "rawText": "delta_4echo_five",
+              "victim": "echo_five",
+              "victimIdentityKey": "76561198000000105",
+              "weapon": null
+            }
+          },
+          {
+            "killfeedKill": {
+              "confidence": 0.9399999976158142,
+              "headshot": null,
+              "killer": "foxtrot_six",
+              "killerIdentityKey": "76561198000000106",
+              "rawText": "foxtrot_six alpha_one",
+              "victim": "alpha_one",
+              "victimIdentityKey": "76561198000000101",
+              "weapon": "usp_s"
+            }
+          }
+        ],
+        "observedAtMs": 1766658000000,
+        "seq": 7,
+        "source": "local-ocr"
+      },
+      "moment": "freeze_end",
+      "round": 5
+    }
+  ]
+}

@@ -27,6 +27,8 @@ Options:
   --scales 1920x1080,...    extra upscaled validation variants (use '' to skip)
   --no-extra-scales         only run the native 1366x768 fixtures
   --skip-compare            do not require expected annotations (smoke only)
+  --reuse-ocr               reuse existing raw probe JSON in out-dir/ocr when present
+                            (skip re-running models; useful for pure-CLI changes)
 """
 
 from __future__ import annotations
@@ -150,7 +152,12 @@ def probe_ocr(
     resize: tuple[int, int] | None,
     threads: int,
     min_conf: float,
+    reuse: bool = False,
 ) -> dict[str, Any]:
+    if reuse and out_path.is_file():
+        raw = load_json(out_path)
+        raw["image"] = image.name
+        return raw
     det = models_dir / f"PP-OCRv6_{tier}_det.mnn"
     rec = models_dir / f"PP-OCRv6_{tier}_rec.mnn"
     charset = models_dir / f"ppocr_keys_v6_{tier}.txt"
@@ -211,6 +218,7 @@ def run_killfeed_variant(
     min_conf: float,
     roster: pathlib.Path | None,
     out_dir: pathlib.Path,
+    reuse: bool = False,
 ) -> dict[str, dict[str, Any]]:
     manifest = load_json(KILLFEED_DIR / "manifest.json")
     rois = roi_for(cli_bin, *source_size)
@@ -231,6 +239,7 @@ def run_killfeed_variant(
             resize=target_size if target_size != source_size else None,
             threads=threads,
             min_conf=min_conf,
+            reuse=reuse,
         )
         args = [
             "segment",
@@ -266,6 +275,7 @@ def run_scoreboard_variant(
     min_conf: float,
     roster: pathlib.Path | None,
     out_dir: pathlib.Path,
+    reuse: bool = False,
 ) -> dict[str, dict[str, Any]]:
     manifest = load_json(SCOREBOARD_DIR / "manifest.json")
     rois = roi_for(cli_bin, *source_size)
@@ -287,6 +297,7 @@ def run_scoreboard_variant(
             resize=target_size if target_size != source_size else None,
             threads=threads,
             min_conf=min_conf,
+            reuse=reuse,
         )
         args = [
             "segment",
@@ -649,6 +660,7 @@ def main() -> None:
     ap.add_argument("--scales", default="1920x1080,2560x1440")
     ap.add_argument("--no-extra-scales", action="store_true")
     ap.add_argument("--skip-compare", action="store_true")
+    ap.add_argument("--reuse-ocr", action="store_true")
     args = ap.parse_args()
 
     probe_bin = pathlib.Path(args.probe_bin)
@@ -701,6 +713,7 @@ def main() -> None:
             min_conf=args.min_conf,
             roster=roster_path if roster.entries else None,
             out_dir=out_dir,
+            reuse=args.reuse_ocr,
         )
         sb = run_scoreboard_variant(
             name=name,
@@ -714,6 +727,7 @@ def main() -> None:
             min_conf=args.min_conf,
             roster=roster_path if roster.entries else None,
             out_dir=out_dir,
+            reuse=args.reuse_ocr,
         )
         var_report: dict[str, Any] = {
             "targetSize": list(target_size or source_size),

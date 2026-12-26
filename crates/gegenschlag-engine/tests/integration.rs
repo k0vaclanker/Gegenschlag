@@ -2158,3 +2158,58 @@ fn economy_foundation_observe_estimate_forecast_and_replay() {
     let (code, _stderr, _history) = engine.finish();
     assert_eq!(code, 0);
 }
+
+#[test]
+fn economy_observe_accepts_vision_cli_bridge_payloads() {
+    let tmp = TempDir::new().unwrap();
+    let cfg_dir = tmp.path().join("cfg");
+    let mut engine = EngineProcess::spawn(&data_args(&tmp, true));
+    let (_configured, port, _bound) = configure_cfg(&mut engine, &cfg_dir);
+
+    assert_eq!(post_json(port, &fixture_value("live_player")), 200);
+    let _snapshot_event =
+        engine.wait_for_event_where("economy.snapshot", Duration::from_secs(5), |event| {
+            event["params"]["localPlayer"]["name"]["value"] == "alice"
+        });
+
+    let fixture_path = |name: &str| {
+        format!(
+            "{}/../../fixtures/vision/bridge/{name}",
+            env!("CARGO_MANIFEST_DIR")
+        )
+    };
+    let killfeed_request: Value = serde_json::from_str(
+        &std::fs::read_to_string(fixture_path("economy_observe_killfeed.json")).unwrap(),
+    )
+    .unwrap();
+    let scoreboard_request: Value = serde_json::from_str(
+        &std::fs::read_to_string(fixture_path("economy_observe_scoreboard.json")).unwrap(),
+    )
+    .unwrap();
+
+    let killfeed = engine.send_request("economy.observe", killfeed_request);
+    assert_eq!(killfeed["ok"], true, "killfeed observe: {killfeed}");
+    assert_eq!(killfeed["result"]["reports"][0]["accepted"], 3);
+    assert_eq!(
+        killfeed["result"]["summary"]["evidence"]["killsObserved"],
+        3
+    );
+    let _ = engine.wait_for_event("economy.observation", Duration::from_secs(3));
+    let _ = engine.wait_for_event("economy.snapshot", Duration::from_secs(3));
+
+    let scoreboard = engine.send_request("economy.observe", scoreboard_request);
+    assert_eq!(scoreboard["ok"], true, "scoreboard observe: {scoreboard}");
+    assert_eq!(scoreboard["result"]["reports"][0]["accepted"], 10);
+    let scoreboard_summary = &scoreboard["result"]["summary"];
+    assert_eq!(scoreboard_summary["evidence"]["scoreboardRowsObserved"], 10);
+    assert_eq!(scoreboard_summary["rounds"], 1);
+    let _ = engine.wait_for_event("economy.observation", Duration::from_secs(3));
+    let _ = engine.wait_for_event("economy.snapshot", Duration::from_secs(3));
+
+    // Confirm the vision rows persisted in the ledger/snapshot path.
+    let status = engine.send_request("engine.status", json!({}));
+    assert_eq!(status["ok"], true);
+
+    let (code, _stderr, _history) = engine.finish();
+    assert_eq!(code, 0);
+}

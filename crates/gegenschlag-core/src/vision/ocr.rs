@@ -142,9 +142,37 @@ impl OcrToken {
     }
 }
 
-/// Trim and collapse whitespace in OCR text.
+/// Trim, collapse whitespace and remove invisible OCR artifacts in text.
+///
+/// Unicode names/tags are preserved; only zero-width/BOM/control format
+/// characters are dropped and non-breaking/odd spaces become normal spaces.
 pub fn normalize_ocr_text(raw: &str) -> String {
-    raw.split_whitespace().collect::<Vec<_>>().join(" ")
+    let cleaned: String = raw
+        .chars()
+        .filter(|c| !is_invisible_ocr_char(*c))
+        .map(|c| {
+            if c.is_whitespace() || is_unicode_space(c) {
+                ' '
+            } else {
+                c
+            }
+        })
+        .collect();
+    cleaned.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn is_invisible_ocr_char(ch: char) -> bool {
+    matches!(
+        ch,
+        '\u{200b}' | '\u{200c}' | '\u{200d}' | '\u{2060}' | '\u{feff}' | '\u{00ad}'
+    ) || ch.is_control()
+}
+
+fn is_unicode_space(ch: char) -> bool {
+    matches!(
+        ch,
+        '\u{00a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{202f}' | '\u{205f}' | '\u{3000}'
+    )
 }
 
 /// Filter usable tokens while preserving their original indices.
@@ -432,6 +460,10 @@ mod tests {
         assert_eq!(
             normalize_ocr_text("  certa1n   +  [TAG]   Name "),
             "certa1n + [TAG] Name"
+        );
+        assert_eq!(
+            normalize_ocr_text("\u{feff}certa1n\u{200b}\u{00a0}+\u{2009}[добрячок]  Shten1k\n"),
+            "certa1n + [добрячок] Shten1k"
         );
     }
 }

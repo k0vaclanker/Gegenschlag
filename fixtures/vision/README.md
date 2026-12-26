@@ -18,6 +18,21 @@ SteamIDs/credentials/secrets are present.
   expected extraction behavior for the model-free `gegenschlag-vision` CLI
   integration tests. The scoreboard fixture omits the bottom big score digit to
   exercise round-history half-win recovery.
+- `tokens/killfeed_1080p_tokens.json` — scaled 1920×1080 equivalent of the
+  base killfeed tokens (resolution-independent segmentation/identity exercise).
+- `tokens/killfeed_4x3_ui_tokens.json` + `layout_1024x768_4x3.json` (fixtures/vision/) — synthetic
+  4:3 / 75% UI-scale layout where the default 16:9 profile misses left tokens;
+  exercises `--layout` custom calibration (not a real captured profile).
+- `tokens/killfeed_markers_weapons_tokens.json` — punctuation-tolerant marker
+  (`HS!`, `PEN.`, `Wall-bang`, `Blinded!`) and weapon alias (`Desert Eagle`,
+  `P2000`) parsing fixture.
+- `tokens/scoreboard_1440p_equip_tokens.json` — scaled 2560×1440 scoreboard
+  fixture with an optional `Equipment` column plus OCR numeric/money variants
+  (`S2,500`, `6O%`, `8S8`, `l2`, bare equipment values).
+- `bridge/` — deterministic `gegenschlag-vision bridge` outputs and extracted
+  `economy.observe` request payloads (`visionBatches`) for the synthetic
+  killfeed/scoreboard fixtures. Used by CLI/core and engine integration tests
+  without requiring OCR models/binaries in CI; not runtime UI ingestion.
 - `icons/synthetic/` — two hand-written 16x16 PGM placeholder patterns +
   valid manifest for the `IconTemplateProvider`/manifest seam and CLI
   `icon-check`. **Not real CS2 weapon icons**; see `icons/README.md` for the
@@ -27,6 +42,11 @@ SteamIDs/credentials/secrets are present.
   video-derived fixtures (`roster.json`), committed base-variant per-frame
   extraction+comparison JSON (`frames/`), and the latest full validation
   summary (`summary.json`, includes base + upscaled geometry comparison).
+  `tier-comparison.json` records the reproducible PP-OCRv6 small vs medium
+  accuracy/field/latency/RSS/thread comparison on these fixtures, synthetic
+  fixtures, the 3 reference HUD screenshots and thread benchmarks
+  (`scripts/ocr/compare-ocr-tiers.py`); compact metrics only, raw OCR stays
+  under gitignored `eval/`.
   These derive from the committed `scripts/ocr/baselines/screenshots/`
   fixtures (third-party video captured with permission; local test data only,
   not ground-truth player/live game data or VAC/Windows validation). Raw OCR

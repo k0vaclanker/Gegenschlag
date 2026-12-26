@@ -1,0 +1,117 @@
+{
+  "frameWidth": 1920,
+  "frameHeight": 1080,
+  "source": "synthetic-killfeed-1080p",
+  "results": [
+    {
+      "text": "alpha_one",
+      "confidence": 0.95,
+      "bbox": {
+        "x": 1377,
+        "y": 84,
+        "w": 77,
+        "h": 17
+      }
+    },
+    {
+      "text": "+",
+      "confidence": 0.95,
+      "bbox": {
+        "x": 1462,
+        "y": 84,
+        "w": 11,
+        "h": 17
+      }
+    },
+    {
+      "text": "bravo_two",
+      "confidence": 0.94,
+      "bbox": {
+        "x": 1479,
+        "y": 84,
+        "w": 77,
+        "h": 17
+      }
+    },
+    {
+      "text": "AK-47",
+      "confidence": 0.93,
+      "bbox": {
+        "x": 1630,
+        "y": 84,
+        "w": 56,
+        "h": 17
+      }
+    },
+    {
+      "text": "HS",
+      "confidence": 0.92,
+      "bbox": {
+        "x": 1694,
+        "y": 84,
+        "w": 22,
+        "h": 17
+      }
+    },
+    {
+      "text": "charlie_3",
+      "confidence": 0.96,
+      "bbox": {
+        "x": 1757,
+        "y": 84,
+        "w": 84,
+        "h": 17
+      }
+    },
+    {
+      "text": "delta_4echo_five",
+      "confidence": 0.9,
+      "bbox": {
+        "x": 1518,
+        "y": 134,
+        "w": 197,
+        "h": 18
+      }
+    },
+    {
+      "text": "foxtrot_six",
+      "confidence": 0.95,
+      "bbox": {
+        "x": 1377,
+        "y": 183,
+        "w": 84,
+        "h": 17
+      }
+    },
+    {
+      "text": "USP-S",
+      "confidence": 0.93,
+      "bbox": {
+        "x": 1602,
+        "y": 183,
+        "w": 49,
+        "h": 17
+      }
+    },
+    {
+      "text": "alpha_one",
+      "confidence": 0.94,
+      "bbox": {
+        "x": 1757,
+        "y": 183,
+        "w": 77,
+        "h": 17
+      }
+    },
+    {
+      "text": "noise",
+      "confidence": 0.2,
+      "bbox": {
+        "x": 1757,
+        "y": 232,
+        "w": 70,
+        "h": 17
+      }
+    }
+  ]
+}
