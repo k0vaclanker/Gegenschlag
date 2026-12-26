@@ -126,7 +126,7 @@ Result:
   "engineVersion": "0.1.0",
   "protocol": 0,
   "rulesetVersion": "cs2-2025.12",
-  "features": ["gsi", "sessions", "economy-ledger", "suggestions", "manual-overrides", "vision-stub", "rules-parity", "replay-frames", "enemy-priors", "calibration", "enemy-economy", "obs-capture", "economy-foundation", "economy-forecast", "economy-observations", "economy-adaptive"],
+  "features": ["gsi", "sessions", "economy-ledger", "suggestions", "manual-overrides", "vision-stub", "rules-parity", "replay-frames", "enemy-priors", "calibration", "enemy-economy", "obs-capture", "economy-foundation", "economy-forecast", "economy-observations", "economy-adaptive", "economy-smoothing"],
   "modes": ["live"]
 }
 ```
@@ -408,7 +408,7 @@ aggregate team bands by independence quadrature. Team-level input remains the
 default (`team_grid_map_smoother_v1`). Outputs derive observable
 `evidenceClass` (`prior_only`/`observed`/`interpolated`), `statePrior`,
 `exactPlayerCaps`, optional per-round `players` (same band shape plus
-`income`/`hasObservation`), and apply the versioned
+`income`/`hasObservation`/`unknownSlot`), and apply the versioned
 `smoothing-interval-calibration-2025.12.2` conformal fixture by default
 (disable with `useIntervalCalibration:false`; exact resets/zero-width bands are
 never widened and player/team bands are clamped to physical caps). Returns
@@ -417,9 +417,10 @@ exactPlayerCaps, rounds: [{round, preBuyMoney, postBuyMoney, spent, endCash
 (point/low/high), teamIncome, hasObservation, postMatch, causal, method,
 version, intervalNominalCoverage, evidenceClass, statePrior, players?,
 exactPlayerCaps, assumptions}]}`. Every output is explicitly marked
-post-match/non-causal and does not mutate live session state; saved-session /
-observation-ledger replay remains caller-driven (offline evaluator commands in
-`docs/economy-estimation-iteration4.md`).
+post-match/non-causal and does not mutate live session state. For persisted
+sessions use additive `session.smooth` below (deterministic replay from
+stored raw payloads/observations/manual overrides); `economy.smooth` remains
+the stateless caller-supplied-input path.
 
 ### `economy.observe` (additive slice 5)
 
@@ -565,7 +566,14 @@ derivation/economy pipeline deterministically, and returns:
     {"type": "round.recorded", "payloadSeq": 2, "receivedAtMs": 1766657700000, "round": 5, "detail": "CT", "winner": "CT", "bomb": "defused"}
   ],
   "rounds": [ { "...": "same LedgerEntry array as snapshot.projection.ledger" } ],
-  "captureFrames": [ { "...": "FrameRecord array from capture/manifest.json (additive slice 3)" } ]
+  "captureFrames": [ { "...": "FrameRecord array from capture/manifest.json (additive slice 3)" } ],
+  "postMatchSmoothing": {
+    "available": true, "postMatch": true, "causal": false,
+    "method": "player_factored_grid_smoother_v1", "version": "...",
+    "side": "CT", "playerMode": true, "exactPlayerCaps": true,
+    "roundCount": 4, "latestRound": { "...": "latest SmoothedTeamRound" },
+    "versions": { "rulesetVersion": "cs2-2025.12" }, "unknownCount": 0
+  }
 }
 ```
 
@@ -583,8 +591,154 @@ derivation/economy pipeline deterministically, and returns:
 - Replay uses the same active rules/calibration model and stored
   `overrides.json` as live snapshots (historical sessions are read-only for
   mutations).
+- `postMatchSmoothing` is an additive deterministic compact summary from the
+  same saved-session smoothing path as `session.smooth` (default side/options,
+  full completed-round sequence). When no completed rounds exist it is
+  `{"available": false, "postMatch": true, "causal": false, "reason": "..."}`
+  and does not fail replay.
 
 Errors: `SESSION_NOT_FOUND`, `SESSION_ID_INVALID`.
+
+### `session.smooth` (additive post-match, non-causal)
+
+Deterministic post-match smoothing over a persisted session
+(`<dataDir>/sessions/<sessionId>/`), deriving per-round inputs from raw GSI
+payloads, derived completed rounds, normalized observation ledger
+(`observations.ndjson`), manual overrides (`overrides.json`) and optional
+caller inputs. Pure/read-only: no session mutation, no events; any existing or
+historical session can be smoothed (does not require an active live session).
+
+Params:
+
+```json
+{
+  "sessionId": "20261227T120000000Z-syn006",
+  "side": "CT",
+  "subject": {"kind": "team", "side": "CT"},
+  "rounds": {"from": 1, "to": 4},
+  "options": {
+    "useLedgerObservations": true,
+    "useRawSnapshots": true,
+    "includeManualObservations": true,
+    "playerMode": "auto",
+    "playerAttribution": "observed",
+    "causalPrior": "prefix",
+    "teamObservationSigma": 450,
+    "playerObservationSigma": 250,
+    "manualObservationSigma": 1000,
+    "callerObservationSigma": 250
+  },
+  "priors": [
+    {"round": 2, "preBuyPrior": 19000, "preBuyPriorSigma": 1500,
+     "postBuyPrior": 6000, "postBuyPriorSigma": 1500}
+  ],
+  "observations": [
+    {"round": 2, "teamPostBuy": 12000, "teamSigma": 450,
+     "players": [{"name": "alice", "postBuy": 3000, "sigma": 250}]}
+  ],
+  "config": {"gridStep": 250, "useIntervalCalibration": true}
+}
+```
+
+- `sessionId` defaults to the active session id when omitted; `side` (`CT`/`T`)
+  or `subject` (same subjects as `economy.estimate`, resolved from persisted
+  perspective) selects the target side; conflict or unresolvable side returns
+  `INVALID_REQUEST`. `rounds` defaults to all completed recorded rounds;
+  accepts an array of round numbers or `{from?, to?}`; selection filters
+  returned `rounds`/`inputs` but smoothing always uses the full completed
+  session sequence/segments (list entries must name completed rounds; unknown
+  selection returns `INVALID_REQUEST`).
+- Input derivation (all outputs remain `postMatch: true, causal: false`):
+  - Round outcome/income: derived completed rounds + normalized ledger
+    `roundOutcome`/`kill`/bomb observations supply winner/reason/planted/
+    defused/planter/defuser/kills; rules compute team/player income,
+    half/OT resets, loss bonus, planter/defuser/T-defused/CT bonuses and kill
+    awards. Unobserved killfeed/T-death facts are explicit `unknowns` with
+    modeled `incomeSigma` rather than fabricated certainty.
+  - Post-buy snapshots: first live GSI player blocks (local/spectated/
+    `allplayers`) from persisted payloads; normalized ledger scoreboard/player
+    rows with post-buy money; static manual player/team money as weak fallback
+    when direct observations are absent; optional caller `observations`
+    override (source `caller`). Explicit precedence: caller > raw GSI >
+    ledger GSI > manual static > ledger vision/inferred. Default modeled
+    sigmas: team `$450`, player `$250`, manual `$1000` (all configurable;
+    values are measurement-noise assumptions, not observation accuracy claims).
+  - `useLedgerObservations`/`useRawSnapshots`/`includeManualObservations`
+    toggle these evidence classes independently.
+  - `playerMode`: `auto` (default) uses the player-aware smoother when a
+    non-empty side roster and per-player observations exist; `team` forces the
+    team grid; `player` forces player mode. Known roster slots (from raw
+    GSI/ledger/manual/caller identities, max 5) are padded to 5 slots with
+    explicit anonymous `unknownSlot: true` slots carrying residual team income
+    and static priors; `unknownSlots` reports the count. Known slots keep
+    observed identities/income/attribution; `playerAttribution:"anonymous"`
+    equalizes income across slots.
+  - Spend-ratio priors come from the model's calibrated static bucket fixture
+    (`roundBucket` side bucket) or caller prior overrides.
+  - `causalPrior`: `prefix` (default) feeds causal pre-buy/post-buy/spent
+    predictions computed from prefix-replayed tracker + observation batches
+    (rounds `< r` only, strategy `generic-rules`) as Gaussian state priors and
+    ratio prior; `none` disables automatic causal priors; caller `priors`
+    (round-scoped, explicit sigmas required for supplied points) are always
+    applied and override prefix values. A mid-half start without reset/prior
+    falls back to a static bucket start prior with an explicit assumption.
+- Config is `TeamSmoothingConfig` (`gridStep`, `maxCash`, interval quantiles,
+  `initialPreMean/Sigma`, `useIntervalCalibration`, `intervalCalibration`,
+  `playerParticles`, `playerTrajectories`, `playerCashCap`, `playerSeed`).
+- Result shape:
+
+```json
+{
+  "sessionId": "...", "postMatch": true, "causal": false, "deterministic": true,
+  "side": "CT", "method": "player_factored_grid_smoother_v1",
+  "version": "economy-postmatch-player-factored-2025.12.1",
+  "playerMode": true, "exactPlayerCaps": true,
+  "roster": [{"playerId": "...", "name": "alice", "sources": ["raw_gsi", "ledger_scoreboard"]}],
+  "knownPlayers": 5, "unknownSlots": 0, "distinctKnownPlayers": 5,
+  "segments": [{"index": 0, "fromRound": 1, "toRound": 4, "roundCount": 4,
+    "playerMode": true, "exactPlayerCaps": true, "method": "...", "version": "...",
+    "knownPlayers": 5, "unknownSlots": 0, "roster": ["..."]}],
+  "selection": {"mode": "range", "from": 1, "to": 4, "rounds": [1, 2, 3, 4]},
+  "availableRounds": [1, 2, 3, 4],
+  "causalPriorSource": "prefix_rules",
+  "versions": {"smoothingMethod": "...", "smoothingVersion": "...",
+    "intervalCalibrationVersion": "smoothing-interval-conformal-2025.12.2",
+    "rulesetVersion": "cs2-2025.12", "calibrationVersion": "...",
+    "behaviorVersion": "...", "modelSource": "..."},
+  "evidence": {"sources": ["raw_gsi", "ledger_vision"], "rawPayloadCount": 12,
+    "ledgerBatchCount": 3, "recordedRounds": 4, "selectedRounds": 4,
+    "causalPriorRounds": 4, "callerPriorRounds": 0, "manualOverrideActive": false},
+  "inputs": [{"round": 1, "teamIncome": 17800, "incomeSigma": 738,
+    "incomeBasis": ["win reward $3500 x5 (objective)", "defuser bonus $300"],
+    "preReset": 4000, "teamObservation": null,
+    "playerObservations": [{"slot": 0, "playerId": "...", "name": "alice",
+      "known": true, "postBuyMoney": 50, "sigma": 250, "source": "raw_gsi",
+      "confidence": 1.0, "moment": "first_live"}],
+    "prior": {"source": "prefix_rules", "...": "..."},
+    "spendRatioMean": 0.8375, "spendRatioSigma": 0.3121, "playerMode": true}],
+  "rounds": [ { "...": "SmoothedTeamRound (same shape as economy.smooth)" } ],
+  "assumptions": ["..."],
+  "unknowns": [{"path": "session.smooth.inputs", "reason": "..."}]
+}
+```
+
+Semantics for multi-half/OT sessions: smoothing segments are split at half/OT
+resets (`round 1/13/25/28/31...`) because CS2 sides swap rosters at halves and
+economy resets decouple segments. Each segment builds its own roster (must be
+<=5) and runs independently; results are merged in round order. Per-segment
+metadata is returned in `segments[]`; top-level `knownPlayers`/
+`unknownSlots` are the maximum over segments (not a sum) and
+`distinctKnownPlayers`/`roster` cover the union of identities seen. If segment
+methods/versions differ, top-level `method`/`version` are explicit
+`mixed_segment_methods`/`mixed_segment_versions`.
+
+Errors: `SESSION_ID_INVALID`, `SESSION_NOT_FOUND`, `INVALID_REQUEST`
+(invalid options/rounds/priors/observations, no completed recorded rounds,
+roster >5 within a segment, smoothing validation failure). Deterministic replay: same saved
+session/model/params always returns byte-identical JSON; `session.replay`
+additionally includes `postMatchSmoothing` summary (below) computed by the
+same path. Live Windows/CS2 accuracy is not claimed; offline synthetic-session
+validation is in `docs/economy-estimation-iteration5.md`.
 
 ### `vision.status`
 
@@ -1639,3 +1793,12 @@ session artifacts.
   version `smoothing-interval-conformal-2025.12.2` with player target keys
   (`player_pre`/`player_post`/`player_spent`/`player_end_cash`). Legacy
   team-only inputs/outputs remain valid.
+
+- 2026-12-27: iteration 5 additive saved-session post-match smoothing contract
+  (no methods/events/features renamed/removed): new method `session.smooth`
+  and `hello.features` entry `economy-smoothing`; `session.replay` adds
+  optional deterministic `postMatchSmoothing` summary; `SmoothedPlayerRound`
+  adds optional `unknownSlot`; `economy.smooth` stateless behavior remains
+  compatible. New fixture `fixtures/protocol/slice6.jsonl` and synthetic saved
+  session fixture `fixtures/sessions/slice6-session/` added; documented in
+  `docs/economy-estimation-iteration5.md`.

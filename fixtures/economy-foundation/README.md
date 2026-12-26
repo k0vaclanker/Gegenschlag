@@ -132,3 +132,12 @@ for methods, metrics, ablations and limitations.
 
 See [`docs/economy-estimation-iteration4.md`](../../docs/economy-estimation-iteration4.md)
 for evaluation commands/results.
+
+
+## Iteration 5 saved-session smoothing
+
+See [`scripts/economy-foundation/README.md`](../../scripts/economy-foundation/README.md)
+(`evaluate_session_smoothing.mjs`, `validate_real_session_smooth.py`) and
+[`docs/economy-estimation-iteration5.md`](../../docs/economy-estimation-iteration5.md).
+No new calibration fixture was fitted in iteration 5; residual calibration
+slices/coverage tradeoffs are reported there.

@@ -2213,3 +2213,82 @@ fn economy_observe_accepts_vision_cli_bridge_payloads() {
     let (code, _stderr, _history) = engine.finish();
     assert_eq!(code, 0);
 }
+
+#[test]
+fn saved_session_fixture_smooth_protocol_and_replay_summary_are_deterministic() {
+    let tmp = TempDir::new().unwrap();
+    let session_id = "20261227T120000000Z-syn006";
+    let session_dir = tmp.path().join("data/sessions").join(session_id);
+    std::fs::create_dir_all(&session_dir).unwrap();
+    let fixture_dir = std::path::PathBuf::from(format!(
+        "{}/../../fixtures/sessions/slice6-session",
+        env!("CARGO_MANIFEST_DIR")
+    ));
+    for name in [
+        "meta.json",
+        "payloads.ndjson",
+        "observations.ndjson",
+        "overrides.json",
+    ] {
+        std::fs::copy(fixture_dir.join(name), session_dir.join(name)).unwrap();
+    }
+
+    let mut engine = EngineProcess::spawn(&data_args(&tmp, true));
+    let request = json!({
+        "sessionId": session_id,
+        "side": "CT",
+        "rounds": {"from": 1, "to": 4},
+        "options": {"playerMode": "auto", "causalPrior": "prefix"},
+        "config": {"playerParticles": 48, "playerTrajectories": 48}
+    });
+    let first = engine.send_request("session.smooth", request.clone());
+    assert_eq!(first["ok"], true, "smooth: {first}");
+    let result = &first["result"];
+    assert_eq!(result["postMatch"], true);
+    assert_eq!(result["causal"], false);
+    assert_eq!(result["deterministic"], true);
+    assert_eq!(result["side"], "CT");
+    assert_eq!(result["playerMode"], true);
+    assert_eq!(result["exactPlayerCaps"], true);
+    assert_eq!(result["knownPlayers"], 5);
+    assert_eq!(result["rounds"].as_array().unwrap().len(), 4);
+    assert_eq!(result["inputs"][0]["preReset"], 4000.0);
+    assert!(result["rounds"][1]["postBuyMoney"]["point"].is_number());
+    assert!(result["unknowns"].is_array());
+
+    let second = engine.send_request("session.smooth", request);
+    assert_eq!(
+        first["result"], second["result"],
+        "session.smooth must be deterministic"
+    );
+
+    let replay1 = engine.send_request("session.replay", json!({"sessionId": session_id}));
+    assert_eq!(replay1["ok"], true, "replay: {replay1}");
+    let summary = &replay1["result"]["postMatchSmoothing"];
+    assert_eq!(summary["available"], true);
+    assert_eq!(summary["postMatch"], true);
+    assert_eq!(summary["causal"], false);
+    assert_eq!(summary["roundCount"], 4);
+    assert_eq!(summary["latestRound"]["round"], 4);
+    let replay2 = engine.send_request("session.replay", json!({"sessionId": session_id}));
+    assert_eq!(
+        replay1["result"], replay2["result"],
+        "replay smoothing summary deterministic"
+    );
+
+    let bad_round = engine.send_request(
+        "session.smooth",
+        json!({"sessionId": session_id, "side": "CT", "rounds": [99]}),
+    );
+    assert_eq!(bad_round["ok"], false);
+    assert_eq!(bad_round["error"]["code"], "INVALID_REQUEST");
+    let missing = engine.send_request(
+        "session.smooth",
+        json!({"sessionId": "20261227T120000000Z-note99", "side": "CT"}),
+    );
+    assert_eq!(missing["ok"], false);
+    assert_eq!(missing["error"]["code"], "SESSION_NOT_FOUND");
+
+    let (code, stderr, _history) = engine.finish();
+    assert_eq!(code, 0, "stderr: {stderr}");
+}

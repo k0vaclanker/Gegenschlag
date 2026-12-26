@@ -497,7 +497,7 @@ impl Engine {
             "engineVersion": ENGINE_VERSION,
             "protocol": PROTOCOL_VERSION,
             "rulesetVersion": RULESET_VERSION,
-            "features": ["gsi", "sessions", "economy-ledger", "suggestions", "manual-overrides", "vision-stub", "rules-parity", "replay-frames", "enemy-priors", "calibration", "enemy-economy", "obs-capture", "economy-foundation", "economy-forecast", "economy-observations", "economy-adaptive"],
+            "features": ["gsi", "sessions", "economy-ledger", "suggestions", "manual-overrides", "vision-stub", "rules-parity", "replay-frames", "enemy-priors", "calibration", "enemy-economy", "obs-capture", "economy-foundation", "economy-forecast", "economy-observations", "economy-adaptive", "economy-smoothing"],
             "modes": ["live"]
         })
     }
@@ -1463,6 +1463,76 @@ impl Engine {
         json!({"sessions": sessions})
     }
 
+    /// Handle `session.smooth`: deterministic persisted-session post-match
+    /// smoothing (raw GSI rounds + ledger/observations + manual/caller
+    /// evidence + optional causal prefix priors). Read-only/non-causal.
+    pub fn session_smooth(&self, params: &Value) -> Result<Value, ProtocolError> {
+        let session_id = match param_session_id(params)? {
+            Some(id) => id.to_string(),
+            None => self.current_session_id().ok_or_else(|| {
+                ProtocolError::invalid_request(
+                    "sessionId is required when there is no active session",
+                )
+            })?,
+        };
+        if !validate_session_id(&session_id) {
+            return Err(ProtocolError::new(
+                "SESSION_ID_INVALID",
+                format!("invalid session id: {session_id}"),
+                None,
+            ));
+        }
+        let meta = self.store.read_meta(&session_id).map_err(|err| match err {
+            crate::store::StoreError::SessionNotFound(_) => ProtocolError::new(
+                "SESSION_NOT_FOUND",
+                format!("session not found: {session_id}"),
+                None,
+            ),
+            _ => ProtocolError::internal(err.to_string()),
+        })?;
+        let entries = self
+            .store
+            .read_payloads(&session_id)
+            .map_err(|err| match err {
+                crate::store::StoreError::SessionNotFound(_) => ProtocolError::new(
+                    "SESSION_NOT_FOUND",
+                    format!("session not found: {session_id}"),
+                    None,
+                ),
+                _ => ProtocolError::internal(err.to_string()),
+            })?;
+        let overrides_raw = self
+            .store
+            .read_overrides(&session_id)
+            .unwrap_or_else(|_| json!({}));
+        let overrides_parsed = parse_overrides(&overrides_raw).unwrap_or_default();
+        let batches = self
+            .store
+            .read_observation_batches(&session_id)
+            .unwrap_or_default();
+        let mut ledger = ObservationLedger::new();
+        for batch in &batches {
+            let _ = ledger.ingest_batch(batch);
+        }
+        let derivation = derive::derive_session_with_rules(
+            &meta.session_id,
+            meta.created_at_ms,
+            meta.ended_at_ms,
+            &entries,
+            &self.model.rules,
+        );
+        let parts = crate::smoothing_runtime::SessionSmoothingParts {
+            session_id: &meta.session_id,
+            tracker: &derivation.tracker,
+            entries: &entries,
+            overrides: &overrides_parsed,
+            batches: &batches,
+            ledger: &ledger,
+            model: &self.model,
+        };
+        crate::smoothing_runtime::smooth_session(&parts, params)
+    }
+
     /// Handle `session.replay`.
     pub fn session_replay(&self, session_id: &str) -> Result<Value, ProtocolError> {
         if !validate_session_id(session_id) {
@@ -1555,6 +1625,17 @@ impl Engine {
             &replay_policy,
         );
         let foundation = foundation_from_cache(replay_cache.as_ref());
+        let smoothing_parts = crate::smoothing_runtime::SessionSmoothingParts {
+            session_id: &meta.session_id,
+            tracker: &derivation.tracker,
+            entries: &entries,
+            overrides: &overrides_parsed,
+            batches: &replay_batches,
+            ledger: &replay_ledger,
+            model: &self.model,
+        };
+        let post_match_smoothing =
+            crate::smoothing_runtime::replay_smoothing_summary(&smoothing_parts);
         let snapshot = build_snapshot(SnapshotInput {
             session_id: &meta.session_id,
             seq: entries.len() as u64,
@@ -1608,6 +1689,7 @@ impl Engine {
             "events": derivation.events,
             "rounds": rounds,
             "captureFrames": capture_frames,
+            "postMatchSmoothing": post_match_smoothing,
         }))
     }
 

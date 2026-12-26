@@ -10,6 +10,7 @@ mod enemy_runtime;
 mod engine;
 mod gsi_runtime;
 mod protocol;
+mod smoothing_runtime;
 mod snapshot;
 mod store;
 
@@ -66,6 +67,10 @@ fn selftest() -> Result<(), String> {
     let slice5_count = protocol::validate_protocol_fixture_slice5()?;
     if slice5_count == 0 {
         return Err("slice5 protocol fixture empty".to_string());
+    }
+    let slice6_count = protocol::validate_protocol_fixture_slice6()?;
+    if slice6_count == 0 {
+        return Err("slice6 protocol fixture empty".to_string());
     }
     let parity_text = include_str!("../../../fixtures/parity/cs2-2025.12.json");
     let parity = gegenschlag_core::calibration::parse_parity_fixture(parity_text)

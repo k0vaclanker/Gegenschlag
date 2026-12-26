@@ -1,0 +1,16 @@
+{
+  "format": 0,
+  "sessionId": "20261227T120000000Z-syn006",
+  "mapName": "de_dust2",
+  "mode": "competitive",
+  "createdAtMs": 1766656000000,
+  "updatedAtMs": 1766656012000,
+  "lastPayloadAtMs": 1766656012000,
+  "payloadCount": 12,
+  "roundsSeen": 4,
+  "localSteamId": "76561198000000001",
+  "side": "CT",
+  "endedAtMs": 1766656001000,
+  "rulesetVersion": "cs2-2025.12",
+  "engineVersion": "0.1.0"
+}

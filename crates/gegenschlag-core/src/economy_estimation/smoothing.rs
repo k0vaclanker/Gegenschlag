@@ -440,6 +440,10 @@ pub struct SmoothedPlayerRound {
     pub end_cash: SmoothingBand,
     /// Expected player round income used in the recurrence.
     pub income: f64,
+    /// True when this entry is a synthesized unknown roster slot (no
+    /// observed player id/name; anonymous prior/income/cap placeholder).
+    #[serde(default)]
+    pub unknown_slot: bool,
     /// True when a direct per-player post-buy snapshot was supplied.
     #[serde(default)]
     pub has_observation: bool,
@@ -1754,6 +1758,7 @@ fn smooth_player_segment(
                     end_cash: band(&player_end[player_index]),
                     income: player.income,
                     has_observation: player.observed_post_buy.is_some(),
+                    unknown_slot: player.player_id.is_none() && player.name.is_none(),
                 }
             })
             .collect();
@@ -1960,6 +1965,7 @@ fn smooth_player_factored(
                 end_cash: row.end_cash.clone(),
                 income: player.income,
                 has_observation: player.observed_post_buy.is_some(),
+                unknown_slot: player.player_id.is_none() && player.name.is_none(),
             });
         }
         let pre_bands: Vec<&SmoothingBand> =

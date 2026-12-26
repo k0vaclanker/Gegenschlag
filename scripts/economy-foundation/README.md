@@ -130,3 +130,20 @@ Full commands/results are in
 
 Full commands and results are in
 [`docs/economy-estimation-iteration4.md`](../../docs/economy-estimation-iteration4.md).
+
+
+## Iteration 5: saved-session post-match smoothing evaluation
+
+- `evaluate_session_smoothing.mjs` — builds simulated persisted sessions from
+  local demo observables (base raw payloads + ledger outcome/killfeed +
+  sparse/dense noisy scoreboard rows or caller team snapshots), drives the
+  real engine `session.smooth` protocol over NDJSON stdio, and writes
+  prediction JSONL files consumable by `evaluate_smoothing.mjs`. Outputs stay
+  under gitignored `eval/`.
+- `validate_real_session_smooth.py` — loads a `demo_to_gsi` stream through the
+  real engine listener and validates deterministic `session.smooth` and
+  `session.replay.postMatchSmoothing` on the persisted session. Offline/local
+  only; streams/reports stay in gitignored `eval/`.
+
+Full commands/results/limitations are in
+[`docs/economy-estimation-iteration5.md`](../../docs/economy-estimation-iteration5.md).

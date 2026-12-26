@@ -211,6 +211,7 @@ async fn handle_line(engine: &mut Engine, line: &str) -> bool {
             Ok(session) => engine.session_replay(session),
             Err(err) => Err(err),
         },
+        "session.smooth" => engine.session_smooth(&params),
         "rules.get" => Ok(engine.rules_get_result()),
         "economy.estimate" => engine.economy_estimate(&params),
         "economy.forecast" => engine.economy_forecast(&params),
@@ -455,6 +456,12 @@ pub fn validate_protocol_fixture_slice4() -> Result<usize, String> {
 /// protocol fixture JSONL.
 pub fn validate_protocol_fixture_slice5() -> Result<usize, String> {
     validate_protocol_fixture_file("slice5.jsonl")
+}
+
+/// Validate the published slice-6 (saved-session post-match smoothing)
+/// protocol fixture JSONL.
+pub fn validate_protocol_fixture_slice6() -> Result<usize, String> {
+    validate_protocol_fixture_file("slice6.jsonl")
 }
 
 #[cfg(test)]
@@ -781,6 +788,62 @@ mod tests {
         assert!(messages
             .iter()
             .any(|line| line["msg"]["event"] == "economy.observation"));
+    }
+
+    #[test]
+    fn protocol_fixture_slice6_covers_saved_session_smoothing_contract() {
+        let count = validate_protocol_fixture_slice6().unwrap();
+        assert!(count >= 8);
+        let path = format!(
+            "{}/../../fixtures/protocol/slice6.jsonl",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let text = std::fs::read_to_string(path).unwrap();
+        let messages: Vec<Value> = text
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .map(|line| serde_json::from_str::<Value>(line).unwrap())
+            .collect();
+        let hello = messages
+            .iter()
+            .find(|line| line["dir"] == "s2c" && line["msg"]["id"] == 1)
+            .unwrap();
+        let features = hello["msg"]["result"]["features"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>();
+        assert!(features.contains(&"economy-smoothing"));
+        let response = messages
+            .iter()
+            .find(|line| line["dir"] == "s2c" && line["msg"]["id"] == 2)
+            .unwrap();
+        let result = &response["msg"]["result"];
+        assert_eq!(result["postMatch"], true);
+        assert_eq!(result["causal"], false);
+        assert_eq!(result["deterministic"], true);
+        assert_eq!(result["side"], "CT");
+        assert!(result["method"].is_string());
+        assert!(result["version"].is_string());
+        assert_eq!(result["playerMode"], true);
+        assert_eq!(result["exactPlayerCaps"], true);
+        assert!(result["roster"].is_array());
+        assert!(result["selection"]["rounds"].is_array());
+        assert!(result["versions"]["rulesetVersion"].is_string());
+        assert!(result["inputs"][0]["playerObservations"].is_array());
+        assert!(result["rounds"][0]["preBuyMoney"]["point"].is_number());
+        assert!(result["rounds"][0]["players"][0]["unknownSlot"].is_boolean());
+        assert!(result["unknowns"].is_array());
+        let replay = messages
+            .iter()
+            .find(|line| line["dir"] == "s2c" && line["msg"]["id"] == 3)
+            .unwrap();
+        let smoothing = &replay["msg"]["result"]["postMatchSmoothing"];
+        assert_eq!(smoothing["available"], true);
+        assert_eq!(smoothing["postMatch"], true);
+        assert_eq!(smoothing["causal"], false);
+        assert_eq!(smoothing["latestRound"]["round"], 4);
     }
 
     #[test]
