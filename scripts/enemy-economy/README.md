@@ -80,6 +80,11 @@ docs/enemy-economy-estimation.md for full tables and LODO):
 | scoreboard_money_noisy | 1382 | 1554 | 1095 | 407 | 0.875 |
 | killfeed_scoreboard_money_oracle | 135 | 0 | 0 | 0 | 0.938 |
 
+Iteration 2 note: particle-estimator intervals now keep posterior spread for
+noisy vision rows and apply the versioned per-regime conformal calibration
+fixture by default (pass `--no-interval-calibration` for raw quantile
+intervals); see
+[`docs/economy-estimation-iteration2.md`](../../docs/economy-estimation-iteration2.md).
 `enemy-economy-eval` supports deterministic OCR/identity noise modes
 (`killfeed_noisy`, `killfeed_heavy_noise`, `scoreboard_kda_noisy`,
 `scoreboard_money_noisy`, `scoreboard_money_heavy_noisy`,

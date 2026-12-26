@@ -24,3 +24,30 @@ gitignored under `eval/economy-foundation/`.
 
 See [`docs/economy-estimation-foundation.md`](../../docs/economy-estimation-foundation.md)
 for architecture, adaptivity simulation results, limitations and validation.
+
+## Interval calibration fixture
+
+`interval-calibration-2025.12.json` (`IntervalCalibration`, version
+`interval-conformal-2025.12.1`) holds aggregate directional conformal scale
+factors per observable evidence regime (`public`, `killfeed`, `kda_only`,
+`scoreboard_money`, `scoreboard_equip_only`) and team target (`pre`, `post`,
+`spent`, `equip`, `next`), plus per-target fallback. It contains no player
+identifiers, raw rows or demo names and is embedded via `include_str!` in
+`gegenschlag-core::economy_estimation::interval_calibration`. Fit + LODO
+evaluation:
+
+```sh
+node scripts/economy-foundation/calibrate_interval_calibration.mjs \
+  --ground-truth-dir eval/enemy-economy/ground-truth \
+  --predictions-dir eval/economy-foundation/iter2_raw_predictions \
+  --out fixtures/economy-foundation/interval-calibration-2025.12.json \
+  --report-out eval/economy-foundation/interval-calibration-report.json
+```
+
+The particle estimator applies it after manual overrides and to forecast
+next-round pre-buy; exact zero-width rules/direct intervals are unchanged and
+team-level factors are not applied to per-player intervals. Disable with
+`EnemyEstimatorConfig.use_interval_calibration=false` or override via
+`interval_calibration`. See
+[`docs/economy-estimation-iteration2.md`](../../docs/economy-estimation-iteration2.md)
+for methods/metrics/limitations.

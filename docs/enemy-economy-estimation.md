@@ -1,5 +1,12 @@
 # Enemy-team economy estimation: research, methods, calibration and evaluation
 
+> Iteration 2 note (branch `feature/economy-estimation-iteration2`): noisy
+> vision observation intervals no longer collapse to zero width, particle
+> team intervals apply a versioned per-regime conformal calibration fixture,
+> and post-match team smoothing/horizon-2+ forecasting are documented in
+> [`economy-estimation-iteration2.md`](economy-estimation-iteration2.md). The
+> results below remain the slice-4 point-in-time baseline.
+
 Status: **second-agent research/implementation slice complete on branch
 `feature/enemy-economy-research`**, 2026-12-26. This document extends the
 first-agent handoff [`enemy-economy-research-handoff.md`](enemy-economy-research-handoff.md)

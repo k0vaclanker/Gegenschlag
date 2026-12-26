@@ -12,7 +12,9 @@
 pub mod adaptive;
 pub mod estimates;
 pub mod forecast;
+pub mod interval_calibration;
 pub mod observations;
+pub mod smoothing;
 pub mod strategies;
 pub mod strategy;
 pub mod subjects;
@@ -33,7 +35,11 @@ pub use estimates::{
 };
 pub use forecast::{
     EconomyForecast, ForecastBranch, ForecastOptions, ForecastRequest, ForecastResponse,
-    ForecastScenario, RuleScenarioForecaster,
+    ForecastScenario, ForecastStep, RuleScenarioForecaster, MAX_FORECAST_HORIZON,
+};
+pub use interval_calibration::{
+    IntervalCalibration, IntervalRegime, IntervalScale, BUILTIN_INTERVAL_CALIBRATION_JSON,
+    INTERVAL_CALIBRATION_VERSION, TARGET_EQUIP, TARGET_NEXT, TARGET_POST, TARGET_PRE, TARGET_SPENT,
 };
 pub use observations::{
     adapt_vision_batch, BombObservation, EconomyObservation, EconomyObservationBatch, IngestReport,
@@ -41,6 +47,10 @@ pub use observations::{
     ObservationIngestConfig, ObservationLedger, ObservationRejectReason, ObservationRejection,
     ObservationSummary, PlayerMatchStats, PlayerStateObservation, PublicContextObservation,
     RosterObservation, RoundObservationSnapshot, RoundOutcomeObservation, ScoreboardRowObservation,
+};
+pub use smoothing::{
+    smooth_team_rounds, SmoothedTeamRound, SmoothingBand, SmoothingError, SmoothingRoundInput,
+    TeamSmoothingConfig, SMOOTHING_INTERVAL_NOMINAL_COVERAGE, SMOOTHING_METHOD, SMOOTHING_VERSION,
 };
 pub use strategies::{
     EconomyEstimator, EconomyForecaster, EstimateOptions, EstimateRequest, EstimatorFactory,

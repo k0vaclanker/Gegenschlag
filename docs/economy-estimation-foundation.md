@@ -1,5 +1,14 @@
 # Generic economy estimation/foundation, forecasting and adaptive overlays
 
+> Continuation (iteration 2, branch `feature/economy-estimation-iteration2`):
+> multi-round forecast horizons `1..=4` (with `horizonSteps` /
+> `futureStepScenarios`), noisy-vision interval fix + versioned per-regime
+> conformal interval calibration, and post-match team smoothing
+> (`smoothing.rs` + stateless `economy.smooth`) are documented in
+> [`economy-estimation-iteration2.md`](economy-estimation-iteration2.md).
+> Statements below such as "horizon > 1 is reserved" record slice 5 and are
+> superseded by iteration 2.
+
 Status: **new iteration on branch `feature/economy-estimation-foundation`**
 (base `main` at `779003b`), 2026-12-26. This slice generalizes the earlier
 enemy-team-only estimator into reusable, versioned, pluggable economy

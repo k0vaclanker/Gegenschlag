@@ -5,6 +5,7 @@
 //! for several methods/evidence regimes and deterministic OCR noise models.
 //! Real demo-derived artifacts stay under gitignored `eval/`.
 
+use gegenschlag_core::economy_estimation::interval_calibration::IntervalRegime;
 use gegenschlag_core::enemy_economy::behavior::{hash_seed, mix_seed, Rng};
 use gegenschlag_core::enemy_economy::{
     seed_for_session, EnemyBehaviorCalibration, EnemyEconomyEstimator, EnemyEstimatorConfig,
@@ -890,6 +891,7 @@ fn main() {
         .unwrap_or(1.0);
     let lodo_dir = arg_one(&args, "lodo-calibration-dir").map(PathBuf::from);
     let calibration_path = arg_one(&args, "calibration").map(PathBuf::from);
+    let no_interval_calibration = args.contains_key("no-interval-calibration");
     let calibrations = match load_calibration(lodo_dir.as_deref(), calibration_path.as_deref()) {
         Ok(map) => map,
         Err(err) => {
@@ -960,6 +962,7 @@ fn main() {
                             interval_inflation: inflation,
                             use_scoreboard_money: false,
                             use_spectated_enemy: false,
+                            use_interval_calibration: !no_interval_calibration,
                             ..Default::default()
                         },
                         behavior.clone(),
@@ -980,6 +983,7 @@ fn main() {
                             scoreboard_equip_sigma: equip_sigma,
                             use_scoreboard_money: mode.money != MoneyMode::None,
                             use_spectated_enemy: false,
+                            use_interval_calibration: !no_interval_calibration,
                             ..Default::default()
                         },
                         behavior.clone(),
@@ -1064,6 +1068,8 @@ fn main() {
                         (est, forecast)
                     }
                 };
+                let regime =
+                    IntervalRegime::from_enemy_observation(&freeze, &estimate.evidence.sources);
                 let line = json!({
                     "demo": record.demo,
                     "round": record.round,
@@ -1071,6 +1077,7 @@ fn main() {
                     "phase": "freeze_end",
                     "targets": estimate_to_targets(&estimate, forecast.as_ref()),
                     "evidence": mode.evidence,
+                    "intervalRegime": regime.as_str(),
                     "pov": record.pov.steamid,
                 });
                 if writeln!(writer, "{}", line).is_err() {

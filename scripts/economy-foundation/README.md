@@ -14,6 +14,13 @@ and adaptive overlays. Real demo-derived inputs/outputs stay gitignored under
   arm predictions + ground truth and runs causal LODO/online bandit simulations
   (`fixed priors`, `online adaptive`, `online from neutral`). Output report:
   gitignored `eval/economy-foundation/adaptive-simulation.json`.
+- `calibrate_interval_calibration.mjs` — fits the committed aggregate
+  directional conformal interval calibration
+  `fixtures/economy-foundation/interval-calibration-2025.12.json` from raw
+  particle predictions (`intervalRegime` observable evidence class) + demo
+  ground truth, with leave-one-demo-out (LODO) coverage/width evaluation and a
+  global-target-only ablation. Output report: gitignored
+  `eval/economy-foundation/interval-calibration-report.json`.
 
 ## Commands
 
@@ -48,3 +55,36 @@ Generate metrics reports with `scripts/enemy-economy/evaluate.mjs` per
 `<arm>_own.jsonl` (own-team side). See
 [`docs/economy-estimation-foundation.md`](../../docs/economy-estimation-foundation.md)
 for results, hypotheses and limitations.
+
+## Iteration 2: multi-round horizons, interval calibration and smoothing
+
+```sh
+# multi-round forecasts (h1/h2/h3; speculative vs evaluation-only oracle future outcomes)
+./target/release/economy-foundation-eval \
+  --observables eval/enemy-economy/observables.jsonl \
+  --out-dir eval/economy-foundation/iter2_predictions \
+  --modes public,killfeed \
+  --arms generic-rules,enemy-economy-particle --particles 64 \
+  --forecast-horizons 1,2,3 \
+  --forecast-arms generic-rules,enemy-economy-particle \
+  --forecast-policies speculative,oracle
+
+# raw particle predictions -> interval calibration fixture + LODO report
+./target/release/enemy-economy-eval \
+  --observables eval/enemy-economy/observables.jsonl \
+  --out-dir eval/economy-foundation/iter2_raw_predictions \
+  --modes all --particles 512 --no-interval-calibration
+node scripts/economy-foundation/calibrate_interval_calibration.mjs \
+  --ground-truth-dir eval/enemy-economy/ground-truth \
+  --predictions-dir eval/economy-foundation/iter2_raw_predictions \
+  --out fixtures/economy-foundation/interval-calibration-2025.12.json \
+  --report-out eval/economy-foundation/interval-calibration-report.json
+
+# post-match team smoothing (prior-only vs sparse/dense noisy snapshots)
+./target/release/economy-smoothing-eval \
+  --observables eval/enemy-economy/observables.jsonl \
+  --out-dir eval/economy-foundation/smoothing_predictions --grid-step 250
+```
+
+See [`docs/economy-estimation-iteration2.md`](../../docs/economy-estimation-iteration2.md)
+for methods, full result tables, ablations and limitations.

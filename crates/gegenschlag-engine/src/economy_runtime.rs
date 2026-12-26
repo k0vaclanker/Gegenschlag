@@ -1361,5 +1361,46 @@ mod tests {
         for item in &forecast.forecasts {
             assert!(!item.branches.is_empty());
         }
+        let horizon2 = forecast_subjects(
+            &tracker,
+            &model,
+            &overrides,
+            &ledger,
+            &policy,
+            vec![EconomySubject::EnemyTeam],
+            Some("generic-rules"),
+            EstimateOptions::default(),
+            ForecastOptions {
+                horizon: 2,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(horizon2.forecasts.len(), 1);
+        let item = &horizon2.forecasts[0];
+        assert_eq!(item.horizon, 2);
+        assert_eq!(item.horizon_steps.len(), 2);
+        assert_eq!(item.horizon_steps[1].step, 2);
+        assert_eq!(
+            item.horizon_steps[1].target_round,
+            item.horizon_steps[0].target_round + 1
+        );
+        assert!(item.expected.is_some());
+        let again = forecast_subjects(
+            &tracker,
+            &model,
+            &overrides,
+            &ledger,
+            &policy,
+            vec![EconomySubject::EnemyTeam],
+            Some("generic-rules"),
+            EstimateOptions::default(),
+            ForecastOptions {
+                horizon: 2,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(horizon2, again);
     }
 }

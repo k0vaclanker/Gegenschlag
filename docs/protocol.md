@@ -330,12 +330,18 @@ Params `{ "sessionId"?, "subjects"?, "strategy"?, "estimateOptions"?,
 "options"?: ForecastOptions }`. `ForecastOptions`:
 `{horizon?: 1, scenarios?: [{label, probability?, winner, planted?, defused?,
 exploded?, basis?, assumptions?}], defaultWinProbability?,
-defaultObjectiveProbability?, includeNextBuy?, intervalLowQuantile?,
-intervalHighQuantile?}`. When the current round outcome is observed (public
-`win_team`/round over or ingested outcome), a single `observed_outcome` branch
-is produced; otherwise explicit scenarios or transparent default win/loss ×
-objective/elimination/no-plant branches are used. Horizon > 1 is validated and
-reserved (currently INVALID_REQUEST; next-round horizon 1 implemented).
+defaultObjectiveProbability?, futureStepScenarios?, includeNextBuy?,
+intervalLowQuantile?, intervalHighQuantile?}`. When the current round outcome
+is observed (public `win_team`/round over or ingested outcome), a single
+`observed_outcome` branch is produced; otherwise explicit scenarios or
+transparent default win/loss × objective/elimination/no-plant branches are
+used. `horizon` is supported in `1..=4`: horizon 1 is the next-round forecast;
+horizon `h > 1` recursively propagates through `h - 1` future unobserved round
+outcomes using either per-step `futureStepScenarios` (index 0 supplies step 2,
+etc.) or transparent default speculative branches, preserving exact
+deterministic rules (half/OT resets, loss ladder, rewards, caps) conditioned on
+each path. `horizon > 1` requires `includeNextBuy=true` (next-round purchases
+are needed to propagate later rounds).
 
 Result: `{sessionId, fromRound, forecasts: [EconomyForecast...], evidence,
 assumptions, unknowns, versions}`. Each `EconomyForecast` has `subject`,
@@ -344,8 +350,30 @@ assumptions, unknowns, versions}`. Each `EconomyForecast` has `subject`,
 `nextRoundPostBuyMoney`/`nextRoundSpent`/`nextRoundEquipValue`/`roundEndCash`,
 `tags`, optional `players`, provenance/basis/assumptions/unknowns), optional
 `expected` (only when every branch has a probability; mixture point with
-branch-envelope interval), `evidence`, `versions`, `method`,
-`adaptiveContext`, `assumptions` and `unknowns`.
+branch-envelope interval), optional `horizonSteps` (per-step
+`step/targetRound/branches/expected/assumptions/unknowns` slices when
+`horizon > 1`; terminal branches mirror `horizonSteps[horizon-1]`), `evidence`,
+`versions`, `method`, `adaptiveContext`, `assumptions` and `unknowns`.
+Multi-round branch `scenario.probability` is the joint path probability; each
+branch carries explicit `basis` (`deterministic_rules` / `calibrated_prior` /
+`direct_observation` / `speculative`).
+
+### `economy.smooth` (additive post-match, non-causal)
+
+Pure/stateless post-match team-economy smoothing over saved/completed rounds.
+Params `{"rounds": [{round, teamIncome, incomeSigma?, preReset?,
+observedPostBuy?, observationSigma?, spendRatioMean, spendRatioSigma,
+spendSigmaFloor?}...], "config"?: {gridStep?, maxCash?, intervalLowQuantile?,
+intervalHighQuantile?, initialPreMean?, initialPreSigma?}}`. Inputs must be
+strictly increasing rounds; each half/OT segment starts with `preReset` (or the
+first round uses `initialPreMean`). Returns `{postMatch: true, causal: false,
+method, version, rounds: [{round, preBuyMoney, postBuyMoney, spent, endCash
+(point/low/high), teamIncome, hasObservation, postMatch, causal, method,
+version, intervalNominalCoverage, assumptions}]}`. Every output is explicitly
+marked post-match/non-causal; the method is a deterministic team-level grid
+dynamic-programming/forward-backward smoother (`team_grid_map_smoother_v1`)
+using exact income recurrence, caller spend-ratio priors and optional noisy
+post-buy snapshots. It does not mutate live session state.
 
 ### `economy.observe` (additive slice 5)
 

@@ -1259,6 +1259,39 @@ impl Engine {
         }))
     }
 
+    /// Handle `economy.smooth`: deterministic post-match (non-causal) team
+    /// economy smoothing over caller-supplied round inputs. Pure/stateless:
+    /// does not mutate live causal session state.
+    pub fn economy_smooth(&self, params: &Value) -> Result<Value, ProtocolError> {
+        let inputs: Vec<gegenschlag_core::economy_estimation::SmoothingRoundInput> =
+            match params.get("rounds") {
+                None | Some(Value::Null) => {
+                    return Err(ProtocolError::invalid_request(
+                        "rounds must supply at least one smoothing round input",
+                    ));
+                }
+                Some(value) => serde_json::from_value(value.clone()).map_err(|err| {
+                    ProtocolError::invalid_request(format!("invalid smoothing rounds: {err}"))
+                })?,
+            };
+        let config: gegenschlag_core::economy_estimation::TeamSmoothingConfig =
+            match params.get("config") {
+                None | Some(Value::Null) => Default::default(),
+                Some(value) => serde_json::from_value(value.clone()).map_err(|err| {
+                    ProtocolError::invalid_request(format!("invalid smoothing config: {err}"))
+                })?,
+            };
+        let rounds = gegenschlag_core::economy_estimation::smooth_team_rounds(&inputs, &config)
+            .map_err(|err| ProtocolError::invalid_request(err.to_string()))?;
+        Ok(json!({
+            "postMatch": true,
+            "causal": false,
+            "method": gegenschlag_core::economy_estimation::SMOOTHING_METHOD,
+            "version": gegenschlag_core::economy_estimation::SMOOTHING_VERSION,
+            "rounds": rounds,
+        }))
+    }
+
     /// Handle `economy.strategy` (registry/adaptive policy/overlay info).
     pub fn economy_strategy(&self) -> Value {
         let policy = self

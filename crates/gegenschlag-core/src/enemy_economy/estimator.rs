@@ -18,6 +18,9 @@ use super::types::{
     RoundOutcomeObservation, ScoreboardRowObservation, TagDistribution, TagEstimate,
     ENEMY_ESTIMATOR_VERSION,
 };
+use crate::economy_estimation::interval_calibration::{
+    IntervalCalibration, IntervalRegime, TARGET_NEXT,
+};
 use crate::loadout::{weapon_class, BuyTag, WeaponClass};
 use crate::overrides::{EnemyTeamOverride, PlayerOverride};
 use crate::provenance::{Confidence, Source};
@@ -62,6 +65,18 @@ pub struct EnemyEstimatorConfig {
     pub use_scoreboard_money: bool,
     /// Whether to assimilate a direct spectated enemy observation.
     pub use_spectated_enemy: bool,
+    /// Apply versioned post-hoc interval calibration (default true for the
+    /// particle filter; exact rules/direct intervals are unchanged).
+    #[serde(default = "default_use_interval_calibration")]
+    pub use_interval_calibration: bool,
+    /// Optional explicit interval-calibration overlay; defaults to the
+    /// embedded versioned fixture when `use_interval_calibration` is true.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interval_calibration: Option<IntervalCalibration>,
+}
+
+fn default_use_interval_calibration() -> bool {
+    true
 }
 
 impl Default for EnemyEstimatorConfig {
@@ -77,6 +92,8 @@ impl Default for EnemyEstimatorConfig {
             scoreboard_equip_sigma: None,
             use_scoreboard_money: true,
             use_spectated_enemy: true,
+            use_interval_calibration: true,
+            interval_calibration: None,
         }
     }
 }
@@ -176,6 +193,8 @@ struct KdaDeltas {
 struct ObservationFlags {
     enemy_money_observed: [bool; TEAM_SIZE],
     enemy_equip_observed: [bool; TEAM_SIZE],
+    enemy_money_precise: [bool; TEAM_SIZE],
+    enemy_equip_precise: [bool; TEAM_SIZE],
     enemy_source: [Option<Source>; TEAM_SIZE],
     any_money_row: bool,
     any_equip_row: bool,
@@ -189,6 +208,8 @@ impl Default for ObservationFlags {
         Self {
             enemy_money_observed: [false; TEAM_SIZE],
             enemy_equip_observed: [false; TEAM_SIZE],
+            enemy_money_precise: [false; TEAM_SIZE],
+            enemy_equip_precise: [false; TEAM_SIZE],
             enemy_source: [None; TEAM_SIZE],
             any_money_row: false,
             any_equip_row: false,
@@ -303,6 +324,8 @@ pub struct EnemyEconomyEstimator {
     last_local_kills: i32,
     last_local_deaths: i32,
     evidence: EvidenceUsed,
+    interval_calibration: Option<IntervalCalibration>,
+    last_interval_regime: IntervalRegime,
     last_predicted_round: Option<u32>,
     last_enemy_side: Option<Side>,
     last_manual: Option<EnemyTeamOverride>,
@@ -324,6 +347,16 @@ impl EnemyEconomyEstimator {
         rules: RuleTable,
     ) -> Self {
         let seed = config.seed;
+        let interval_calibration = if config.use_interval_calibration {
+            Some(
+                config
+                    .interval_calibration
+                    .clone()
+                    .unwrap_or_else(IntervalCalibration::builtin),
+            )
+        } else {
+            None
+        };
         let mut evidence = EvidenceUsed::default();
         evidence.sources.push("public".to_string());
         Self {
@@ -340,6 +373,8 @@ impl EnemyEconomyEstimator {
             last_local_kills: 0,
             last_local_deaths: 0,
             evidence,
+            interval_calibration,
+            last_interval_regime: IntervalRegime::Public,
             last_predicted_round: None,
             last_enemy_side: None,
             last_manual: None,
@@ -542,6 +577,13 @@ impl EnemyEconomyEstimator {
         if let Some(manual) = freeze.manual.as_ref() {
             apply_manual_overrides(&mut estimate, manual, enemy_side, &self.behavior);
         }
+        let regime = IntervalRegime::from_enemy_observation(freeze, &estimate.evidence.sources);
+        self.last_interval_regime = regime;
+        if self.config.method == EnemyEstimatorMethod::ParticleFilter {
+            if let Some(calibration) = &self.interval_calibration {
+                calibration.apply_enemy_estimate(&mut estimate, regime);
+            }
+        }
         self.last_predicted_round = Some(round);
         estimate
     }
@@ -695,6 +737,11 @@ impl EnemyEconomyEstimator {
             Source::Inferred,
             confidence,
         );
+        if self.config.method == EnemyEstimatorMethod::ParticleFilter {
+            if let Some(calibration) = &self.interval_calibration {
+                calibration.apply_money(self.last_interval_regime, TARGET_NEXT, &mut estimate);
+            }
+        }
         estimate.assumptions.extend(assumptions.clone());
         Some(EnemyNextRoundForecast {
             from_round: last_round,
@@ -1379,6 +1426,7 @@ impl EnemyEconomyEstimator {
                         }
                     }
                     flags.enemy_money_observed[slot_idx.min(TEAM_SIZE - 1)] = true;
+                    flags.enemy_money_precise[slot_idx.min(TEAM_SIZE - 1)] = confidence >= 0.999;
                     flags.enemy_source[slot_idx.min(TEAM_SIZE - 1)] = Some(Source::Vision);
                     flags.any_money_row = true;
                     flags.rows_assimilated += 1;
@@ -1410,6 +1458,7 @@ impl EnemyEconomyEstimator {
                         }
                     }
                     flags.enemy_equip_observed[slot_idx.min(TEAM_SIZE - 1)] = true;
+                    flags.enemy_equip_precise[slot_idx.min(TEAM_SIZE - 1)] = confidence >= 0.999;
                     flags.enemy_source[slot_idx.min(TEAM_SIZE - 1)] = Some(Source::Vision);
                     flags.any_equip_row = true;
                 }
@@ -1461,6 +1510,7 @@ impl EnemyEconomyEstimator {
                     }
                     slot.spent = (slot.pre_buy - slot.post_buy).max(0.0);
                     flags.enemy_money_observed[slot_idx] = true;
+                    flags.enemy_money_precise[slot_idx] = true;
                     flags.enemy_source[slot_idx] = Some(source);
                     flags.any_money_row = true;
                     flags.direct_rows_assimilated += 1;
@@ -1469,6 +1519,7 @@ impl EnemyEconomyEstimator {
                     slot.equip = clamp_equip(equip as f64);
                     slot.tag = self.behavior.player_tag_for_equip(slot.equip);
                     flags.enemy_equip_observed[slot_idx] = true;
+                    flags.enemy_equip_precise[slot_idx] = true;
                     flags.enemy_source[slot_idx] = Some(source);
                     flags.any_equip_row = true;
                 }
@@ -1495,6 +1546,8 @@ impl EnemyEconomyEstimator {
 
         let all_observed_money = flags.enemy_money_observed.iter().all(|v| *v);
         let all_observed_equip = flags.enemy_equip_observed.iter().all(|v| *v);
+        let all_precise_money = all_observed_money && flags.enemy_money_precise.iter().all(|v| *v);
+        let all_precise_equip = all_observed_equip && flags.enemy_equip_precise.iter().all(|v| *v);
         let any_observed_money = flags.enemy_money_observed.iter().any(|v| *v);
         let any_observed_equip = flags.enemy_equip_observed.iter().any(|v| *v);
 
@@ -1566,8 +1619,10 @@ impl EnemyEconomyEstimator {
             });
         }
 
-        // Team post-buy: prefer directly observed sum when all rows observed.
-        let team_post = if all_observed_money {
+        // Team post-buy: prefer directly observed sum when all rows observed
+        // and precise; noisy vision observations remain fused with the prior
+        // so the reported interval reflects OCR/measurement uncertainty.
+        let team_post = if all_precise_money {
             let observed_sum = weighted_mean(&team_post_vals, &weights);
             let source = flags
                 .enemy_source
@@ -1599,7 +1654,14 @@ impl EnemyEconomyEstimator {
             } else {
                 Source::Inferred
             };
-            make_money(&team_post_vals, source, confidence, false, inflation_money)
+            let estimate = make_money(&team_post_vals, source, confidence, false, inflation_money);
+            if all_observed_money && !all_precise_money {
+                estimate.with_assumption(
+                    "noisy scoreboard money rows fused with calibrated prior; interval retains measurement/spread uncertainty",
+                )
+            } else {
+                estimate
+            }
         };
         if any_observed_money && !all_observed_money {
             unknowns.push(EstimateUnknown {
@@ -1628,8 +1690,9 @@ impl EnemyEconomyEstimator {
             inflation_money,
         );
 
-        // Team equipment value.
-        let team_equip = if all_observed_equip {
+        // Team equipment value: exact only for precise observations; noisy
+        // vision rows keep posterior spread.
+        let team_equip = if all_precise_equip {
             let observed_sum = weighted_mean(&team_equip_vals, &weights);
             let source = flags
                 .enemy_source
@@ -1661,7 +1724,14 @@ impl EnemyEconomyEstimator {
             } else {
                 Source::Inferred
             };
-            make_money(&team_equip_vals, source, confidence, false, inflation_equip)
+            let estimate = make_money(&team_equip_vals, source, confidence, false, inflation_equip);
+            if all_observed_equip && !all_precise_equip {
+                estimate.with_assumption(
+                    "noisy scoreboard equipment rows fused with calibrated prior; interval retains measurement/spread uncertainty",
+                )
+            } else {
+                estimate
+            }
         };
 
         if !self
@@ -1794,7 +1864,17 @@ impl EnemyEconomyEstimator {
                         inflation_money,
                     )
                 };
-                let post = if observed_money {
+                let observed_precise = flags
+                    .enemy_money_precise
+                    .get(slot_idx)
+                    .copied()
+                    .unwrap_or(false);
+                let observed_equip_precise = flags
+                    .enemy_equip_precise
+                    .get(slot_idx)
+                    .copied()
+                    .unwrap_or(false);
+                let post = if observed_money && observed_precise {
                     let value = weighted_mean(&post_vals, &weights);
                     MoneyEstimate::new(
                         Some(round_i32(value)),
@@ -1806,6 +1886,14 @@ impl EnemyEconomyEstimator {
                         } else {
                             Confidence::Medium
                         },
+                    )
+                } else if observed_money {
+                    make_money(
+                        &post_vals,
+                        source,
+                        Confidence::Medium,
+                        false,
+                        inflation_money,
                     )
                 } else {
                     make_money(
@@ -1827,7 +1915,7 @@ impl EnemyEconomyEstimator {
                     false,
                     inflation_money,
                 );
-                let equip = if observed_equip {
+                let equip = if observed_equip && observed_equip_precise {
                     let value = weighted_mean(&equip_vals, &weights);
                     MoneyEstimate::new(
                         Some(round_i32(value)),
@@ -1839,6 +1927,14 @@ impl EnemyEconomyEstimator {
                         } else {
                             Confidence::Medium
                         },
+                    )
+                } else if observed_equip {
+                    make_money(
+                        &equip_vals,
+                        source,
+                        Confidence::Medium,
+                        false,
+                        inflation_equip,
                     )
                 } else {
                     make_money(
@@ -3154,6 +3250,76 @@ mod tests {
         assert_eq!(estimate.team_equip_value.point, Some(17500));
         assert_eq!(estimate.team_post_buy_money.source, Source::Vision);
         assert_eq!(estimate.team_equip_value.source, Source::Vision);
+    }
+
+    #[test]
+    fn noisy_vision_money_rows_keep_interval_spread() {
+        let mut estimator = EnemyEconomyEstimator::new(
+            EnemyEstimatorConfig {
+                particles: 128,
+                use_interval_calibration: false,
+                scoreboard_money_sigma: Some(150.0),
+                scoreboard_equip_sigma: Some(200.0),
+                ..Default::default()
+            },
+            behavior(),
+        );
+        let roster = (1..=5)
+            .map(|i| RosterEntry {
+                player_id: Some(format!("e{i}")),
+                name: Some(format!("e{i}")),
+                side: Some(Side::T),
+                observer_slot: None,
+            })
+            .collect::<Vec<_>>();
+        let money_rows: Vec<ScoreboardRowObservation> = (1..=5)
+            .map(|i| ScoreboardRowObservation {
+                player_id: Some(format!("e{i}")),
+                name: Some(format!("e{i}")),
+                side: Some(Side::T),
+                money: Some(100 * i),
+                equipment_value: Some(3500),
+                confidence: Some(0.85),
+                ..Default::default()
+            })
+            .collect();
+        let freeze = FreezeObservation {
+            public: public_ctx(1, Side::T),
+            roster,
+            scoreboard_money: money_rows,
+            ..Default::default()
+        };
+        let estimate = estimator.predict_round(&freeze);
+        assert_eq!(estimate.team_post_buy_money.source, Source::Vision);
+        let point = estimate.team_post_buy_money.point.unwrap();
+        let (low, high) = (
+            estimate.team_post_buy_money.low.unwrap(),
+            estimate.team_post_buy_money.high.unwrap(),
+        );
+        assert!(
+            low < point && point < high,
+            "noisy vision rows must not collapse team post interval to exact: {low}..{point}..{high}"
+        );
+        assert_eq!(estimate.team_equip_value.source, Source::Vision);
+        let (eq_low, eq_high) = (
+            estimate.team_equip_value.low.unwrap(),
+            estimate.team_equip_value.high.unwrap(),
+        );
+        assert!(
+            eq_low < eq_high,
+            "noisy vision equipment rows must keep nonzero interval width"
+        );
+        assert!(!estimate.players.is_empty());
+        for player in &estimate.players {
+            let scoreboard_post = &player.post_buy_money;
+            if scoreboard_post.source == Source::Vision {
+                let (pl, ph) = (scoreboard_post.low.unwrap(), scoreboard_post.high.unwrap());
+                assert!(
+                    pl < ph,
+                    "noisy per-player vision money should retain interval spread"
+                );
+            }
+        }
     }
 
     #[test]

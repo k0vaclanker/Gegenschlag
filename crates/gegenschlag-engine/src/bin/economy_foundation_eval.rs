@@ -6,12 +6,16 @@
 
 use gegenschlag_core::calibration::EconomyModel;
 use gegenschlag_core::economy_estimation::estimates::{
-    EconomyEstimate, METRIC_EQUIP_VALUE, METRIC_POST_BUY_MONEY, METRIC_PRE_BUY_MONEY, METRIC_SPENT,
-    TAG_PLAYER_BUY, TAG_TEAM_BUY,
+    EconomyEstimate, EstimateBasis, NumericEstimate, METRIC_EQUIP_VALUE,
+    METRIC_NEXT_ROUND_EQUIP_VALUE, METRIC_NEXT_ROUND_POST_BUY_MONEY,
+    METRIC_NEXT_ROUND_PRE_BUY_MONEY, METRIC_NEXT_ROUND_SPENT, METRIC_POST_BUY_MONEY,
+    METRIC_PRE_BUY_MONEY, METRIC_SPENT, TAG_PLAYER_BUY, TAG_TEAM_BUY,
 };
 use gegenschlag_core::economy_estimation::forecast::{
-    EconomyForecast, ForecastOptions, ForecastRequest, RuleScenarioForecaster,
+    EconomyForecast, ForecastBranch, ForecastOptions, ForecastRequest, ForecastScenario,
+    RuleScenarioForecaster, MAX_FORECAST_HORIZON,
 };
+use gegenschlag_core::economy_estimation::interval_calibration::IntervalRegime;
 use gegenschlag_core::economy_estimation::observations::{
     BombObservation, KillObservation, PlayerMatchStats, PlayerStateObservation,
     PublicContextObservation, RosterObservation, RoundObservationSnapshot, RoundOutcomeObservation,
@@ -527,6 +531,125 @@ fn targets_json(estimate: &EconomyEstimate, forecast: Option<&EconomyForecast>) 
     Value::Object(targets)
 }
 
+fn forecast_targets_json(forecast: &EconomyForecast) -> Option<Value> {
+    let branch = forecast.expected.as_ref().or_else(|| {
+        if forecast.branches.len() == 1 {
+            forecast.branches.first()
+        } else {
+            None
+        }
+    })?;
+    Some(branch_targets_json(branch))
+}
+
+fn branch_targets_json(branch: &ForecastBranch) -> Value {
+    let mut targets = serde_json::Map::new();
+    let metric = |key: &str| -> Option<&NumericEstimate> { branch.metrics.get(key) };
+    targets.insert(
+        "team_pre_buy_money".into(),
+        money_json(metric(METRIC_NEXT_ROUND_PRE_BUY_MONEY)),
+    );
+    targets.insert(
+        "team_post_buy_money".into(),
+        money_json(metric(METRIC_NEXT_ROUND_POST_BUY_MONEY)),
+    );
+    targets.insert(
+        "team_spent".into(),
+        money_json(metric(METRIC_NEXT_ROUND_SPENT)),
+    );
+    targets.insert(
+        "team_equip_value".into(),
+        money_json(metric(METRIC_NEXT_ROUND_EQUIP_VALUE)),
+    );
+    if let Some(tag) = branch.tags.get(TAG_TEAM_BUY) {
+        targets.insert(
+            "team_buy_tag".into(),
+            serde_json::to_value(tag.to_tag_estimate()).unwrap_or(Value::Null),
+        );
+    }
+    if !branch.players.is_empty() {
+        let mut players = serde_json::Map::new();
+        for player in &branch.players {
+            let key = player
+                .player_id
+                .clone()
+                .or_else(|| player.name.clone())
+                .unwrap_or_default();
+            if key.is_empty() {
+                continue;
+            }
+            let mut row = serde_json::Map::new();
+            row.insert(
+                "pre_buy_money".into(),
+                money_json(player.metrics.get(METRIC_NEXT_ROUND_PRE_BUY_MONEY)),
+            );
+            row.insert(
+                "post_buy_money".into(),
+                money_json(player.metrics.get(METRIC_NEXT_ROUND_POST_BUY_MONEY)),
+            );
+            row.insert(
+                "spent".into(),
+                money_json(player.metrics.get(METRIC_NEXT_ROUND_SPENT)),
+            );
+            row.insert(
+                "equip_value".into(),
+                money_json(player.metrics.get(METRIC_NEXT_ROUND_EQUIP_VALUE)),
+            );
+            if let Some(tag) = player.tags.get(TAG_PLAYER_BUY) {
+                row.insert(
+                    "buy_tag".into(),
+                    serde_json::to_value(tag.to_tag_estimate()).unwrap_or(Value::Null),
+                );
+            }
+            players.insert(key, Value::Object(row));
+        }
+        targets.insert("players".into(), Value::Object(players));
+    }
+    Value::Object(targets)
+}
+
+/// Build an evaluation-only oracle future-round scenario from a frame's
+/// observed outcome (must not be used for causal/live prediction claims).
+fn oracle_future_scenario(
+    frame: &RoundObservationSnapshot,
+    future_round: u32,
+) -> Option<ForecastScenario> {
+    let outcome = frame.outcome.as_ref()?;
+    let winner = outcome
+        .winner
+        .or_else(|| frame.public.as_ref().and_then(|p| p.round_winner))?;
+    let mut planted = outcome.planted;
+    let mut defused = outcome.defused;
+    let mut exploded = outcome.exploded;
+    for event in &frame.bomb_events {
+        match event.kind {
+            gegenschlag_core::vision::BombEventKind::Planted => planted = Some(true),
+            gegenschlag_core::vision::BombEventKind::Defused => {
+                planted = planted.or(Some(true));
+                defused = Some(true);
+            }
+            gegenschlag_core::vision::BombEventKind::Exploded => {
+                planted = planted.or(Some(true));
+                exploded = Some(true);
+            }
+            gegenschlag_core::vision::BombEventKind::Dropped
+            | gegenschlag_core::vision::BombEventKind::PickedUp => {}
+        }
+    }
+    Some(ForecastScenario {
+        label: format!("observed_outcome_r{future_round}"),
+        probability: Some(1.0),
+        winner: Some(winner),
+        planted,
+        defused,
+        exploded,
+        basis: EstimateBasis::DirectObservation,
+        assumptions: vec![
+            "evaluation-only oracle future round outcome (not causal/live)".to_string(),
+        ],
+    })
+}
+
 fn main() {
     let raw_args: Vec<String> = std::env::args().skip(1).collect();
     let mut map = BTreeMap::new();
@@ -591,6 +714,47 @@ fn main() {
         .get("particles")
         .and_then(|value| value.parse().ok())
         .unwrap_or(64);
+    let forecast_horizons: Vec<u32> = map
+        .get("forecast-horizons")
+        .map(|value| {
+            value
+                .split(',')
+                .filter_map(|s| s.trim().parse::<u32>().ok())
+                .collect()
+        })
+        .unwrap_or_default();
+    for horizon in &forecast_horizons {
+        if *horizon == 0 || *horizon > MAX_FORECAST_HORIZON {
+            eprintln!("forecast horizon {horizon} outside supported 1..={MAX_FORECAST_HORIZON}");
+            std::process::exit(2);
+        }
+    }
+    let forecast_policies: Vec<String> = map
+        .get("forecast-policies")
+        .map(|value| {
+            value
+                .split(',')
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .collect()
+        })
+        .unwrap_or_else(|| vec!["speculative".to_string(), "oracle".to_string()]);
+    for policy in &forecast_policies {
+        if policy != "speculative" && policy != "oracle" {
+            eprintln!("unknown forecast policy '{policy}' (expected speculative or oracle)");
+            std::process::exit(2);
+        }
+    }
+    let forecast_arms: Vec<String> = map
+        .get("forecast-arms")
+        .map(|value| {
+            value
+                .split(',')
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .collect()
+        })
+        .unwrap_or_else(|| arms.clone());
     let model = EconomyModel::builtin();
     let behavior = model
         .enemy_behavior
@@ -668,7 +832,37 @@ fn main() {
             );
         }
         let mut counts: BTreeMap<String, (usize, usize)> = BTreeMap::new();
+        type ForecastWriterKey = (String, u32, String);
+        let mut forecast_writers: BTreeMap<ForecastWriterKey, (BufWriter<File>, BufWriter<File>)> =
+            BTreeMap::new();
+        for policy in &forecast_policies {
+            for horizon in &forecast_horizons {
+                for arm in &forecast_arms {
+                    let dir = out_dir
+                        .join("forecast")
+                        .join(policy)
+                        .join(format!("h{horizon}"))
+                        .join(mode);
+                    if let Err(err) = std::fs::create_dir_all(&dir) {
+                        eprintln!("create {}: {err}", dir.display());
+                        std::process::exit(1);
+                    }
+                    let enemy_file = File::create(dir.join(format!("{arm}.jsonl"))).unwrap();
+                    let own_file = File::create(dir.join(format!("{arm}_own.jsonl"))).unwrap();
+                    forecast_writers.insert(
+                        (policy.clone(), *horizon, arm.clone()),
+                        (BufWriter::new(enemy_file), BufWriter::new(own_file)),
+                    );
+                }
+            }
+        }
+        let mut forecast_counts: BTreeMap<ForecastWriterKey, (usize, usize)> = BTreeMap::new();
         for ((_demo, _pov), records) in &groups {
+            let frames_by_round: BTreeMap<u32, RoundObservationSnapshot> = records
+                .iter()
+                .map(|record| (record.round, build_frame(record, mode)))
+                .collect();
+            let max_round = records.iter().map(|record| record.round).max().unwrap_or(0);
             let mut history: Vec<RoundObservationSnapshot> = Vec::new();
             for record in records {
                 let local_side = record
@@ -689,7 +883,10 @@ fn main() {
                         .and_then(|p| p.name.clone()),
                     enemy_side: Some(record.enemy_side),
                 };
-                let frame = build_frame(record, mode);
+                let frame = frames_by_round
+                    .get(&record.round)
+                    .cloned()
+                    .unwrap_or_else(|| build_frame(record, mode));
                 for arm in &arms {
                     let mut estimator = registry
                         .create_estimator(Some(arm), &strategy_context)
@@ -798,6 +995,7 @@ fn main() {
                             "phase": "freeze_end",
                             "targets": targets_json(estimate, enemy_forecast),
                             "evidence": [mode],
+                            "intervalRegime": IntervalRegime::from_frame(&frame).as_str(),
                             "pov": record.pov.steamid,
                             "method": estimate.method,
                             "versions": estimate.versions,
@@ -815,6 +1013,7 @@ fn main() {
                             "phase": "freeze_end",
                             "targets": targets_json(estimate, own_forecast),
                             "evidence": [mode],
+                            "intervalRegime": IntervalRegime::from_frame(&frame).as_str(),
                             "pov": record.pov.steamid,
                             "method": estimate.method,
                             "versions": estimate.versions,
@@ -822,11 +1021,119 @@ fn main() {
                         let _ = writeln!(own_writer, "{}", line);
                         counts.entry(arm.clone()).or_default().1 += 1;
                     }
+                    if forecast_horizons.is_empty() || !forecast_arms.iter().any(|a| a == arm) {
+                        continue;
+                    }
+                    for policy in &forecast_policies {
+                        for horizon in &forecast_horizons {
+                            let target_round = record.round + *horizon;
+                            if target_round > max_round {
+                                continue;
+                            }
+                            let mut options = ForecastOptions {
+                                horizon: *horizon,
+                                ..Default::default()
+                            };
+                            if policy == "oracle" {
+                                let mut future = Vec::new();
+                                for step in 2..=*horizon {
+                                    let future_round = record.round + step - 1;
+                                    let scenario = frames_by_round
+                                        .get(&future_round)
+                                        .and_then(|f| oracle_future_scenario(f, future_round));
+                                    future.push(scenario.into_iter().collect::<Vec<_>>());
+                                }
+                                options.future_step_scenarios = future;
+                            }
+                            let horizon_request = ForecastRequest {
+                                options,
+                                ..forecast_request.clone()
+                            };
+                            let horizon_response = forecaster.forecast(&horizon_request).ok();
+                            let horizon_enemy = horizon_response.as_ref().and_then(|response| {
+                                response
+                                    .forecasts
+                                    .iter()
+                                    .find(|forecast| forecast.subject == EconomySubject::EnemyTeam)
+                                    .or_else(|| {
+                                        response.forecasts.iter().find(|forecast| {
+                                            forecast.resolved
+                                                == ResolvedSubject::Team {
+                                                    side: record.enemy_side,
+                                                }
+                                        })
+                                    })
+                            });
+                            let horizon_own = horizon_response.as_ref().and_then(|response| {
+                                response
+                                    .forecasts
+                                    .iter()
+                                    .find(|forecast| forecast.subject == EconomySubject::OwnTeam)
+                                    .or_else(|| {
+                                        response.forecasts.iter().find(|forecast| {
+                                            forecast.resolved
+                                                == ResolvedSubject::Team { side: local_side }
+                                        })
+                                    })
+                            });
+                            let writer_key = (policy.clone(), *horizon, arm.clone());
+                            if let (Some(forecast), Some((enemy_writer, own_writer))) =
+                                (horizon_enemy, forecast_writers.get_mut(&writer_key))
+                            {
+                                if let Some(targets) = forecast_targets_json(forecast) {
+                                    let line = json!({
+                                        "demo": record.demo,
+                                        "round": target_round,
+                                        "side": side_key(record.enemy_side),
+                                        "phase": "freeze_end",
+                                        "targets": targets,
+                                        "evidence": [mode],
+                                        "pov": record.pov.steamid,
+                                        "method": forecast.method,
+                                        "versions": forecast.versions,
+                                        "forecastPolicy": policy,
+                                        "forecastHorizon": horizon,
+                                        "forecastFromRound": record.round,
+                                        "forecastBasis": forecast.basis.as_str(),
+                                    });
+                                    let _ = writeln!(enemy_writer, "{}", line);
+                                    forecast_counts.entry(writer_key.clone()).or_default().0 += 1;
+                                }
+                                if let Some(own_horizon_forecast) = horizon_own {
+                                    if let Some(targets) =
+                                        forecast_targets_json(own_horizon_forecast)
+                                    {
+                                        let line = json!({
+                                            "demo": record.demo,
+                                            "round": target_round,
+                                            "side": side_key(local_side),
+                                            "phase": "freeze_end",
+                                            "targets": targets,
+                                            "evidence": [mode],
+                                            "pov": record.pov.steamid,
+                                            "method": own_horizon_forecast.method,
+                                            "versions": own_horizon_forecast.versions,
+                                            "forecastPolicy": policy,
+                                            "forecastHorizon": horizon,
+                                            "forecastFromRound": record.round,
+                                            "forecastBasis": own_horizon_forecast.basis.as_str(),
+                                        });
+                                        let _ = writeln!(own_writer, "{}", line);
+                                        forecast_counts.entry(writer_key).or_default().1 += 1;
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 history.push(frame);
             }
         }
         for writer in writers.values_mut() {
+            let _ = writer.0.flush();
+            let _ = writer.1.flush();
+        }
+        for writer in forecast_writers.values_mut() {
             let _ = writer.0.flush();
             let _ = writer.1.flush();
         }
@@ -839,9 +1146,18 @@ fn main() {
                 )
             })
             .collect();
+        let forecast_summary: BTreeMap<String, Value> = forecast_counts
+            .iter()
+            .map(|((policy, horizon, arm), (enemy, own))| {
+                (
+                    format!("{policy}|h{horizon}|{arm}"),
+                    json!({"enemy": enemy, "own": own}),
+                )
+            })
+            .collect();
         println!(
             "{}",
-            json!({"mode": mode, "outDir": mode_dir.display().to_string(), "arms": summary})
+            json!({"mode": mode, "outDir": mode_dir.display().to_string(), "arms": summary, "forecastHorizons": forecast_summary})
         );
     }
     let _ = BuyTag::Unknown;

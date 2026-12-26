@@ -53,6 +53,7 @@ docs/
   enemy-economy-research-handoff.md # GGSC_TestTool fixtures, demo->GSI reconstruction, enemy-economy research/harness/pilot handoff
   enemy-economy-estimation.md # enemy-economy estimator design, behavior calibration/LODO, methods comparison, ablations, engine integration
   economy-estimation-foundation.md # generic both-team estimation/forecasting foundation, observations/vision adapters, adaptive bandit/online overlay, historical analysis and validation
+  economy-estimation-iteration2.md # iteration 2: multi-round horizon forecasts, noisy-vision interval fix + conformal calibration, post-match team smoothing
 fixtures/
   gsi/                 # synthetic GSI payloads/sequences (no real players/tokens)
     recorded-ggsc-testtool/ # anonymized representative recorded one-user payloads (provenance/manifest)

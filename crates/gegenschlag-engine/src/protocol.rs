@@ -218,6 +218,7 @@ async fn handle_line(engine: &mut Engine, line: &str) -> bool {
             Ok(session) => engine.economy_observe(session, &params),
             Err(err) => Err(err),
         },
+        "economy.smooth" => engine.economy_smooth(&params),
         "economy.strategy" => Ok(engine.economy_strategy()),
         "vision.status" => Ok(Engine::vision_status_result()),
         "capture.status" => Ok(engine.capture_status_result()),

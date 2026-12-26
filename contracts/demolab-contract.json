@@ -44,6 +44,7 @@
     "economy.estimate",
     "economy.forecast",
     "economy.observe",
+    "economy.smooth",
     "economy.strategy",
     "vision.status",
     "capture.status",

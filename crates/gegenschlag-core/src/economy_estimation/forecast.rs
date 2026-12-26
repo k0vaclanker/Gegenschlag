@@ -33,6 +33,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// Forecast strategy method label.
 pub const FORECAST_METHOD: &str = "rule_scenario";
+/// Maximum supported multi-round forecast horizon (branch tree is bounded to
+/// keep payloads/evaluation deterministic and small).
+pub const MAX_FORECAST_HORIZON: u32 = 4;
 
 /// Forecast scenario branch input/output.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -83,14 +86,28 @@ impl ForecastScenario {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ForecastOptions {
-    /// Forecast horizon in rounds (currently `1`; other values return a clear
-    /// validation error until multi-round recursion is calibrated).
+    /// Forecast horizon in rounds (`1..=MAX_FORECAST_HORIZON`).
+    ///
+    /// Horizon 1 produces the legacy next-round scenario branches. Horizon
+    /// `h > 1` recursively propagates through `h - 1` unobserved future round
+    /// outcomes using handled scenario branches (default transparent
+    /// speculative branches or explicit `future_step_scenarios`). Every
+    /// multi-round forecast keeps deterministic rules exact (half/OT resets,
+    /// loss ladder, win/objective rewards, caps) and marks future outcome
+    /// probabilities as speculative unless supplied by the caller.
     #[serde(default = "default_horizon")]
     pub horizon: u32,
-    /// Explicit scenario branches; empty => derive observed outcome or
-    /// default transparent branches.
+    /// Explicit scenario branches for the current/observed round; empty =>
+    /// derive observed outcome or default transparent branches.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scenarios: Vec<ForecastScenario>,
+    /// Optional per-step explicit scenarios for future unobserved rounds:
+    /// index 0 supplies scenarios for step 2 (round `from_round + 2` consuming
+    /// the outcome of `from_round + 1`), index 1 for step 3, etc. Missing or
+    /// empty entries fall back to transparent default branches built from
+    /// `default_win_probability`/`default_objective_probability`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub future_step_scenarios: Vec<Vec<ForecastScenario>>,
     /// Default uninformative win probability for generated scenarios.
     #[serde(default)]
     pub default_win_probability: Option<f64>,
@@ -126,6 +143,7 @@ impl Default for ForecastOptions {
         Self {
             horizon: 1,
             scenarios: Vec::new(),
+            future_step_scenarios: Vec::new(),
             default_win_probability: None,
             default_objective_probability: None,
             include_next_buy: true,
@@ -195,6 +213,30 @@ pub struct ForecastBranch {
     pub unknowns: Vec<EstimationUnknown>,
 }
 
+/// One per-step horizon slice of a multi-round forecast.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ForecastStep {
+    /// 1-based step index (`1` is the next round, `horizon` is the terminal
+    /// forecast round).
+    pub step: u32,
+    /// Target round for this step (`from_round + step`).
+    pub target_round: u32,
+    /// Scenario/path branches reaching this step's target round.
+    #[serde(default)]
+    pub branches: Vec<ForecastBranch>,
+    /// Probability-weighted expected branch when every branch has a
+    /// probability (joint path probability for steps > 1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected: Option<ForecastBranch>,
+    /// Step-specific assumptions.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub assumptions: Vec<String>,
+    /// Step-specific explicit unknowns.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unknowns: Vec<EstimationUnknown>,
+}
+
 /// Generic economy forecast for one subject.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -205,13 +247,20 @@ pub struct EconomyForecast {
     pub resolved: ResolvedSubject,
     /// Round whose outcome/events were consumed.
     pub from_round: u32,
-    /// Target forecast round (`from_round + 1` for horizon 1).
+    /// Target forecast round (`from_round + horizon`; `from_round + 1` for
+    /// horizon 1).
     pub target_round: u32,
     /// Forecast horizon in rounds.
     pub horizon: u32,
-    /// Scenario branches.
+    /// Scenario branches for the terminal target round. For horizon > 1 this
+    /// mirrors the terminal entry in `horizon_steps`; earlier steps are in
+    /// `horizon_steps`.
     #[serde(default)]
     pub branches: Vec<ForecastBranch>,
+    /// Per-step horizon slices (1..=horizon) when `horizon > 1`; empty for
+    /// horizon 1 to preserve the original shape.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub horizon_steps: Vec<ForecastStep>,
     /// Probability-weighted expected branch (only when all scenario
     /// probabilities are provided); includes a conservative interval envelope.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -430,9 +479,16 @@ impl RuleScenarioForecaster {
                 "fromRound must be >= 1".to_string(),
             ));
         }
-        if request.options.horizon != 1 {
+        if request.options.horizon == 0 || request.options.horizon > MAX_FORECAST_HORIZON {
+            return Err(StrategyError::InvalidRequest(format!(
+                "forecast horizon must be in 1..={MAX_FORECAST_HORIZON}; got {}",
+                request.options.horizon
+            )));
+        }
+        if request.options.horizon > 1 && !request.options.include_next_buy {
             return Err(StrategyError::InvalidRequest(
-                "forecast horizon > 1 is reserved; this slice supports next-round (horizon=1) scenario forecasts".to_string(),
+                "forecast horizon > 1 requires includeNextBuy=true (next-round purchases are needed to propagate later rounds)"
+                    .to_string(),
             ));
         }
         if request.subjects.is_empty() {
@@ -506,8 +562,9 @@ impl RuleScenarioForecaster {
     ) -> Result<EconomyForecast, StrategyError> {
         let target_side = resolved.side();
         let from_round = request.from_round;
+        let horizon = request.options.horizon;
         let next_round = from_round + 1;
-        let target_round = next_round;
+        let target_round = from_round + horizon;
         let mut common_assumptions = Vec::new();
         let mut common_unknowns = Vec::new();
 
@@ -549,35 +606,156 @@ impl RuleScenarioForecaster {
                     .to_string(),
             );
         }
+        if horizon > 1 {
+            common_assumptions.push(format!(
+                "multi-round forecast horizon {horizon}: future rounds propagate through explicit/speculative scenario paths; deterministic rules (half/OT resets, loss ladder, win rewards, caps) remain exact conditioned on each path"
+            ));
+            common_unknowns.push(EstimationUnknown {
+                path: "forecast.horizonFutureRounds".to_string(),
+                reason: format!(
+                    "outcomes, deaths and kill awards for {} future round(s) beyond the current round are not observed; represented by scenario branches",
+                    horizon - 1
+                ),
+                hint: Some(
+                    "Supply futureStepScenarios for explicit/scenario-aware multi-round forecasts; defaults are transparent speculative branches"
+                        .to_string(),
+                ),
+            });
+        }
 
         let (scenarios, scenario_basis) =
             self.scenarios_for(&request.options, &request.current_observations, target_side)?;
-        let mut branches = Vec::new();
-        for scenario in &scenarios {
-            let branch = self.forecast_branch(
-                target_side,
-                resolved.clone(),
-                estimate,
-                from_round,
-                target_round,
-                &tracker,
-                scenario,
-                request,
-                &mut common_assumptions,
-                &mut common_unknowns,
-            )?;
-            branches.push(branch);
+
+        // Each node carries the state needed to recursively expand the next
+        // unobserved round. Step 1 expands from the request's current estimate.
+        struct NodeState {
+            estimate: EconomyEstimate,
+            frame: RoundObservationSnapshot,
+            tracker_before: LossBonusTracker,
+            round: u32,
+            path_label: String,
+            path_probability: Option<f64>,
         }
-        if branches.is_empty() {
-            return Err(StrategyError::Failed(
-                "no forecast scenario branches were generated".to_string(),
-            ));
+        let mut nodes = vec![NodeState {
+            estimate: estimate.clone(),
+            frame: request.current_observations.clone(),
+            tracker_before: tracker.clone(),
+            round: from_round,
+            path_label: String::new(),
+            path_probability: Some(1.0),
+        }];
+
+        let mut steps: Vec<ForecastStep> = Vec::with_capacity(horizon as usize);
+        let mut worst_basis = scenario_basis;
+        let mut final_branches: Vec<ForecastBranch> = Vec::new();
+        let mut final_expected: Option<ForecastBranch> = None;
+
+        for step in 1..=horizon {
+            let step_target = from_round + step;
+            let mut step_branches = Vec::new();
+            let mut next_nodes = Vec::new();
+            let step_scenarios = if step == 1 {
+                scenarios.clone()
+            } else {
+                self.future_scenarios_for(&request.options, step, target_side)?
+            };
+            for node in &nodes {
+                for scenario in &step_scenarios {
+                    let mut effective = scenario.clone();
+                    let parent_probability = node.path_probability;
+                    let child_name = effective.label.clone();
+                    let joint_probability = match (parent_probability, effective.probability) {
+                        (Some(parent), Some(child)) => Some(parent * child),
+                        _ if step == 1 => effective.probability,
+                        _ => None,
+                    };
+                    if !node.path_label.is_empty() {
+                        effective.label = format!("{}>{}", node.path_label, child_name);
+                    }
+                    effective.probability = joint_probability;
+                    let branch = self.forecast_branch(
+                        target_side,
+                        resolved.clone(),
+                        &node.estimate,
+                        node.round,
+                        step_target,
+                        &node.tracker_before,
+                        &effective,
+                        &node.frame,
+                        &request.options,
+                        &mut common_assumptions,
+                        &mut common_unknowns,
+                    )?;
+                    worst_basis = worst_basis.combine(branch.basis);
+                    if step < horizon {
+                        let next_estimate = self.estimate_from_branch(&node.estimate, &branch);
+                        let winner = effective.winner.ok_or_else(|| {
+                            StrategyError::InvalidRequest(format!(
+                                "scenario '{}' is missing winner",
+                                branch.scenario.label
+                            ))
+                        })?;
+                        let mut tracker_after = node.tracker_before.clone();
+                        let _ = tracker_after.record_round_with(&self.rules, node.round, winner);
+                        if let Some(estimate) = next_estimate {
+                            let next_frame =
+                                self.advance_frame(&node.frame, winner, node.round + 1);
+                            next_nodes.push(NodeState {
+                                estimate,
+                                frame: next_frame,
+                                tracker_before: tracker_after,
+                                round: node.round + 1,
+                                path_label: effective.label.clone(),
+                                path_probability: joint_probability,
+                            });
+                        }
+                    }
+                    step_branches.push(branch);
+                }
+            }
+            if step_branches.is_empty() {
+                return Err(StrategyError::Failed(
+                    "no forecast scenario branches were generated".to_string(),
+                ));
+            }
+            let step_expected = self.expected_branch(&step_branches);
+            let mut step_assumptions = Vec::new();
+            if step > 1 {
+                step_assumptions.push(format!(
+                    "horizon step {step} (target round {step_target}) expands through {} unobserved future round outcome(s) via scenario paths",
+                    step - 1
+                ));
+            }
+            if nodes.len() > 1 {
+                step_assumptions.push(format!(
+                    "horizon step {step} contains {} path branches ({} parent state(s) x {} scenario(s))",
+                    step_branches.len(),
+                    nodes.len(),
+                    step_scenarios.len()
+                ));
+            }
+            steps.push(ForecastStep {
+                step,
+                target_round: step_target,
+                branches: step_branches.clone(),
+                expected: step_expected.clone(),
+                assumptions: step_assumptions,
+                unknowns: Vec::new(),
+            });
+            if step == horizon {
+                final_branches = step_branches;
+                final_expected = step_expected;
+            } else {
+                nodes = next_nodes;
+                if nodes.is_empty() {
+                    return Err(StrategyError::Failed(format!(
+                        "multi-round forecast could not build state for step {}",
+                        step + 1
+                    )));
+                }
+            }
         }
-        let expected = self.expected_branch(&branches);
-        let worst_basis = branches
-            .iter()
-            .map(|branch| branch.basis)
-            .fold(scenario_basis, |acc, basis| acc.combine(basis));
+
         let source = if worst_basis == EstimateBasis::DeterministicRules {
             Source::Rules
         } else if worst_basis == EstimateBasis::DirectObservation {
@@ -627,14 +805,16 @@ impl RuleScenarioForecaster {
             }
             .normalized(),
         );
+        let horizon_steps = if horizon > 1 { steps } else { Vec::new() };
         Ok(EconomyForecast {
             subject,
             resolved,
             from_round,
             target_round,
-            horizon: 1,
-            branches,
-            expected,
+            horizon,
+            branches: final_branches,
+            horizon_steps,
+            expected: final_expected,
             source,
             confidence,
             basis: worst_basis,
@@ -702,31 +882,77 @@ impl RuleScenarioForecaster {
         }
         if !options.scenarios.is_empty() {
             let mut scenarios = options.scenarios.clone();
-            for scenario in &mut scenarios {
-                if scenario.winner.is_none() {
-                    return Err(StrategyError::InvalidRequest(format!(
-                        "scenario '{}' is missing winner",
-                        scenario.label
-                    )));
-                }
-                if scenario.basis == EstimateBasis::Unknown {
-                    scenario.basis = EstimateBasis::Speculative;
-                }
-                if scenario
-                    .probability
-                    .is_some_and(|p| !p.is_finite() || p < 0.0)
-                {
-                    return Err(StrategyError::InvalidRequest(format!(
-                        "scenario '{}' probability must be finite and >= 0",
-                        scenario.label
-                    )));
-                }
-            }
+            self.validate_scenarios(&mut scenarios, "options.scenarios")?;
             return Ok((scenarios, EstimateBasis::Speculative));
         }
+        let scenarios = Self::default_scenarios(
+            options.default_win_probability,
+            options.default_objective_probability,
+            target_side,
+        )?;
+        Ok((scenarios, EstimateBasis::Speculative))
+    }
+
+    fn validate_scenarios(
+        &self,
+        scenarios: &mut [ForecastScenario],
+        context_label: &str,
+    ) -> Result<(), StrategyError> {
+        for scenario in scenarios {
+            if scenario.winner.is_none() {
+                return Err(StrategyError::InvalidRequest(format!(
+                    "{context_label} scenario '{}' is missing winner",
+                    scenario.label
+                )));
+            }
+            if scenario.basis == EstimateBasis::Unknown {
+                scenario.basis = EstimateBasis::Speculative;
+            }
+            if scenario
+                .probability
+                .is_some_and(|p| !p.is_finite() || p < 0.0)
+            {
+                return Err(StrategyError::InvalidRequest(format!(
+                    "{context_label} scenario '{}' probability must be finite and >= 0",
+                    scenario.label
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    fn future_scenarios_for(
+        &self,
+        options: &ForecastOptions,
+        step: u32,
+        target_side: Side,
+    ) -> Result<Vec<ForecastScenario>, StrategyError> {
+        let index = step.saturating_sub(2) as usize;
+        if let Some(provided) = options.future_step_scenarios.get(index) {
+            if !provided.is_empty() {
+                let mut scenarios = provided.clone();
+                self.validate_scenarios(
+                    &mut scenarios,
+                    &format!("options.futureStepScenarios[{index}]"),
+                )?;
+                return Ok(scenarios);
+            }
+        }
+        Self::default_scenarios(
+            options.default_win_probability,
+            options.default_objective_probability,
+            target_side,
+        )
+    }
+
+    fn default_scenarios(
+        default_win_probability: Option<f64>,
+        default_objective_probability: Option<f64>,
+        target_side: Side,
+    ) -> Result<Vec<ForecastScenario>, StrategyError> {
         // Default transparent branches derived from uninformative priors.
-        let win_p = options.default_win_probability.unwrap_or(0.5);
-        let obj_p = options.default_objective_probability.unwrap_or(0.3);
+        let win_p = default_win_probability.unwrap_or(0.5);
+        let obj_p = default_objective_probability.unwrap_or(0.3);
         if !win_p.is_finite() || !(0.0..=1.0).contains(&win_p) {
             return Err(StrategyError::InvalidRequest(
                 "defaultWinProbability must be in 0..=1".to_string(),
@@ -812,7 +1038,109 @@ impl RuleScenarioForecaster {
                 "generated no scenarios from default probabilities".to_string(),
             ));
         }
-        Ok((scenarios, EstimateBasis::Speculative))
+        Ok(scenarios)
+    }
+
+    fn estimate_from_branch(
+        &self,
+        current: &EconomyEstimate,
+        branch: &ForecastBranch,
+    ) -> Option<EconomyEstimate> {
+        let remap = |metrics: &BTreeMap<String, NumericEstimate>| {
+            let mut out = BTreeMap::new();
+            for (from, to) in [
+                (METRIC_NEXT_ROUND_PRE_BUY_MONEY, METRIC_PRE_BUY_MONEY),
+                (METRIC_NEXT_ROUND_POST_BUY_MONEY, METRIC_POST_BUY_MONEY),
+                (METRIC_NEXT_ROUND_SPENT, METRIC_SPENT),
+                (METRIC_NEXT_ROUND_EQUIP_VALUE, METRIC_EQUIP_VALUE),
+            ] {
+                if let Some(metric) = metrics.get(from) {
+                    out.insert(to.to_string(), metric.clone());
+                }
+            }
+            out
+        };
+        let metrics = remap(&branch.metrics);
+        if !metrics.contains_key(METRIC_PRE_BUY_MONEY)
+            || !metrics.contains_key(METRIC_POST_BUY_MONEY)
+        {
+            return None;
+        }
+        let mut players = Vec::with_capacity(branch.players.len());
+        for player in &branch.players {
+            let mut next = player.clone();
+            next.metrics = remap(&player.metrics);
+            next.source = Source::Inferred;
+            next.confidence = Confidence::Low;
+            next.basis = next
+                .basis
+                .combine(EstimateBasis::CalibratedPrior)
+                .combine(EstimateBasis::Speculative);
+            players.push(next);
+        }
+        Some(EconomyEstimate {
+            subject: current.subject.clone(),
+            resolved: current.resolved.clone(),
+            round: branch.target_round,
+            phase: "freeze_end".to_string(),
+            metrics,
+            tags: branch.tags.clone(),
+            players,
+            source: Source::Inferred,
+            confidence: Confidence::Low,
+            basis: branch
+                .basis
+                .combine(EstimateBasis::CalibratedPrior)
+                .combine(EstimateBasis::Speculative),
+            assumptions: branch.assumptions.clone(),
+            unknowns: branch.unknowns.clone(),
+            evidence: current.evidence.clone(),
+            versions: self.versions.clone(),
+            method: format!("{}:horizon", FORECAST_METHOD),
+            interval_nominal_coverage: current.interval_nominal_coverage,
+        })
+    }
+
+    fn advance_frame(
+        &self,
+        frame: &RoundObservationSnapshot,
+        winner: Side,
+        next_round: u32,
+    ) -> RoundObservationSnapshot {
+        let mut next = frame.clone();
+        next.round = next_round;
+        next.outcome = None;
+        next.kills.clear();
+        next.bomb_events.clear();
+        next.scoreboard.clear();
+        next.players.clear();
+        next.name_mentions.clear();
+        if let Some(public) = next.public.as_mut() {
+            let ct_score = public.score_ct.unwrap_or(0);
+            let t_score = public.score_t.unwrap_or(0);
+            let ct_streak = public.loss_streak_ct.unwrap_or(0);
+            let t_streak = public.loss_streak_t.unwrap_or(0);
+            match winner {
+                Side::CT => {
+                    public.score_ct = Some(ct_score.saturating_add(1));
+                    public.score_t = Some(t_score);
+                    public.loss_streak_ct = Some(0);
+                    public.loss_streak_t = Some(t_streak.saturating_add(1));
+                }
+                Side::T => {
+                    public.score_ct = Some(ct_score);
+                    public.score_t = Some(t_score.saturating_add(1));
+                    public.loss_streak_ct = Some(ct_streak.saturating_add(1));
+                    public.loss_streak_t = Some(0);
+                }
+            }
+            public.round_winner = None;
+            public.bomb_state = None;
+            public.half_start = Some(self.rules.is_half_start(next_round));
+            public.overtime = Some(next_round >= 25);
+            public.start_money = self.rules.start_money_for_round(next_round);
+        }
+        next
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -825,7 +1153,8 @@ impl RuleScenarioForecaster {
         target_round: u32,
         tracker: &LossBonusTracker,
         scenario: &ForecastScenario,
-        request: &ForecastRequest,
+        current: &RoundObservationSnapshot,
+        options: &ForecastOptions,
         common_assumptions: &mut Vec<String>,
         common_unknowns: &mut Vec<EstimationUnknown>,
     ) -> Result<ForecastBranch, StrategyError> {
@@ -884,7 +1213,7 @@ impl RuleScenarioForecaster {
             winner,
             objective,
             bomb_category(planted, defused, exploded),
-            &request.current_observations,
+            current,
             &slots,
             &mut assumptions,
         );
@@ -1130,7 +1459,7 @@ impl RuleScenarioForecaster {
         let mut next_tag_basis = EstimateBasis::CalibratedPrior;
         let mut next_buy_assumptions = Vec::new();
         let mut next_buy_unknowns = Vec::new();
-        if request.options.include_next_buy {
+        if options.include_next_buy {
             let next_start = next_start_money;
             if let Some(start) = next_start {
                 // Half start: pre-buy exact, purchases from static calibrated bucket.
@@ -1198,7 +1527,7 @@ impl RuleScenarioForecaster {
                     &carry_equip_slots,
                     &survival_slots,
                     &kill_facts,
-                    &request.current_observations,
+                    current,
                     &mut next_buy_assumptions,
                     &mut next_buy_unknowns,
                 );
@@ -1273,7 +1602,7 @@ impl RuleScenarioForecaster {
                 )],
             ),
         );
-        if request.options.include_next_buy {
+        if options.include_next_buy {
             metrics.insert(
                 METRIC_NEXT_ROUND_POST_BUY_MONEY.to_string(),
                 band_to_numeric(
@@ -1316,7 +1645,7 @@ impl RuleScenarioForecaster {
         } else {
             TAG_PLAYER_BUY
         };
-        if request.options.include_next_buy {
+        if options.include_next_buy {
             tags.insert(
                 team_tag_key.to_string(),
                 CategoricalEstimate::from_weights(
@@ -1402,7 +1731,7 @@ impl RuleScenarioForecaster {
                         )],
                     ),
                 );
-                if request.options.include_next_buy {
+                if options.include_next_buy {
                     player_metrics.insert(
                         METRIC_NEXT_ROUND_POST_BUY_MONEY.to_string(),
                         band_to_numeric(
@@ -1437,7 +1766,7 @@ impl RuleScenarioForecaster {
                 let equip_point = mid_or_point(equip_band);
                 let player_tag = self.behavior.player_tag_for_equip(equip_point);
                 let mut player_tags = BTreeMap::new();
-                if request.options.include_next_buy {
+                if options.include_next_buy {
                     player_tags.insert(
                         TAG_PLAYER_BUY.to_string(),
                         CategoricalEstimate::buy_tag(player_tag, 0.8).with_assumption(
@@ -1480,7 +1809,7 @@ impl RuleScenarioForecaster {
                     .to_string(),
             );
         }
-        if next_start_money.is_none() && !request.options.include_next_buy {
+        if next_start_money.is_none() && !options.include_next_buy {
             assumptions
                 .push("next-round purchase/equipment/tag forecast disabled by options".to_string());
         }
@@ -1492,6 +1821,12 @@ impl RuleScenarioForecaster {
                 .iter()
                 .any(|existing| existing == assumption)
             {
+                // Avoid multiplying path-specific scenario notes across a
+                // multi-round branch tree at the top-level; each branch keeps
+                // its own full assumption list.
+                if assumption.starts_with("scenario '") && assumption.contains('>') {
+                    continue;
+                }
                 common_assumptions.push(assumption.clone());
             }
         }
@@ -3109,5 +3444,189 @@ mod tests {
         };
         assert_eq!(run(), run());
         let _ = MOMENT_FREEZE_END;
+    }
+
+    #[test]
+    fn horizon_two_forecasts_half_reset_and_future_scenarios() {
+        let behavior = EnemyBehaviorCalibration::builtin();
+        let forecaster =
+            RuleScenarioForecaster::new(RuleTable::default(), behavior, versions(), None);
+        let estimate = team_estimate(11, Side::T, 5000.0, 15000.0, 24000.0);
+        let request = ForecastRequest {
+            from_round: 11,
+            perspective: EconomyPerspective::with_local_side(Side::CT),
+            subjects: vec![EconomySubject::team(Side::T)],
+            history: Vec::new(),
+            current_observations: RoundObservationSnapshot {
+                round: 11,
+                outcome: Some(RoundOutcomeObservation {
+                    winner: Some(Side::CT),
+                    planted: Some(false),
+                    defused: Some(false),
+                    exploded: Some(false),
+                    source: Source::Gsi,
+                    confidence: 1.0,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+            estimates: vec![estimate],
+            options: ForecastOptions {
+                horizon: 2,
+                ..Default::default()
+            },
+            evidence: EvidenceSummary::default(),
+        };
+        let forecast = forecaster.forecast(&request).unwrap().forecasts.remove(0);
+        assert_eq!(forecast.horizon, 2);
+        assert_eq!(forecast.target_round, 13);
+        assert_eq!(forecast.horizon_steps.len(), 2);
+        assert_eq!(forecast.horizon_steps[0].target_round, 12);
+        assert_eq!(forecast.horizon_steps[1].target_round, 13);
+        assert_eq!(forecast.horizon_steps[1].branches.len(), 4);
+        for branch in &forecast.horizon_steps[1].branches {
+            assert_eq!(branch.target_round, 13);
+            assert!(branch.scenario.label.contains('>'));
+            let pre = branch
+                .metrics
+                .get(METRIC_NEXT_ROUND_PRE_BUY_MONEY)
+                .expect("next-round pre-buy at half start");
+            assert_eq!(pre.point, Some(4000.0));
+            assert_eq!(pre.low, Some(4000.0));
+            assert_eq!(pre.high, Some(4000.0));
+            assert_eq!(pre.basis, EstimateBasis::DeterministicRules);
+        }
+        let expected = forecast.expected.as_ref().expect("expected mixture");
+        let pre = expected
+            .metrics
+            .get(METRIC_NEXT_ROUND_PRE_BUY_MONEY)
+            .unwrap();
+        assert_eq!(pre.point, Some(4000.0));
+        // Terminal branches mirror the final horizon step.
+        assert_eq!(forecast.branches.len(), 4);
+        assert_eq!(forecast.branches[0].target_round, 13);
+
+        // Overtime half start at round 25 is also exact inside horizon 2
+        // (from round 23 -> step 2 target round 25).
+        let ot_estimate = team_estimate(23, Side::CT, 8000.0, 12000.0, 20000.0);
+        let ot_request = ForecastRequest {
+            from_round: 23,
+            perspective: EconomyPerspective::with_local_side(Side::T),
+            subjects: vec![EconomySubject::team(Side::CT)],
+            history: Vec::new(),
+            current_observations: RoundObservationSnapshot {
+                round: 23,
+                outcome: Some(RoundOutcomeObservation {
+                    winner: Some(Side::T),
+                    planted: Some(false),
+                    defused: Some(false),
+                    exploded: Some(false),
+                    source: Source::Gsi,
+                    confidence: 1.0,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+            estimates: vec![ot_estimate],
+            options: ForecastOptions {
+                horizon: 2,
+                default_win_probability: Some(0.5),
+                default_objective_probability: Some(0.3),
+                ..Default::default()
+            },
+            evidence: EvidenceSummary::default(),
+        };
+        let ot_forecast = forecaster
+            .forecast(&ot_request)
+            .unwrap()
+            .forecasts
+            .remove(0);
+        assert_eq!(ot_forecast.target_round, 25);
+        for branch in &ot_forecast.horizon_steps[1].branches {
+            let pre = branch.metrics.get(METRIC_NEXT_ROUND_PRE_BUY_MONEY).unwrap();
+            assert_eq!(pre.point, Some(62_500.0));
+            assert_eq!(pre.low, Some(62_500.0));
+            assert_eq!(pre.high, Some(62_500.0));
+            assert_eq!(pre.basis, EstimateBasis::DeterministicRules);
+        }
+
+        // Explicit future-step scenario removes step-2 branch ambiguity and
+        // keeps the path probability product.
+        let mut explicit_request = request.clone();
+        explicit_request.options.horizon = 2;
+        explicit_request.options.future_step_scenarios = vec![vec![ForecastScenario {
+            label: "unit_round12".into(),
+            probability: Some(1.0),
+            winner: Some(Side::T),
+            planted: Some(false),
+            defused: Some(false),
+            exploded: Some(false),
+            basis: EstimateBasis::Speculative,
+            assumptions: Vec::new(),
+        }]];
+        let explicit = forecaster
+            .forecast(&explicit_request)
+            .unwrap()
+            .forecasts
+            .remove(0);
+        assert_eq!(explicit.horizon_steps[1].branches.len(), 1);
+        assert!(explicit.horizon_steps[1].branches[0]
+            .scenario
+            .label
+            .ends_with("unit_round12"));
+        assert!(explicit.expected.is_some());
+    }
+
+    #[test]
+    fn horizon_validation_errors_are_explicit() {
+        let behavior = EnemyBehaviorCalibration::builtin();
+        let forecaster =
+            RuleScenarioForecaster::new(RuleTable::default(), behavior, versions(), None);
+        let estimate = team_estimate(5, Side::T, 3000.0, 12000.0, 20000.0);
+        let base = ForecastRequest {
+            from_round: 5,
+            perspective: EconomyPerspective::with_local_side(Side::CT),
+            subjects: vec![EconomySubject::team(Side::T)],
+            history: Vec::new(),
+            current_observations: RoundObservationSnapshot {
+                round: 5,
+                outcome: Some(RoundOutcomeObservation {
+                    winner: Some(Side::CT),
+                    planted: Some(false),
+                    defused: Some(false),
+                    exploded: Some(false),
+                    source: Source::Gsi,
+                    confidence: 1.0,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+            estimates: vec![estimate],
+            options: ForecastOptions::default(),
+            evidence: EvidenceSummary::default(),
+        };
+        let mut zero = base.clone();
+        zero.options.horizon = 0;
+        assert!(forecaster.forecast(&zero).is_err());
+        let mut too_far = base.clone();
+        too_far.options.horizon = MAX_FORECAST_HORIZON + 1;
+        assert!(forecaster.forecast(&too_far).is_err());
+        let mut no_buy = base.clone();
+        no_buy.options.horizon = 2;
+        no_buy.options.include_next_buy = false;
+        assert!(forecaster.forecast(&no_buy).is_err());
+        let mut missing_winner = base.clone();
+        missing_winner.options.horizon = 2;
+        missing_winner.options.future_step_scenarios = vec![vec![ForecastScenario {
+            label: "bad".into(),
+            probability: Some(1.0),
+            winner: None,
+            planted: None,
+            defused: None,
+            exploded: None,
+            basis: EstimateBasis::Speculative,
+            assumptions: Vec::new(),
+        }]];
+        assert!(forecaster.forecast(&missing_winner).is_err());
     }
 }
