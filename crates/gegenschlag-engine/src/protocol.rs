@@ -221,7 +221,9 @@ async fn handle_line(engine: &mut Engine, line: &str) -> bool {
         },
         "economy.smooth" => engine.economy_smooth(&params),
         "economy.strategy" => Ok(engine.economy_strategy()),
-        "vision.status" => Ok(Engine::vision_status_result()),
+        "vision.status" => Ok(engine.vision_status_result()),
+        "vision.configure" => engine.vision_configure(params),
+        "vision.analyze" => engine.vision_analyze(params).await,
         "capture.status" => Ok(engine.capture_status_result()),
         "capture.preflight" => Ok(engine.capture_preflight_result()),
         "capture.configure" => engine.capture_configure(params).await,
@@ -462,6 +464,12 @@ pub fn validate_protocol_fixture_slice5() -> Result<usize, String> {
 /// protocol fixture JSONL.
 pub fn validate_protocol_fixture_slice6() -> Result<usize, String> {
     validate_protocol_fixture_file("slice6.jsonl")
+}
+
+/// Validate the published slice-7 (optional local vision runtime) protocol
+/// fixture JSONL.
+pub fn validate_protocol_fixture_slice7() -> Result<usize, String> {
+    validate_protocol_fixture_file("slice7.jsonl")
 }
 
 #[cfg(test)]

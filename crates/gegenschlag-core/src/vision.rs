@@ -11,6 +11,7 @@ pub mod icon;
 pub mod killfeed;
 pub mod layout;
 pub mod ocr;
+pub mod runtime;
 pub mod scoreboard;
 pub mod timing;
 
@@ -298,6 +299,12 @@ pub enum VisionError {
     NotImplemented(String),
     /// Inbound observation batch failed validation.
     InvalidBatch(String),
+    /// Runtime configuration invalid.
+    InvalidConfig(String),
+    /// Optional backend/executable/models unavailable.
+    BackendUnavailable(String),
+    /// Backend execution failed.
+    BackendFailed(String),
 }
 
 impl std::fmt::Display for VisionError {
@@ -306,6 +313,11 @@ impl std::fmt::Display for VisionError {
             VisionError::Disabled => write!(f, "vision provider is disabled"),
             VisionError::NotImplemented(what) => write!(f, "vision not implemented: {what}"),
             VisionError::InvalidBatch(msg) => write!(f, "invalid vision batch: {msg}"),
+            VisionError::InvalidConfig(msg) => write!(f, "invalid vision config: {msg}"),
+            VisionError::BackendUnavailable(msg) => {
+                write!(f, "vision backend unavailable: {msg}")
+            }
+            VisionError::BackendFailed(msg) => write!(f, "vision backend failed: {msg}"),
         }
     }
 }

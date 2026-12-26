@@ -6,6 +6,7 @@ members = [
     "crates/gegenschlag-capture",
     "crates/gegenschlag-engine",
     "crates/gegenschlag-vision-cli",
+    "crates/gegenschlag-vision-runtime",
 ]
 
 [workspace.package]

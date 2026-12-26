@@ -27,7 +27,8 @@
     "economy-forecast",
     "economy-observations",
     "economy-adaptive",
-    "economy-smoothing"
+    "economy-smoothing",
+    "vision-local-runtime"
   ],
   "methods": [
     "hello",
@@ -49,6 +50,8 @@
     "economy.smooth",
     "economy.strategy",
     "vision.status",
+    "vision.configure",
+    "vision.analyze",
     "capture.status",
     "capture.preflight",
     "capture.configure",
@@ -73,7 +76,8 @@
     "slice3.jsonl",
     "slice4.jsonl",
     "slice5.jsonl",
-    "slice6.jsonl"
+    "slice6.jsonl",
+    "slice7.jsonl"
   ],
   "docs": [
     "docs/protocol.md",

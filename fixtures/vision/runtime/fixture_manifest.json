@@ -1,0 +1,155 @@
+{
+  "format": 0,
+  "description": "Committed staged CS2 vision fixtures for gegenschlag-vision-runtime: 8 OBS-captured killfeed frames (actual capture timestamps/session/GSI samples from scripts/ocr/baselines/screenshots/obs-firefox-cs2/manifest.json) + 2 lossless scoreboard screenshots (no capture/GSI metadata; synthetic illustrative timestamps/keys only to exercise the pipeline; not real 1080p/1440p/non-16:9 capture calibration and not Windows/CS2/VAC validation).",
+  "imageBase": "../../..",
+  "gsiSessions": {
+    "20261225T173558957Z-4a419d": {
+      "samples": [
+        {
+          "seq": 1,
+          "receivedAtMs": 1798220158957,
+          "map": "de_dust2",
+          "round": 5,
+          "roundPhase": "live",
+          "mapPhase": "live"
+        }
+      ],
+      "skewToleranceMs": 500
+    },
+    "20261225T173731952Z-dd1bab": {
+      "samples": [
+        {
+          "seq": 1,
+          "receivedAtMs": 1798220251952,
+          "map": "de_dust2",
+          "round": 5,
+          "roundPhase": "live",
+          "mapPhase": "live"
+        }
+      ],
+      "skewToleranceMs": 500
+    }
+  },
+  "frames": [
+    {
+      "key": "s1_05",
+      "image": "scripts/ocr/baselines/screenshots/obs-firefox-cs2/obs_capture_s1_05_death_red_overlay_killfeed4.jpg",
+      "width": 1366,
+      "height": 768,
+      "kind": "killfeed",
+      "sessionId": "20261225T173558957Z-4a419d",
+      "frameId": 5,
+      "capturedAtMs": 1798220165192,
+      "trigger": "timed",
+      "sourceKind": "xshm_input_v2",
+      "displayIndex": 0
+    },
+    {
+      "key": "s1_19",
+      "image": "scripts/ocr/baselines/screenshots/obs-firefox-cs2/obs_capture_s1_19_live_firefight_killfeed2.jpg",
+      "width": 1366,
+      "height": 768,
+      "kind": "killfeed",
+      "sessionId": "20261225T173558957Z-4a419d",
+      "frameId": 19,
+      "capturedAtMs": 1798220179194,
+      "trigger": "timed",
+      "sourceKind": "xshm_input_v2",
+      "displayIndex": 0
+    },
+    {
+      "key": "s1_21",
+      "image": "scripts/ocr/baselines/screenshots/obs-firefox-cs2/obs_capture_s1_21_death_red_overlay_killfeed4.jpg",
+      "width": 1366,
+      "height": 768,
+      "kind": "killfeed",
+      "sessionId": "20261225T173558957Z-4a419d",
+      "frameId": 21,
+      "capturedAtMs": 1798220181186,
+      "trigger": "timed",
+      "sourceKind": "xshm_input_v2",
+      "displayIndex": 0
+    },
+    {
+      "key": "s1_24",
+      "image": "scripts/ocr/baselines/screenshots/obs-firefox-cs2/obs_capture_s1_24_dark_round_view_killfeed4.jpg",
+      "width": 1366,
+      "height": 768,
+      "kind": "killfeed",
+      "sessionId": "20261225T173558957Z-4a419d",
+      "frameId": 24,
+      "capturedAtMs": 1798220184183,
+      "trigger": "timed",
+      "sourceKind": "xshm_input_v2",
+      "displayIndex": 0
+    },
+    {
+      "key": "s2_01",
+      "image": "scripts/ocr/baselines/screenshots/obs-firefox-cs2/obs_capture_s2_01_live_killfeed2.jpg",
+      "width": 1366,
+      "height": 768,
+      "kind": "killfeed",
+      "sessionId": "20261225T173731952Z-dd1bab",
+      "frameId": 1,
+      "capturedAtMs": 1798220254123,
+      "trigger": "timed",
+      "sourceKind": "xshm_input_v2",
+      "displayIndex": 0
+    },
+    {
+      "key": "s2_09",
+      "image": "scripts/ocr/baselines/screenshots/obs-firefox-cs2/obs_capture_s2_09_live_smoke_killfeed3.jpg",
+      "width": 1366,
+      "height": 768,
+      "kind": "killfeed",
+      "sessionId": "20261225T173731952Z-dd1bab",
+      "frameId": 9,
+      "capturedAtMs": 1798220262106,
+      "trigger": "timed",
+      "sourceKind": "xshm_input_v2",
+      "displayIndex": 0
+    },
+    {
+      "key": "s2_15",
+      "image": "scripts/ocr/baselines/screenshots/obs-firefox-cs2/obs_capture_s2_15_death_red_overlay_killfeed3.jpg",
+      "width": 1366,
+      "height": 768,
+      "kind": "killfeed",
+      "sessionId": "20261225T173731952Z-dd1bab",
+      "frameId": 15,
+      "capturedAtMs": 1798220268114,
+      "trigger": "timed",
+      "sourceKind": "xshm_input_v2",
+      "displayIndex": 0
+    },
+    {
+      "key": "s2_17",
+      "image": "scripts/ocr/baselines/screenshots/obs-firefox-cs2/obs_capture_s2_17_scoreboard_black_killfeed3.jpg",
+      "width": 1366,
+      "height": 768,
+      "kind": "killfeed",
+      "sessionId": "20261225T173731952Z-dd1bab",
+      "frameId": 17,
+      "capturedAtMs": 1798220270115,
+      "trigger": "timed",
+      "sourceKind": "xshm_input_v2",
+      "displayIndex": 0
+    },
+    {
+      "key": "scoreboard_5-3_team_magnojezzz_dust2",
+      "image": "scripts/ocr/baselines/screenshots/cs2-video-scoreboards/scoreboard_5-3_team_magnojezzz_dust2.png",
+      "width": 1366,
+      "height": 768,
+      "kind": "scoreboard",
+      "capturedAtMs": 1798220300000
+    },
+    {
+      "key": "scoreboard_8-6_team_magnojezzz_dust2",
+      "image": "scripts/ocr/baselines/screenshots/cs2-video-scoreboards/scoreboard_8-6_team_magnojezzz_dust2.png",
+      "width": 1366,
+      "height": 768,
+      "kind": "scoreboard",
+      "capturedAtMs": 1798220310000
+    }
+  ]
+}

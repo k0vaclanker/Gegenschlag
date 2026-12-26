@@ -32,12 +32,16 @@ use gegenschlag_core::economy_estimation::{
 use gegenschlag_core::loadout::{template_slots, TemplateTier};
 use gegenschlag_core::overrides::{parse_overrides, validate_overrides_value, ManualOverrides};
 use gegenschlag_core::rules::{Side, RULESET_VERSION};
-use gegenschlag_core::vision::{DisabledVisionProvider, ObservationProvider};
 use gegenschlag_gsi::cfg::{check_cfg, remove_our_cfg, validate_sections, CFG_FILE_NAME};
 use gegenschlag_gsi::listener::DEFAULT_QUEUE_CAPACITY;
 use gegenschlag_gsi::{
     raw_payload_channel, GameStateListener, ListenerStatsSnapshot, RawGsiPayload,
 };
+use gegenschlag_vision_runtime::{
+    analyze_session_with_external, status_value, VisionConfigurePatch, VisionRunOptions,
+    VisionRuntimeConfig, VisionRuntimeError,
+};
+use serde::Deserialize;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -150,6 +154,10 @@ pub struct Engine {
     pub capture_config_warning: Option<WarningItem>,
     /// Capture worker handle (OBS display capture provider seam).
     pub capture: CaptureHandle,
+    /// Persisted local vision runtime config (`<dataDir>/vision.json`).
+    pub vision_config: VisionRuntimeConfig,
+    /// Optional nonfatal vision config load warning.
+    pub vision_config_warning: Option<WarningItem>,
 }
 
 fn parse_subject_list(
@@ -187,6 +195,11 @@ fn parse_subject_list(
         }
     }
     Ok(subjects)
+}
+
+fn vision_status_for_config(config: &VisionRuntimeConfig) -> Value {
+    status_value(config)
+        .unwrap_or_else(|_| json!({"available": false, "provider": "stub", "capabilities": []}))
 }
 
 fn param_session_id(params: &Value) -> Result<Option<&str>, ProtocolError> {
@@ -273,6 +286,9 @@ impl Engine {
         let capture_config_warning = capture_config_warning_text
             .map(|message| WarningItem::new("CAPTURE_CONFIG_INVALID", message));
         let capture = CaptureHandle::spawn(data_dir.clone(), capture_config.clone());
+        let (vision_config, vision_config_warning_text) = VisionRuntimeConfig::load(&data_dir);
+        let vision_config_warning = vision_config_warning_text
+            .map(|message| WarningItem::new("VISION_CONFIG_INVALID", message));
 
         let mut engine = Self {
             data_dir,
@@ -298,6 +314,8 @@ impl Engine {
             capture_config,
             capture_config_warning,
             capture,
+            vision_config,
+            vision_config_warning,
         };
         engine.start_initial_listener().await;
         Ok(engine)
@@ -497,7 +515,7 @@ impl Engine {
             "engineVersion": ENGINE_VERSION,
             "protocol": PROTOCOL_VERSION,
             "rulesetVersion": RULESET_VERSION,
-            "features": ["gsi", "sessions", "economy-ledger", "suggestions", "manual-overrides", "vision-stub", "rules-parity", "replay-frames", "enemy-priors", "calibration", "enemy-economy", "obs-capture", "economy-foundation", "economy-forecast", "economy-observations", "economy-adaptive", "economy-smoothing"],
+            "features": ["gsi", "sessions", "economy-ledger", "suggestions", "manual-overrides", "vision-stub", "rules-parity", "replay-frames", "enemy-priors", "calibration", "enemy-economy", "obs-capture", "economy-foundation", "economy-forecast", "economy-observations", "economy-adaptive", "economy-smoothing", "vision-local-runtime"],
             "modes": ["live"]
         })
     }
@@ -513,6 +531,9 @@ impl Engine {
             warnings.push(warning.clone());
         }
         if let Some(warning) = &self.capture_config_warning {
+            warnings.push(warning.clone());
+        }
+        if let Some(warning) = &self.vision_config_warning {
             warnings.push(warning.clone());
         }
         let session = self.session.as_ref().map(|s| s.meta.session_id.clone());
@@ -1693,15 +1714,121 @@ impl Engine {
         }))
     }
 
-    /// Handle `vision.status`.
-    pub fn vision_status_result() -> Value {
-        let provider = DisabledVisionProvider;
-        let caps = provider.capabilities();
-        json!({
-            "available": caps.available,
-            "provider": caps.provider,
-            "capabilities": caps.capabilities,
+    /// Handle `vision.status`: exact legacy stub when disabled; sanitized
+    /// path-free local provider status when explicitly enabled/configured.
+    pub fn vision_status_result(&self) -> Value {
+        vision_status_for_config(&self.vision_config)
+    }
+
+    fn vision_error_to_protocol(err: VisionRuntimeError) -> ProtocolError {
+        ProtocolError::new(err.code(), err.to_string(), None)
+    }
+
+    /// Handle `vision.configure`: persist local provider settings (explicit
+    /// opt-in; no background OCR is started).
+    pub fn vision_configure(&mut self, params: Value) -> Result<Value, ProtocolError> {
+        let patch: VisionConfigurePatch = serde_json::from_value(params).map_err(|err| {
+            ProtocolError::new(
+                "VISION_CONFIG_INVALID",
+                format!("invalid vision.configure params: {err}"),
+                None,
+            )
+        })?;
+        let candidate = self
+            .vision_config
+            .apply_patch(patch)
+            .map_err(Self::vision_error_to_protocol)?;
+        candidate
+            .save(&self.data_dir)
+            .map_err(Self::vision_error_to_protocol)?;
+        let changed = candidate != self.vision_config;
+        self.vision_config = candidate;
+        self.vision_config_warning = None;
+        let mut status = vision_status_for_config(&self.vision_config);
+        if let Some(obj) = status.as_object_mut() {
+            obj.insert("changed".to_string(), Value::Bool(changed));
+            obj.insert("config".to_string(), self.vision_config.sanitized_summary());
+        }
+        Ok(status)
+    }
+
+    /// Handle `vision.analyze`: explicitly run the optional local probe + CLI
+    /// pipeline on captured session frames, optionally ingesting the resulting
+    /// validated vision batches through `economy.observe` (`ingest: true`).
+    pub async fn vision_analyze(&mut self, params: Value) -> Result<Value, ProtocolError> {
+        #[derive(Default, Deserialize)]
+        #[serde(rename_all = "camelCase", default)]
+        struct VisionAnalyzeParams {
+            session_id: Option<String>,
+            frame_ids: Option<Vec<u64>>,
+            kind: Option<gegenschlag_core::vision::runtime::VisionRoiMode>,
+            round: Option<u32>,
+            moment: Option<String>,
+            ingest: bool,
+            max_frames: Option<usize>,
+            min_observation_confidence: Option<f32>,
+            dedup_window_ms: Option<u64>,
+            source: Option<String>,
+            include_timings: bool,
+        }
+        let parsed: VisionAnalyzeParams = serde_json::from_value(params).map_err(|err| {
+            ProtocolError::invalid_request(format!("invalid vision.analyze params: {err}"))
+        })?;
+        if !self.vision_config.enabled {
+            return Err(Self::vision_error_to_protocol(VisionRuntimeError::Disabled));
+        }
+        let sid = self.resolve_capture_session(parsed.session_id.as_deref())?;
+        if parsed.ingest {
+            self.resolve_active_session_id(Some(&sid))?;
+        }
+        let options = VisionRunOptions {
+            kind: parsed.kind.unwrap_or_default(),
+            round: parsed.round,
+            moment: parsed.moment,
+            min_observation_confidence: parsed.min_observation_confidence,
+            dedup_window_ms: parsed.dedup_window_ms,
+            max_frames: parsed.max_frames,
+            source: parsed
+                .source
+                .unwrap_or_else(|| gegenschlag_vision_runtime::DEFAULT_VISION_SOURCE.to_string()),
+            include_timings: parsed.include_timings,
+            frame_keys: None,
+        };
+        let config = self.vision_config.clone();
+        let data_dir = self.data_dir.clone();
+        let frame_ids = parsed.frame_ids;
+        let session_id = sid.clone();
+        let report = tokio::task::spawn_blocking(move || {
+            analyze_session_with_external(
+                &config,
+                &data_dir,
+                &session_id,
+                frame_ids.as_deref(),
+                &options,
+            )
         })
+        .await
+        .map_err(|err| ProtocolError::internal(format!("vision analysis task failed: {err}")))?
+        .map_err(Self::vision_error_to_protocol)?;
+        let mut result = serde_json::to_value(&report)
+            .map_err(|err| ProtocolError::internal(err.to_string()))?;
+        if parsed.ingest && !report.vision_batches.is_empty() {
+            let payload = report.economy_observe_payload();
+            let observed = self.economy_observe(Some(&sid), &payload)?;
+            if let Some(obj) = result.as_object_mut() {
+                obj.insert("ingested".to_string(), Value::Bool(true));
+                obj.insert(
+                    "ingestion".to_string(),
+                    json!({
+                        "reports": observed.get("reports").cloned().unwrap_or(Value::Null),
+                        "summary": observed.get("summary").cloned().unwrap_or(Value::Null),
+                    }),
+                );
+            }
+        } else if let Some(obj) = result.as_object_mut() {
+            obj.insert("ingested".to_string(), Value::Bool(false));
+        }
+        Ok(result)
     }
 
     /// Handle `rules.get` using the active calibrated model.
@@ -2064,7 +2191,7 @@ mod tests {
 
     #[test]
     fn engine_status_helpers_and_vision_stub() {
-        let vision = Engine::vision_status_result();
+        let vision = vision_status_for_config(&VisionRuntimeConfig::default());
         assert_eq!(vision["available"], false);
         assert_eq!(vision["provider"], "stub");
         assert_eq!(vision["capabilities"], json!([]));

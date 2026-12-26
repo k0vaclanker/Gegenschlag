@@ -135,6 +135,7 @@ dependencies = [
  "gegenschlag-capture",
  "gegenschlag-core",
  "gegenschlag-gsi",
+ "gegenschlag-vision-runtime",
  "getrandom 0.3.4",
  "hex",
  "serde",
@@ -173,6 +174,20 @@ dependencies = [
  "gegenschlag-core",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "gegenschlag-vision-runtime"
+version = "0.1.0"
+dependencies = [
+ "gegenschlag-capture",
+ "gegenschlag-core",
+ "hex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror",
 ]
 
 [[package]]

@@ -296,6 +296,15 @@ impl CaptureStore {
         Ok(full)
     }
 
+    /// Resolve one frame's validated absolute file path (safe relative path within capture dir).
+    pub fn frame_file_path(
+        &self,
+        session_id: &str,
+        record: &FrameRecord,
+    ) -> CaptureResult<PathBuf> {
+        self.resolve_frame_path(session_id, &record.file_path)
+    }
+
     /// Look up one frame record.
     pub fn get_frame(&self, session_id: &str, frame_id: u64) -> CaptureResult<FrameRecord> {
         let manifest = self

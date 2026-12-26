@@ -25,3 +25,5 @@ Fixture `fixtures/gsi/*.json` are synthetic GSI payloads and
 sequence (no real players or secrets); the `auth` token fixture is only for
 local tests. `fixtures/parity/cs2-2025.12.json` is an anonymized compact
 rules-parity fixture (no raw demos/player data).
+
+`slice7.jsonl` is the slice-7 additive optional local vision runtime contract sample (`vision.status` legacy stub vs configured local provider, `vision.configure`, `vision.analyze`, `vision-local-runtime` feature; no OCR/model crates linked in default build).

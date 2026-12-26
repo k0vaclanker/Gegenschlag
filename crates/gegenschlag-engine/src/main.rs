@@ -72,6 +72,10 @@ fn selftest() -> Result<(), String> {
     if slice6_count == 0 {
         return Err("slice6 protocol fixture empty".to_string());
     }
+    let slice7_count = protocol::validate_protocol_fixture_slice7()?;
+    if slice7_count == 0 {
+        return Err("slice7 protocol fixture empty".to_string());
+    }
     let parity_text = include_str!("../../../fixtures/parity/cs2-2025.12.json");
     let parity = gegenschlag_core::calibration::parse_parity_fixture(parity_text)
         .map_err(|err| format!("parity fixture invalid: {err}"))?;

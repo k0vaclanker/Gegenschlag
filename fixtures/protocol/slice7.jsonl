@@ -1,0 +1,10 @@
+{"dir":"c2s","msg":{"id":1,"method":"hello","params":{"client":"demolab","clientVersion":"1.0.1"}}}
+{"dir":"s2c","msg":{"id":1,"ok":true,"result":{"engine":"gegenschlag-engine","engineVersion":"0.1.0","protocol":0,"rulesetVersion":"cs2-2025.12","features":["gsi","sessions","economy-ledger","suggestions","manual-overrides","vision-stub","rules-parity","replay-frames","enemy-priors","calibration","enemy-economy","obs-capture","economy-foundation","economy-forecast","economy-observations","economy-adaptive","economy-smoothing","vision-local-runtime"],"modes":["live"]}}}
+{"dir":"c2s","msg":{"id":2,"method":"vision.status","params":{}}}
+{"dir":"s2c","msg":{"id":2,"ok":true,"result":{"available":false,"provider":"stub","capabilities":[]}}}
+{"dir":"c2s","msg":{"id":3,"method":"vision.configure","params":{"enabled":false}}}
+{"dir":"s2c","msg":{"id":3,"ok":true,"result":{"available":false,"provider":"stub","capabilities":[],"changed":false,"config":{"format":0,"enabled":false,"modelTier":"small","threads":2,"minProbeConfidence":0.15,"filters":{"minObservationConfidence":0.5,"dedupWindowMs":5000},"configured":false}}}}
+{"dir":"c2s","msg":{"id":4,"method":"vision.analyze","params":{"sessionId":"20261225T101500000Z-ab12cd","ingest":false}}}
+{"dir":"s2c","msg":{"id":4,"ok":false,"error":{"code":"VISION_DISABLED","message":"local vision runtime is disabled; configure vision.configure enabled=true with local probe/model paths"}}}
+{"dir":"c2s","msg":{"id":5,"method":"shutdown","params":{}}}
+{"dir":"s2c","msg":{"id":5,"ok":true,"result":{"stopped":true,"reasons":["requested"],"active":false}}}

@@ -1,0 +1,23 @@
+[package]
+name = "gegenschlag-vision-runtime"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Optional local OCR/vision runtime pipeline (external probe/CLI subprocesses, frame correlation/dedup/batch assembly); no model or image deps by default"
+
+[[bin]]
+name = "gegenschlag-vision-runtime"
+path = "src/main.rs"
+
+[dependencies]
+gegenschlag-core = { path = "../gegenschlag-core" }
+gegenschlag-capture = { path = "../gegenschlag-capture" }
+hex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true

@@ -1802,3 +1802,15 @@ session artifacts.
   compatible. New fixture `fixtures/protocol/slice6.jsonl` and synthetic saved
   session fixture `fixtures/sessions/slice6-session/` added; documented in
   `docs/economy-estimation-iteration5.md`.
+
+
+### Optional local vision runtime (additive, slice 7)
+
+`hello.features` adds `vision-local-runtime`. `vision.status` remains the legacy
+stub (`available:false`, `provider:"stub"`) until the user explicitly configures
+the optional local provider via `vision.configure` (`<dataDir>/vision.json`).
+`vision.analyze` runs the external local `ocr-probe` + `gegenschlag-vision`
+pipeline on captured frames only when enabled, and can optionally ingest the
+validated observation batches through `economy.observe`. No OCR/model crates are
+linked into the default build; no background OCR/network/game hooks are used.
+See `docs/vision-runtime-integration.md` and `fixtures/protocol/slice7.jsonl`.
