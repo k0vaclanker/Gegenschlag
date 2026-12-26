@@ -212,6 +212,13 @@ async fn handle_line(engine: &mut Engine, line: &str) -> bool {
             Err(err) => Err(err),
         },
         "rules.get" => Ok(engine.rules_get_result()),
+        "economy.estimate" => engine.economy_estimate(&params),
+        "economy.forecast" => engine.economy_forecast(&params),
+        "economy.observe" => match optional_session_id(&params) {
+            Ok(session) => engine.economy_observe(session, &params),
+            Err(err) => Err(err),
+        },
+        "economy.strategy" => Ok(engine.economy_strategy()),
         "vision.status" => Ok(Engine::vision_status_result()),
         "capture.status" => Ok(engine.capture_status_result()),
         "capture.preflight" => Ok(engine.capture_preflight_result()),
@@ -441,6 +448,12 @@ pub fn validate_protocol_fixture_slice3() -> Result<usize, String> {
 /// Validate the published slice-4 (enemy-economy estimator) fixture JSONL.
 pub fn validate_protocol_fixture_slice4() -> Result<usize, String> {
     validate_protocol_fixture_file("slice4.jsonl")
+}
+
+/// Validate the published slice-5 (generic foundation/adaptive/observations)
+/// protocol fixture JSONL.
+pub fn validate_protocol_fixture_slice5() -> Result<usize, String> {
+    validate_protocol_fixture_file("slice5.jsonl")
 }
 
 #[cfg(test)]
@@ -698,6 +711,77 @@ mod tests {
         assert!(parse_id(&json!(null)).is_none());
         assert!(parse_id(&json!(true)).is_none());
     }
+    #[test]
+    fn protocol_fixture_slice5_covers_foundation_adaptive_and_observation_contract() {
+        let count = validate_protocol_fixture_slice5().unwrap();
+        assert!(count >= 8);
+        let path = format!(
+            "{}/../../fixtures/protocol/slice5.jsonl",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let text = std::fs::read_to_string(path).unwrap();
+        let messages: Vec<Value> = text
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .map(|line| serde_json::from_str::<Value>(line).unwrap())
+            .collect();
+        let hello = messages
+            .iter()
+            .find(|line| line["msg"]["id"] == 1 && line["dir"] == "s2c")
+            .unwrap();
+        let features = hello["msg"]["result"]["features"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>();
+        for feature in [
+            "economy-foundation",
+            "economy-forecast",
+            "economy-observations",
+            "economy-adaptive",
+        ] {
+            assert!(features.contains(&feature), "missing feature {feature}");
+        }
+        let strategy = messages
+            .iter()
+            .find(|line| line["msg"]["id"] == 2 && line["dir"] == "s2c")
+            .unwrap();
+        assert!(strategy["msg"]["result"]["estimators"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|d| d["id"] == "generic-rules"));
+        assert!(strategy["msg"]["result"]["adaptivePolicy"]["version"].is_string());
+        let estimate = messages
+            .iter()
+            .find(|line| line["msg"]["id"] == 3 && line["dir"] == "s2c")
+            .unwrap();
+        let first = &estimate["msg"]["result"]["estimates"][0];
+        assert_eq!(first["resolved"]["kind"], "team");
+        assert!(first["metrics"]["preBuyMoney"]["point"].is_number());
+        assert!(first["tags"]["teamBuyTag"]["distribution"].is_object());
+        assert!(first["versions"]["strategyId"].is_string());
+        let forecast = messages
+            .iter()
+            .find(|line| line["msg"]["id"] == 4 && line["dir"] == "s2c")
+            .unwrap();
+        let branch = &forecast["msg"]["result"]["forecasts"][0]["branches"][0];
+        assert!(branch["metrics"]["nextRoundPreBuyMoney"]["point"].is_number());
+        assert!(branch["scenario"]["label"].is_string());
+        let observe = messages
+            .iter()
+            .find(|line| line["msg"]["id"] == 5 && line["dir"] == "s2c")
+            .unwrap();
+        assert_eq!(observe["msg"]["result"]["reports"][0]["accepted"], 1);
+        assert!(observe["msg"]["result"]["summary"]["rounds"].is_number());
+        assert!(observe["msg"]["result"]["adaptivePolicy"]["version"].is_string());
+        assert!(observe["msg"]["result"]["behaviorOverlay"]["observations"].is_number());
+        assert!(messages
+            .iter()
+            .any(|line| line["msg"]["event"] == "economy.observation"));
+    }
+
     #[test]
     fn protocol_fixture_manual_set_response_is_effective_overridden_snapshot() {
         let path = format!(

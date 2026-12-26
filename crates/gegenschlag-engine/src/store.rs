@@ -1,6 +1,8 @@
 //! Local data directory and append-only session store.
 
 use crate::cli::ENGINE_VERSION;
+use gegenschlag_core::economy_estimation::observations::EconomyObservationBatch;
+use gegenschlag_core::economy_estimation::AdaptivePolicy;
 use gegenschlag_core::rules::RULESET_VERSION;
 use gegenschlag_gsi::cfg::atomic_write;
 use serde::{Deserialize, Serialize};
@@ -430,6 +432,78 @@ impl SessionStore {
         file.write_all(&line).map_err(StoreError::Io)?;
         file.flush().map_err(StoreError::Io)?;
         Ok(())
+    }
+
+    /// Append one normalized observation batch line to `observations.ndjson`.
+    pub fn append_observation_batch(
+        &self,
+        session_id: &str,
+        batch: &EconomyObservationBatch,
+    ) -> Result<(), StoreError> {
+        let dir = self.checked_session_dir(session_id)?;
+        std::fs::create_dir_all(&dir).map_err(StoreError::Io)?;
+        let path = dir.join("observations.ndjson");
+        let mut line = serde_json::to_vec(batch).map_err(StoreError::Json)?;
+        line.push(b'\n');
+        let mut file = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)
+            .map_err(StoreError::Io)?;
+        file.write_all(&line).map_err(StoreError::Io)?;
+        file.flush().map_err(StoreError::Io)?;
+        Ok(())
+    }
+
+    /// Read all persisted observation batches for a session (empty if absent).
+    pub fn read_observation_batches(
+        &self,
+        session_id: &str,
+    ) -> Result<Vec<EconomyObservationBatch>, StoreError> {
+        let dir = self.checked_session_dir(session_id)?;
+        let path = dir.join("observations.ndjson");
+        if !path.is_file() {
+            return Ok(Vec::new());
+        }
+        let file = std::fs::File::open(&path).map_err(StoreError::Io)?;
+        let reader = BufReader::new(file);
+        let mut batches = Vec::new();
+        for line in reader.lines() {
+            let line = line.map_err(StoreError::Io)?;
+            if line.trim().is_empty() {
+                continue;
+            }
+            let batch: EconomyObservationBatch =
+                serde_json::from_str(&line).map_err(StoreError::Json)?;
+            batches.push(batch);
+        }
+        Ok(batches)
+    }
+
+    /// Atomically persist adaptive policy state (`adaptive_policy.json`).
+    pub fn write_adaptive_policy(
+        &self,
+        session_id: &str,
+        policy: &AdaptivePolicy,
+    ) -> Result<(), StoreError> {
+        let dir = self.checked_session_dir(session_id)?;
+        let bytes = serde_json::to_vec_pretty(policy).map_err(StoreError::Json)?;
+        atomic_write(&dir.join("adaptive_policy.json"), &bytes).map_err(StoreError::Io)
+    }
+
+    /// Read persisted adaptive policy state if present.
+    pub fn read_adaptive_policy(
+        &self,
+        session_id: &str,
+    ) -> Result<Option<AdaptivePolicy>, StoreError> {
+        let dir = self.checked_session_dir(session_id)?;
+        let path = dir.join("adaptive_policy.json");
+        if !path.is_file() {
+            return Ok(None);
+        }
+        let bytes = std::fs::read(&path).map_err(StoreError::Io)?;
+        let policy: AdaptivePolicy = serde_json::from_slice(&bytes).map_err(StoreError::Json)?;
+        Ok(Some(policy))
     }
 
     /// Atomically write optional `latest.json` snapshot (best effort).

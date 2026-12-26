@@ -295,6 +295,54 @@ impl LinearModel {
         rng.sample_inverse_cdf(&self.residual_probabilities, &self.residual_quantiles)
     }
 
+    /// Residual quantile (interpolated inverse CDF) from the first available
+    /// hierarchical key, falling back to the global residual table.
+    pub fn residual_quantile_for_keys(&self, keys: &[String], u: f64) -> f64 {
+        let mut table: Option<&ResidualTable> = None;
+        for key in keys {
+            if let Some(candidate) = self.residual_quantiles_by_group.get(key) {
+                if !candidate.quantiles.is_empty() {
+                    table = Some(candidate);
+                    break;
+                }
+            }
+        }
+        let (probs, quantiles): (&[f64], &[f64]) = match table {
+            Some(table) => (&table.probabilities, &table.quantiles),
+            None => (&self.residual_probabilities, &self.residual_quantiles),
+        };
+        if quantiles.is_empty() {
+            return 0.0;
+        }
+        if quantiles.len() == 1 {
+            return quantiles[0];
+        }
+        if probs.len() != quantiles.len() {
+            let len = quantiles.len();
+            let idx = ((len - 1) as f64 * u.clamp(0.0, 1.0)).round() as usize;
+            return quantiles[idx.min(len - 1)];
+        }
+        if u <= probs[0] {
+            return quantiles[0];
+        }
+        if u >= probs[quantiles.len() - 1] {
+            return quantiles[quantiles.len() - 1];
+        }
+        for i in 0..quantiles.len() - 1 {
+            if u <= probs[i + 1] {
+                let span = (probs[i + 1] - probs[i]).max(1e-12);
+                let t = ((u - probs[i]) / span).clamp(0.0, 1.0);
+                return quantiles[i] + t * (quantiles[i + 1] - quantiles[i]);
+            }
+        }
+        quantiles[quantiles.len() - 1]
+    }
+
+    /// Median (p50) residual from the first available hierarchical key.
+    pub fn residual_median_for_keys(&self, keys: &[String]) -> f64 {
+        self.residual_quantile_for_keys(keys, 0.5)
+    }
+
     /// Sample a residual from the first available key in a fallback list.
     pub fn sample_residual_keys(&self, rng: &mut Rng, keys: &[String]) -> f64 {
         for key in keys {

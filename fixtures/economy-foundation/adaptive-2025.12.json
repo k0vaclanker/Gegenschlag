@@ -1,0 +1,1100 @@
+{
+  "config": {
+    "version": "adaptive-2025.12.1",
+    "discount": 0.97,
+    "exploration": 0.15,
+    "temperature": 0.08,
+    "minContextSamples": 4,
+    "errorScale": 16000,
+    "coverageMissPenalty": 0.05,
+    "priorCount": 1
+  },
+  "arms": [
+    "generic-rules",
+    "enemy-economy-particle",
+    "enemy-economy-intervals",
+    "static-prior"
+  ],
+  "contexts": {
+    "CT|mid|enemy|direct_players+public+roster": {
+      "generic-rules": {
+        "weight": 146,
+        "weightedReward": 63.506584006076395,
+        "count": 146
+      },
+      "enemy-economy-particle": {
+        "weight": 146,
+        "weightedReward": 100.03889060329863,
+        "count": 146
+      },
+      "enemy-economy-intervals": {
+        "weight": 146,
+        "weightedReward": 100.08245833333335,
+        "count": 146
+      },
+      "static-prior": {
+        "weight": 146,
+        "weightedReward": 73.96610952690972,
+        "count": 146
+      }
+    },
+    "CT|enemy|direct_players+public+roster": {
+      "generic-rules": {
+        "weight": 249,
+        "weightedReward": 139.84668719618062,
+        "count": 249
+      },
+      "enemy-economy-particle": {
+        "weight": 249,
+        "weightedReward": 183.68456191406258,
+        "count": 249
+      },
+      "enemy-economy-intervals": {
+        "weight": 249,
+        "weightedReward": 185.1207812499999,
+        "count": 249
+      },
+      "static-prior": {
+        "weight": 249,
+        "weightedReward": 147.2232522569443,
+        "count": 249
+      }
+    },
+    "T|mid|enemy|direct_players+public+roster": {
+      "generic-rules": {
+        "weight": 146,
+        "weightedReward": 94.79218572048606,
+        "count": 146
+      },
+      "enemy-economy-particle": {
+        "weight": 146,
+        "weightedReward": 107.23397144097224,
+        "count": 146
+      },
+      "enemy-economy-intervals": {
+        "weight": 146,
+        "weightedReward": 108.64069270833325,
+        "count": 146
+      },
+      "static-prior": {
+        "weight": 146,
+        "weightedReward": 95.96012927517359,
+        "count": 146
+      }
+    },
+    "T|enemy|direct_players+public+roster": {
+      "generic-rules": {
+        "weight": 249,
+        "weightedReward": 177.5823658637152,
+        "count": 249
+      },
+      "enemy-economy-particle": {
+        "weight": 249,
+        "weightedReward": 193.43724047309038,
+        "count": 249
+      },
+      "enemy-economy-intervals": {
+        "weight": 249,
+        "weightedReward": 195.62822395833325,
+        "count": 249
+      },
+      "static-prior": {
+        "weight": 249,
+        "weightedReward": 174.15367085503487,
+        "count": 249
+      }
+    },
+    "CT|late|enemy|direct_players+public+roster": {
+      "generic-rules": {
+        "weight": 27,
+        "weightedReward": 12.154881770833338,
+        "count": 27
+      },
+      "enemy-economy-particle": {
+        "weight": 27,
+        "weightedReward": 17.733325694444442,
+        "count": 27
+      },
+      "enemy-economy-intervals": {
+        "weight": 27,
+        "weightedReward": 19.061458333333334,
+        "count": 27
+      },
+      "static-prior": {
+        "weight": 27,
+        "weightedReward": 13.296485264756946,
+        "count": 27
+      }
+    },
+    "T|late|enemy|direct_players+public+roster": {
+      "generic-rules": {
+        "weight": 27,
+        "weightedReward": 16.358360286458332,
+        "count": 27
+      },
+      "enemy-economy-particle": {
+        "weight": 27,
+        "weightedReward": 19.941344270833333,
+        "count": 27
+      },
+      "enemy-economy-intervals": {
+        "weight": 27,
+        "weightedReward": 19.31542708333333,
+        "count": 27
+      },
+      "static-prior": {
+        "weight": 27,
+        "weightedReward": 17.15199192708333,
+        "count": 27
+      }
+    },
+    "CT|pistol|enemy|direct_players+public+roster": {
+      "generic-rules": {
+        "weight": 24,
+        "weightedReward": 23.531953125,
+        "count": 24
+      },
+      "enemy-economy-particle": {
+        "weight": 24,
+        "weightedReward": 23.499533984375,
+        "count": 24
+      },
+      "enemy-economy-intervals": {
+        "weight": 24,
+        "weightedReward": 23.531953125,
+        "count": 24
+      },
+      "static-prior": {
+        "weight": 24,
+        "weightedReward": 23.446324414062502,
+        "count": 24
+      }
+    },
+    "T|pistol|enemy|direct_players+public+roster": {
+      "generic-rules": {
+        "weight": 24,
+        "weightedReward": 23.709124999999997,
+        "count": 24
+      },
+      "enemy-economy-particle": {
+        "weight": 24,
+        "weightedReward": 23.659748242187497,
+        "count": 24
+      },
+      "enemy-economy-intervals": {
+        "weight": 24,
+        "weightedReward": 23.709124999999997,
+        "count": 24
+      },
+      "static-prior": {
+        "weight": 24,
+        "weightedReward": 23.603623828125002,
+        "count": 24
+      }
+    },
+    "CT|early|enemy|direct_players+public+roster": {
+      "generic-rules": {
+        "weight": 48,
+        "weightedReward": 37.45910162760416,
+        "count": 48
+      },
+      "enemy-economy-particle": {
+        "weight": 48,
+        "weightedReward": 38.99728079427084,
+        "count": 48
+      },
+      "enemy-economy-intervals": {
+        "weight": 48,
+        "weightedReward": 38.95147916666669,
+        "count": 48
+      },
+      "static-prior": {
+        "weight": 48,
+        "weightedReward": 33.02740221354168,
+        "count": 48
+      }
+    },
+    "T|early|enemy|direct_players+public+roster": {
+      "generic-rules": {
+        "weight": 48,
+        "weightedReward": 39.13671048177083,
+        "count": 48
+      },
+      "enemy-economy-particle": {
+        "weight": 48,
+        "weightedReward": 39.032327669270835,
+        "count": 48
+      },
+      "enemy-economy-intervals": {
+        "weight": 48,
+        "weightedReward": 40.36491666666665,
+        "count": 48
+      },
+      "static-prior": {
+        "weight": 48,
+        "weightedReward": 34.70106575520834,
+        "count": 48
+      }
+    },
+    "CT|ot|enemy|direct_players+public+roster": {
+      "generic-rules": {
+        "weight": 4,
+        "weightedReward": 3.194166666666667,
+        "count": 4
+      },
+      "enemy-economy-particle": {
+        "weight": 4,
+        "weightedReward": 3.415530837673611,
+        "count": 4
+      },
+      "enemy-economy-intervals": {
+        "weight": 4,
+        "weightedReward": 3.493432291666667,
+        "count": 4
+      },
+      "static-prior": {
+        "weight": 4,
+        "weightedReward": 3.486930837673611,
+        "count": 4
+      }
+    },
+    "T|ot|enemy|direct_players+public+roster": {
+      "generic-rules": {
+        "weight": 4,
+        "weightedReward": 3.5859843750000002,
+        "count": 4
+      },
+      "enemy-economy-particle": {
+        "weight": 4,
+        "weightedReward": 3.569848849826389,
+        "count": 4
+      },
+      "enemy-economy-intervals": {
+        "weight": 4,
+        "weightedReward": 3.5980625,
+        "count": 4
+      },
+      "static-prior": {
+        "weight": 4,
+        "weightedReward": 2.7368600694444445,
+        "count": 4
+      }
+    },
+    "CT|mid|own|direct_players+public+roster": {
+      "generic-rules": {
+        "weight": 146,
+        "weightedReward": 73.36375110677086,
+        "count": 146
+      },
+      "enemy-economy-particle": {
+        "weight": 146,
+        "weightedReward": 109.45383235677079,
+        "count": 146
+      },
+      "enemy-economy-intervals": {
+        "weight": 146,
+        "weightedReward": 100.08245833333335,
+        "count": 146
+      },
+      "static-prior": {
+        "weight": 146,
+        "weightedReward": 73.96610952690972,
+        "count": 146
+      }
+    },
+    "CT|own|direct_players+public+roster": {
+      "generic-rules": {
+        "weight": 249,
+        "weightedReward": 152.6229104166667,
+        "count": 249
+      },
+      "enemy-economy-particle": {
+        "weight": 249,
+        "weightedReward": 196.69724898003474,
+        "count": 249
+      },
+      "enemy-economy-intervals": {
+        "weight": 249,
+        "weightedReward": 185.1207812499999,
+        "count": 249
+      },
+      "static-prior": {
+        "weight": 249,
+        "weightedReward": 147.2232522569443,
+        "count": 249
+      }
+    },
+    "T|mid|own|direct_players+public+roster": {
+      "generic-rules": {
+        "weight": 146,
+        "weightedReward": 101.93273502604167,
+        "count": 146
+      },
+      "enemy-economy-particle": {
+        "weight": 146,
+        "weightedReward": 115.94931291232633,
+        "count": 146
+      },
+      "enemy-economy-intervals": {
+        "weight": 146,
+        "weightedReward": 108.64069270833325,
+        "count": 146
+      },
+      "static-prior": {
+        "weight": 146,
+        "weightedReward": 95.96012927517359,
+        "count": 146
+      }
+    },
+    "T|own|direct_players+public+roster": {
+      "generic-rules": {
+        "weight": 249,
+        "weightedReward": 187.2919489583334,
+        "count": 249
+      },
+      "enemy-economy-particle": {
+        "weight": 249,
+        "weightedReward": 205.22235203993048,
+        "count": 249
+      },
+      "enemy-economy-intervals": {
+        "weight": 249,
+        "weightedReward": 195.62822395833325,
+        "count": 249
+      },
+      "static-prior": {
+        "weight": 249,
+        "weightedReward": 174.15367085503487,
+        "count": 249
+      }
+    },
+    "CT|late|own|direct_players+public+roster": {
+      "generic-rules": {
+        "weight": 27,
+        "weightedReward": 13.189543294270834,
+        "count": 27
+      },
+      "enemy-economy-particle": {
+        "weight": 27,
+        "weightedReward": 19.401777734375,
+        "count": 27
+      },
+      "enemy-economy-intervals": {
+        "weight": 27,
+        "weightedReward": 19.061458333333334,
+        "count": 27
+      },
+      "static-prior": {
+        "weight": 27,
+        "weightedReward": 13.296485264756946,
+        "count": 27
+      }
+    },
+    "T|late|own|direct_players+public+roster": {
+      "generic-rules": {
+        "weight": 27,
+        "weightedReward": 17.480089127604167,
+        "count": 27
+      },
+      "enemy-economy-particle": {
+        "weight": 27,
+        "weightedReward": 21.26807623697917,
+        "count": 27
+      },
+      "enemy-economy-intervals": {
+        "weight": 27,
+        "weightedReward": 19.31542708333333,
+        "count": 27
+      },
+      "static-prior": {
+        "weight": 27,
+        "weightedReward": 17.15199192708333,
+        "count": 27
+      }
+    },
+    "CT|pistol|own|direct_players+public+roster": {
+      "generic-rules": {
+        "weight": 24,
+        "weightedReward": 23.533406250000006,
+        "count": 24
+      },
+      "enemy-economy-particle": {
+        "weight": 24,
+        "weightedReward": 23.4834642578125,
+        "count": 24
+      },
+      "enemy-economy-intervals": {
+        "weight": 24,
+        "weightedReward": 23.531953125,
+        "count": 24
+      },
+      "static-prior": {
+        "weight": 24,
+        "weightedReward": 23.446324414062502,
+        "count": 24
+      }
+    },
+    "T|pistol|own|direct_players+public+roster": {
+      "generic-rules": {
+        "weight": 24,
+        "weightedReward": 23.74465625,
+        "count": 24
+      },
+      "enemy-economy-particle": {
+        "weight": 24,
+        "weightedReward": 23.633413671875005,
+        "count": 24
+      },
+      "enemy-economy-intervals": {
+        "weight": 24,
+        "weightedReward": 23.709124999999997,
+        "count": 24
+      },
+      "static-prior": {
+        "weight": 24,
+        "weightedReward": 23.603623828125002,
+        "count": 24
+      }
+    },
+    "CT|early|own|direct_players+public+roster": {
+      "generic-rules": {
+        "weight": 48,
+        "weightedReward": 39.079777473958316,
+        "count": 48
+      },
+      "enemy-economy-particle": {
+        "weight": 48,
+        "weightedReward": 40.934343619791676,
+        "count": 48
+      },
+      "enemy-economy-intervals": {
+        "weight": 48,
+        "weightedReward": 38.95147916666669,
+        "count": 48
+      },
+      "static-prior": {
+        "weight": 48,
+        "weightedReward": 33.02740221354168,
+        "count": 48
+      }
+    },
+    "T|early|own|direct_players+public+roster": {
+      "generic-rules": {
+        "weight": 48,
+        "weightedReward": 40.44338001302083,
+        "count": 48
+      },
+      "enemy-economy-particle": {
+        "weight": 48,
+        "weightedReward": 40.58838398437499,
+        "count": 48
+      },
+      "enemy-economy-intervals": {
+        "weight": 48,
+        "weightedReward": 40.36491666666665,
+        "count": 48
+      },
+      "static-prior": {
+        "weight": 48,
+        "weightedReward": 34.70106575520834,
+        "count": 48
+      }
+    },
+    "CT|ot|own|direct_players+public+roster": {
+      "generic-rules": {
+        "weight": 4,
+        "weightedReward": 3.4564322916666668,
+        "count": 4
+      },
+      "enemy-economy-particle": {
+        "weight": 4,
+        "weightedReward": 3.4238310112847223,
+        "count": 4
+      },
+      "enemy-economy-intervals": {
+        "weight": 4,
+        "weightedReward": 3.493432291666667,
+        "count": 4
+      },
+      "static-prior": {
+        "weight": 4,
+        "weightedReward": 3.486930837673611,
+        "count": 4
+      }
+    },
+    "T|ot|own|direct_players+public+roster": {
+      "generic-rules": {
+        "weight": 4,
+        "weightedReward": 3.691088541666667,
+        "count": 4
+      },
+      "enemy-economy-particle": {
+        "weight": 4,
+        "weightedReward": 3.7831652343750006,
+        "count": 4
+      },
+      "enemy-economy-intervals": {
+        "weight": 4,
+        "weightedReward": 3.5980625,
+        "count": 4
+      },
+      "static-prior": {
+        "weight": 4,
+        "weightedReward": 2.7368600694444445,
+        "count": 4
+      }
+    },
+    "CT|mid|enemy|direct_players+killfeed+public+roster": {
+      "generic-rules": {
+        "weight": 146,
+        "weightedReward": 109.45286777343746,
+        "count": 146
+      },
+      "enemy-economy-particle": {
+        "weight": 146,
+        "weightedReward": 110.2701532118056,
+        "count": 146
+      },
+      "enemy-economy-intervals": {
+        "weight": 146,
+        "weightedReward": 100.06791145833333,
+        "count": 146
+      },
+      "static-prior": {
+        "weight": 146,
+        "weightedReward": 74.03081206597219,
+        "count": 146
+      }
+    },
+    "CT|enemy|direct_players+killfeed+public+roster": {
+      "generic-rules": {
+        "weight": 249,
+        "weightedReward": 195.68909876302078,
+        "count": 249
+      },
+      "enemy-economy-particle": {
+        "weight": 249,
+        "weightedReward": 195.79532897135405,
+        "count": 249
+      },
+      "enemy-economy-intervals": {
+        "weight": 249,
+        "weightedReward": 185.11351562499985,
+        "count": 249
+      },
+      "static-prior": {
+        "weight": 249,
+        "weightedReward": 147.06997042100693,
+        "count": 249
+      }
+    },
+    "T|mid|enemy|direct_players+killfeed+public+roster": {
+      "generic-rules": {
+        "weight": 146,
+        "weightedReward": 117.82073951822919,
+        "count": 146
+      },
+      "enemy-economy-particle": {
+        "weight": 146,
+        "weightedReward": 113.16042992621524,
+        "count": 146
+      },
+      "enemy-economy-intervals": {
+        "weight": 146,
+        "weightedReward": 99.50328645833332,
+        "count": 146
+      },
+      "static-prior": {
+        "weight": 146,
+        "weightedReward": 89.0464372829861,
+        "count": 146
+      }
+    },
+    "T|enemy|direct_players+killfeed+public+roster": {
+      "generic-rules": {
+        "weight": 249,
+        "weightedReward": 208.22881393229147,
+        "count": 249
+      },
+      "enemy-economy-particle": {
+        "weight": 249,
+        "weightedReward": 201.62885390625004,
+        "count": 249
+      },
+      "enemy-economy-intervals": {
+        "weight": 249,
+        "weightedReward": 182.56430208333342,
+        "count": 249
+      },
+      "static-prior": {
+        "weight": 249,
+        "weightedReward": 163.5190673394096,
+        "count": 249
+      }
+    },
+    "CT|late|enemy|direct_players+killfeed+public+roster": {
+      "generic-rules": {
+        "weight": 27,
+        "weightedReward": 19.68552083333333,
+        "count": 27
+      },
+      "enemy-economy-particle": {
+        "weight": 27,
+        "weightedReward": 19.027119986979166,
+        "count": 27
+      },
+      "enemy-economy-intervals": {
+        "weight": 27,
+        "weightedReward": 19.038630208333338,
+        "count": 27
+      },
+      "static-prior": {
+        "weight": 27,
+        "weightedReward": 13.276801475694446,
+        "count": 27
+      }
+    },
+    "T|late|enemy|direct_players+killfeed+public+roster": {
+      "generic-rules": {
+        "weight": 27,
+        "weightedReward": 22.02721354166666,
+        "count": 27
+      },
+      "enemy-economy-particle": {
+        "weight": 27,
+        "weightedReward": 21.60847291666666,
+        "count": 27
+      },
+      "enemy-economy-intervals": {
+        "weight": 27,
+        "weightedReward": 18.52898958333333,
+        "count": 27
+      },
+      "static-prior": {
+        "weight": 27,
+        "weightedReward": 16.79742864583333,
+        "count": 27
+      }
+    },
+    "CT|pistol|enemy|direct_players+killfeed+public+roster": {
+      "generic-rules": {
+        "weight": 24,
+        "weightedReward": 23.660156250000004,
+        "count": 24
+      },
+      "enemy-economy-particle": {
+        "weight": 24,
+        "weightedReward": 23.51310625,
+        "count": 24
+      },
+      "enemy-economy-intervals": {
+        "weight": 24,
+        "weightedReward": 23.660156250000004,
+        "count": 24
+      },
+      "static-prior": {
+        "weight": 24,
+        "weightedReward": 23.455150390624997,
+        "count": 24
+      }
+    },
+    "T|pistol|enemy|direct_players+killfeed+public+roster": {
+      "generic-rules": {
+        "weight": 24,
+        "weightedReward": 23.772499999999997,
+        "count": 24
+      },
+      "enemy-economy-particle": {
+        "weight": 24,
+        "weightedReward": 23.747678710937503,
+        "count": 24
+      },
+      "enemy-economy-intervals": {
+        "weight": 24,
+        "weightedReward": 22.752125,
+        "count": 24
+      },
+      "static-prior": {
+        "weight": 24,
+        "weightedReward": 22.633989843749994,
+        "count": 24
+      }
+    },
+    "CT|early|enemy|direct_players+killfeed+public+roster": {
+      "generic-rules": {
+        "weight": 48,
+        "weightedReward": 39.40835598958335,
+        "count": 48
+      },
+      "enemy-economy-particle": {
+        "weight": 48,
+        "weightedReward": 39.44755677083333,
+        "count": 48
+      },
+      "enemy-economy-intervals": {
+        "weight": 48,
+        "weightedReward": 38.83474479166666,
+        "count": 48
+      },
+      "static-prior": {
+        "weight": 48,
+        "weightedReward": 32.798033854166675,
+        "count": 48
+      }
+    },
+    "T|early|enemy|direct_players+killfeed+public+roster": {
+      "generic-rules": {
+        "weight": 48,
+        "weightedReward": 41.016188997395844,
+        "count": 48
+      },
+      "enemy-economy-particle": {
+        "weight": 48,
+        "weightedReward": 39.52074713541666,
+        "count": 48
+      },
+      "enemy-economy-intervals": {
+        "weight": 48,
+        "weightedReward": 38.36643229166666,
+        "count": 48
+      },
+      "static-prior": {
+        "weight": 48,
+        "weightedReward": 32.40975774739583,
+        "count": 48
+      }
+    },
+    "CT|ot|enemy|direct_players+killfeed+public+roster": {
+      "generic-rules": {
+        "weight": 4,
+        "weightedReward": 3.4821979166666663,
+        "count": 4
+      },
+      "enemy-economy-particle": {
+        "weight": 4,
+        "weightedReward": 3.5373927517361112,
+        "count": 4
+      },
+      "enemy-economy-intervals": {
+        "weight": 4,
+        "weightedReward": 3.512072916666667,
+        "count": 4
+      },
+      "static-prior": {
+        "weight": 4,
+        "weightedReward": 3.509172634548611,
+        "count": 4
+      }
+    },
+    "T|ot|enemy|direct_players+killfeed+public+roster": {
+      "generic-rules": {
+        "weight": 4,
+        "weightedReward": 3.592171875,
+        "count": 4
+      },
+      "enemy-economy-particle": {
+        "weight": 4,
+        "weightedReward": 3.5915252170138885,
+        "count": 4
+      },
+      "enemy-economy-intervals": {
+        "weight": 4,
+        "weightedReward": 3.4134687500000003,
+        "count": 4
+      },
+      "static-prior": {
+        "weight": 4,
+        "weightedReward": 2.631453819444445,
+        "count": 4
+      }
+    },
+    "CT|mid|own|direct_players+killfeed+public+roster": {
+      "generic-rules": {
+        "weight": 146,
+        "weightedReward": 113.42553430989585,
+        "count": 146
+      },
+      "enemy-economy-particle": {
+        "weight": 146,
+        "weightedReward": 116.4074113932292,
+        "count": 146
+      },
+      "enemy-economy-intervals": {
+        "weight": 146,
+        "weightedReward": 100.06791145833333,
+        "count": 146
+      },
+      "static-prior": {
+        "weight": 146,
+        "weightedReward": 74.03081206597219,
+        "count": 146
+      }
+    },
+    "CT|own|direct_players+killfeed+public+roster": {
+      "generic-rules": {
+        "weight": 249,
+        "weightedReward": 201.64129414062498,
+        "count": 249
+      },
+      "enemy-economy-particle": {
+        "weight": 249,
+        "weightedReward": 204.62095881076368,
+        "count": 249
+      },
+      "enemy-economy-intervals": {
+        "weight": 249,
+        "weightedReward": 185.11351562499985,
+        "count": 249
+      },
+      "static-prior": {
+        "weight": 249,
+        "weightedReward": 147.06997042100693,
+        "count": 249
+      }
+    },
+    "T|mid|own|direct_players+killfeed+public+roster": {
+      "generic-rules": {
+        "weight": 146,
+        "weightedReward": 122.04874954427086,
+        "count": 146
+      },
+      "enemy-economy-particle": {
+        "weight": 146,
+        "weightedReward": 121.22106616753473,
+        "count": 146
+      },
+      "enemy-economy-intervals": {
+        "weight": 146,
+        "weightedReward": 99.50328645833332,
+        "count": 146
+      },
+      "static-prior": {
+        "weight": 146,
+        "weightedReward": 89.0464372829861,
+        "count": 146
+      }
+    },
+    "T|own|direct_players+killfeed+public+roster": {
+      "generic-rules": {
+        "weight": 249,
+        "weightedReward": 214.38094108072926,
+        "count": 249
+      },
+      "enemy-economy-particle": {
+        "weight": 249,
+        "weightedReward": 212.49666406250003,
+        "count": 249
+      },
+      "enemy-economy-intervals": {
+        "weight": 249,
+        "weightedReward": 182.56430208333342,
+        "count": 249
+      },
+      "static-prior": {
+        "weight": 249,
+        "weightedReward": 163.5190673394096,
+        "count": 249
+      }
+    },
+    "CT|late|own|direct_players+killfeed+public+roster": {
+      "generic-rules": {
+        "weight": 27,
+        "weightedReward": 20.137682291666668,
+        "count": 27
+      },
+      "enemy-economy-particle": {
+        "weight": 27,
+        "weightedReward": 20.0264341796875,
+        "count": 27
+      },
+      "enemy-economy-intervals": {
+        "weight": 27,
+        "weightedReward": 19.038630208333338,
+        "count": 27
+      },
+      "static-prior": {
+        "weight": 27,
+        "weightedReward": 13.276801475694446,
+        "count": 27
+      }
+    },
+    "T|late|own|direct_players+killfeed+public+roster": {
+      "generic-rules": {
+        "weight": 27,
+        "weightedReward": 22.733432291666663,
+        "count": 27
+      },
+      "enemy-economy-particle": {
+        "weight": 27,
+        "weightedReward": 22.707051041666666,
+        "count": 27
+      },
+      "enemy-economy-intervals": {
+        "weight": 27,
+        "weightedReward": 18.52898958333333,
+        "count": 27
+      },
+      "static-prior": {
+        "weight": 27,
+        "weightedReward": 16.79742864583333,
+        "count": 27
+      }
+    },
+    "CT|pistol|own|direct_players+killfeed+public+roster": {
+      "generic-rules": {
+        "weight": 24,
+        "weightedReward": 23.64609375,
+        "count": 24
+      },
+      "enemy-economy-particle": {
+        "weight": 24,
+        "weightedReward": 23.478054101562503,
+        "count": 24
+      },
+      "enemy-economy-intervals": {
+        "weight": 24,
+        "weightedReward": 23.660156250000004,
+        "count": 24
+      },
+      "static-prior": {
+        "weight": 24,
+        "weightedReward": 23.455150390624997,
+        "count": 24
+      }
+    },
+    "T|pistol|own|direct_players+killfeed+public+roster": {
+      "generic-rules": {
+        "weight": 24,
+        "weightedReward": 23.815374999999996,
+        "count": 24
+      },
+      "enemy-economy-particle": {
+        "weight": 24,
+        "weightedReward": 23.713189257812502,
+        "count": 24
+      },
+      "enemy-economy-intervals": {
+        "weight": 24,
+        "weightedReward": 22.752125,
+        "count": 24
+      },
+      "static-prior": {
+        "weight": 24,
+        "weightedReward": 22.633989843749994,
+        "count": 24
+      }
+    },
+    "CT|early|own|direct_players+killfeed+public+roster": {
+      "generic-rules": {
+        "weight": 48,
+        "weightedReward": 40.79181712239585,
+        "count": 48
+      },
+      "enemy-economy-particle": {
+        "weight": 48,
+        "weightedReward": 41.166797070312505,
+        "count": 48
+      },
+      "enemy-economy-intervals": {
+        "weight": 48,
+        "weightedReward": 38.83474479166666,
+        "count": 48
+      },
+      "static-prior": {
+        "weight": 48,
+        "weightedReward": 32.798033854166675,
+        "count": 48
+      }
+    },
+    "T|early|own|direct_players+killfeed+public+roster": {
+      "generic-rules": {
+        "weight": 48,
+        "weightedReward": 42.090686328124995,
+        "count": 48
+      },
+      "enemy-economy-particle": {
+        "weight": 48,
+        "weightedReward": 41.05853493923612,
+        "count": 48
+      },
+      "enemy-economy-intervals": {
+        "weight": 48,
+        "weightedReward": 38.36643229166666,
+        "count": 48
+      },
+      "static-prior": {
+        "weight": 48,
+        "weightedReward": 32.40975774739583,
+        "count": 48
+      }
+    },
+    "CT|ot|own|direct_players+killfeed+public+roster": {
+      "generic-rules": {
+        "weight": 4,
+        "weightedReward": 3.640166666666667,
+        "count": 4
+      },
+      "enemy-economy-particle": {
+        "weight": 4,
+        "weightedReward": 3.5422620659722224,
+        "count": 4
+      },
+      "enemy-economy-intervals": {
+        "weight": 4,
+        "weightedReward": 3.512072916666667,
+        "count": 4
+      },
+      "static-prior": {
+        "weight": 4,
+        "weightedReward": 3.509172634548611,
+        "count": 4
+      }
+    },
+    "T|ot|own|direct_players+killfeed+public+roster": {
+      "generic-rules": {
+        "weight": 4,
+        "weightedReward": 3.6926979166666665,
+        "count": 4
+      },
+      "enemy-economy-particle": {
+        "weight": 4,
+        "weightedReward": 3.79682265625,
+        "count": 4
+      },
+      "enemy-economy-intervals": {
+        "weight": 4,
+        "weightedReward": 3.4134687500000003,
+        "count": 4
+      },
+      "static-prior": {
+        "weight": 4,
+        "weightedReward": 2.631453819444445,
+        "count": 4
+      }
+    }
+  },
+  "global": {
+    "generic-rules": {
+      "weight": 1992,
+      "weightedReward": 1477.2840603515626,
+      "count": 1992
+    },
+    "enemy-economy-particle": {
+      "weight": 1992,
+      "weightedReward": 1593.5832091579864,
+      "count": 1992
+    },
+    "enemy-economy-intervals": {
+      "weight": 1992,
+      "weightedReward": 1496.8536458333338,
+      "count": 1992
+    },
+    "static-prior": {
+      "weight": 1992,
+      "weightedReward": 1263.9319217447946,
+      "count": 1992
+    }
+  },
+  "updates": 0,
+  "recent": []
+}

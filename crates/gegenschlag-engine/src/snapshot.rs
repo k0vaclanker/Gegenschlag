@@ -11,6 +11,10 @@ use gegenschlag_core::economy::{
     project_next_round_with_rules, LedgerEntry, LedgerSummary, LocalProjectionSummary,
     NextRoundProjection, ProjectionInput, RoundProjectionContext,
 };
+use gegenschlag_core::economy_estimation::{
+    AdaptivePolicySummary, EconomyEstimate, EconomyForecast, ObservationSummary,
+    OnlineBehaviorOverlaySummary,
+};
 use gegenschlag_core::enemy_economy::EnemyTeamEstimate;
 use gegenschlag_core::ledger::{
     build_ledger_entry, build_local_projection_summary, infer_reason, summarize_ledger,
@@ -384,6 +388,21 @@ pub struct UnknownItem {
     pub hint: String,
 }
 
+/// Generic foundation snapshot fields (additive; empty/None when unavailable).
+#[derive(Clone, Debug, Default)]
+pub struct SnapshotFoundation {
+    /// Generic economy estimates for own/enemy team subjects.
+    pub economy_estimates: Vec<EconomyEstimate>,
+    /// Causal scenario forecasts for own/enemy teams.
+    pub economy_forecasts: Vec<EconomyForecast>,
+    /// Observation ledger summary when observations were ingested.
+    pub economy_observations: Option<ObservationSummary>,
+    /// Active adaptive policy summary.
+    pub economy_adaptive: Option<AdaptivePolicySummary>,
+    /// Active online behavior overlay summary (when observations active).
+    pub behavior_overlay: Option<OnlineBehaviorOverlaySummary>,
+}
+
 /// Complete economy snapshot payload.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -426,6 +445,21 @@ pub struct EconomySnapshot {
     /// versions, intervals, players, evidence and unknowns).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enemy_economy: Option<EnemyTeamEstimate>,
+    /// Generic foundation estimates for own/enemy teams (additive).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub economy_estimates: Vec<EconomyEstimate>,
+    /// Causal scenario forecasts for own/enemy teams (additive).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub economy_forecasts: Vec<EconomyForecast>,
+    /// Observation ledger summary when observations were ingested (additive).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub economy_observations: Option<ObservationSummary>,
+    /// Adaptive policy summary (additive).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub economy_adaptive: Option<AdaptivePolicySummary>,
+    /// Online behavior overlay summary (additive).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub behavior_overlay: Option<OnlineBehaviorOverlaySummary>,
     /// Active overrides summary.
     pub overrides: SnapshotOverrides,
     /// Explicit unknowns.
@@ -462,6 +496,8 @@ pub struct SnapshotInput<'a> {
     pub model: &'a EconomyModel,
     /// Optional precomputed enemy-economy estimate (engine adapter/cache).
     pub enemy_economy: Option<EnemyTeamEstimate>,
+    /// Generic foundation data (estimates/forecasts/observations/adaptive).
+    pub foundation: SnapshotFoundation,
 }
 
 fn merge_field<T>(
@@ -1674,6 +1710,11 @@ pub fn build_snapshot(input: SnapshotInput<'_>) -> EconomySnapshot {
         suggestions,
         enemy_estimates,
         enemy_economy: input.enemy_economy,
+        economy_estimates: input.foundation.economy_estimates,
+        economy_forecasts: input.foundation.economy_forecasts,
+        economy_observations: input.foundation.economy_observations,
+        economy_adaptive: input.foundation.economy_adaptive,
+        behavior_overlay: input.foundation.behavior_overlay,
         overrides: snapshot_overrides,
         unknowns,
         warnings: input.warnings,
@@ -1810,6 +1851,7 @@ mod tests {
             warnings: Vec::new(),
             model: &model,
             enemy_economy: None,
+            foundation: SnapshotFoundation::default(),
         })
     }
 
@@ -1905,6 +1947,7 @@ mod tests {
             warnings: Vec::new(),
             model: &EconomyModel::builtin(),
             enemy_economy: None,
+            foundation: SnapshotFoundation::default(),
         });
         // GSI direct fact wins for local money/helmet and conflicts recorded.
         assert_eq!(snapshot.local_player.money.value, Some(3500));
@@ -2038,6 +2081,7 @@ mod tests {
             warnings: Vec::new(),
             model: &EconomyModel::builtin(),
             enemy_economy: None,
+            foundation: SnapshotFoundation::default(),
         });
         assert_eq!(snapshot.local_player.money.value, Some(4200));
         assert_eq!(snapshot.local_player.money.source, Source::Manual);

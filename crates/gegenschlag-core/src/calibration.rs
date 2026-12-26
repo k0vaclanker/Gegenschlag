@@ -277,6 +277,9 @@ pub struct CalibrationProfile {
     /// Optional enemy-economy behavior calibration overlay.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enemy_behavior: Option<crate::enemy_economy::EnemyBehaviorCalibration>,
+    /// Optional adaptive strategy selection policy overlay.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adaptive_policy: Option<crate::economy_estimation::AdaptivePolicy>,
 }
 
 impl Default for CalibrationProfile {
@@ -293,6 +296,7 @@ impl Default for CalibrationProfile {
                 "default priors are transparent low-confidence heuristics; calibrate with local sessions/corpus".to_string(),
             ],
             enemy_behavior: None,
+            adaptive_policy: None,
         }
     }
 }
@@ -321,6 +325,11 @@ impl CalibrationProfile {
                 return Err(format!("price override for {name} must be >= 0"));
             }
         }
+        if let Some(policy) = &self.adaptive_policy {
+            policy
+                .validate()
+                .map_err(|err| format!("adaptivePolicy: {err}"))?;
+        }
         Ok(())
     }
 }
@@ -338,6 +347,8 @@ pub struct EconomyModel {
     pub source: String,
     /// Resolved enemy-economy behavior calibration.
     pub enemy_behavior: Option<crate::enemy_economy::EnemyBehaviorCalibration>,
+    /// Resolved adaptive strategy selection policy.
+    pub adaptive_policy: Option<crate::economy_estimation::AdaptivePolicy>,
 }
 
 impl Default for EconomyModel {
@@ -348,6 +359,7 @@ impl Default for EconomyModel {
             calibration: CalibrationProfile::default(),
             source: "builtin".to_string(),
             enemy_behavior: None,
+            adaptive_policy: None,
         }
     }
 }
@@ -380,6 +392,7 @@ impl EconomyModel {
             rules,
             prices,
             enemy_behavior: profile.enemy_behavior.clone(),
+            adaptive_policy: profile.adaptive_policy.clone(),
             calibration: profile,
             source: source.into(),
         })

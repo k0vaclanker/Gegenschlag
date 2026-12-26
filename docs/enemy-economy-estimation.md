@@ -6,6 +6,12 @@ first-agent handoff [`enemy-economy-research-handoff.md`](enemy-economy-research
 with the estimator design, calibrated behavior model, method comparison,
 held-out evaluation, ablations, live-engine integration and blockers.
 
+Continuation note (2026-12-26): the single-purpose enemy estimator now also
+backs a generic both-team foundation (`docs/economy-estimation-foundation.md`)
+with pluggable strategies/forecasts, observation/vision ingestion and adaptive
+bandit/online overlay; the legacy `enemyEconomy` API and this document remain
+valid.
+
 The core deliverable is a pure, deterministic, versioned Rust module
 [`gegenschlag-core::enemy_economy`](../crates/gegenschlag-core/src/enemy_economy/)
 with an additive live snapshot field (`enemyEconomy`) and an offline

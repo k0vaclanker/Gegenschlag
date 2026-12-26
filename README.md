@@ -9,12 +9,14 @@ HTTP listener, persists raw sessions under a local data directory, derives
 transparent live economy state with explicit provenance/unknowns, and speaks
 newline-delimited JSON over stdio (`protocol: 0`, unstable).
 
-> Status: slice 3 OBS display-capture baseline (slice 2 economy depth plus an
-> additive clean OBS Studio display-capture subsystem: obs-websocket v5
-> controller/provider, timed/on-demand/transition screenshots, per-session
-> atomic frame manifest/correlation with GSI payloads, best-effort
-> clean-game/HLAE preflight, protocol methods/events and mock validation; see
-> [`docs/obs-capture.md`](docs/obs-capture.md)). The protocol is intentionally
+> Status: slice 4 enemy-economy estimator + slice 5 generic economy
+> estimation/forecasting foundation (both teams/players, normalized
+> observation ingestion/vision adapters, causal scenario forecasts,
+> deterministic contextual bandit + bounded online behavior overlay,
+> historical both-team corpus analysis, protocol methods/events and additive
+> snapshots; see [`docs/economy-estimation-foundation.md`](docs/economy-estimation-foundation.md)).
+> Earlier slice 3 OBS display-capture baseline remains available
+> ([`docs/obs-capture.md`](docs/obs-capture.md)). The protocol is intentionally
 > malleable; there is no backwards-compatibility promise yet.
 
 ## Workspace
@@ -33,15 +35,18 @@ docs/
   vision-extraction-validation.md # killfeed/scoreboard OCR extraction pipeline, fixtures, metrics, failure modes, icon blocker
   enemy-economy-research-handoff.md # GGSC_TestTool fixtures, demo->GSI reconstruction, enemy-economy research/harness/pilot handoff
   enemy-economy-estimation.md # enemy-economy estimator design, behavior calibration/LODO, methods comparison, ablations, engine integration
+  economy-estimation-foundation.md # generic both-team estimation/forecasting foundation, observations/vision adapters, adaptive bandit/online overlay, historical analysis and validation
 fixtures/
   gsi/                 # synthetic GSI payloads/sequences (no real players/tokens)
     recorded-ggsc-testtool/ # anonymized representative recorded one-user payloads (provenance/manifest)
   parity/              # anonymized compact demo-corpus parity fixture (no raw demos/player data)
-  protocol/            # protocol fixture JSONL (slice1 checkpoint + slice2 transcript + slice3 capture)
+  protocol/            # protocol fixture JSONL (slice1 checkpoint + slice2 transcript + slice3 capture + slice4 enemy-economy + slice5 foundation/adaptive)
+  economy-foundation/  # aggregate adaptive policy calibration fixture (no player ids/raw data)
   vision/              # synthetic vision/identity/evidence/token/icon fixtures + validation artifacts
 scripts/
   demo-gsi/            # demo -> deterministic synthetic live-player GSI JSONL + validation/coverage tools
   enemy-economy/       # offline demo ground truth, observable evidence records, evaluation harness, pilot probes, behavior calibration
+  economy-foundation/  # both-team historical corpus analysis + adaptive policy calibration/simulation
 ```
 
 ## Build and test

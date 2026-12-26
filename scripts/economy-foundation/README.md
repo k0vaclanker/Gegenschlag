@@ -1,0 +1,50 @@
+# Economy foundation research/calibration scripts
+
+Offline-only tooling for the generic economy estimation/forecasting foundation
+and adaptive overlays. Real demo-derived inputs/outputs stay gitignored under
+`eval/`; no real player names/IDs or raw demo data are committed.
+
+- `analyze_corpus.mjs` — summarizes BOTH teams' economy drivers from
+  `eval/enemy-economy/ground-truth` (team/player buy tags, spend/save ratios,
+  cash/equipment/loadout, streaks/score/pistol/half/OT, survivor carry, income
+  recurrence/late-spend, context tables). Output: gitignored
+  `eval/economy-foundation/corpus-analysis.json`.
+- `calibrate_adaptive_policy.mjs` — fits the committed aggregate
+  `fixtures/economy-foundation/adaptive-2025.12.json` from generic-foundation
+  arm predictions + ground truth and runs causal LODO/online bandit simulations
+  (`fixed priors`, `online adaptive`, `online from neutral`). Output report:
+  gitignored `eval/economy-foundation/adaptive-simulation.json`.
+
+## Commands
+
+```sh
+# historical both-team analysis (after generating ground truth)
+node scripts/enemy-economy/extract_ground_truth.mjs \
+  --demos-dir /home/k0valik/projects/demo_lab/demos \
+  --out-dir eval/enemy-economy/ground-truth
+node scripts/economy-foundation/analyze_corpus.mjs \
+  --ground-truth-dir eval/enemy-economy/ground-truth \
+  --out eval/economy-foundation/corpus-analysis.json
+
+# generic foundation predictions (both roles/teams, public + killfeed)
+cargo build --locked -p gegenschlag-engine --bin economy-foundation-eval
+./target/debug/economy-foundation-eval \
+  --observables eval/enemy-economy/observables.jsonl \
+  --out-dir eval/economy-foundation/predictions \
+  --modes public,killfeed --particles 64
+
+# calibrate adaptive policy fixture + causal simulation report
+node scripts/economy-foundation/calibrate_adaptive_policy.mjs \
+  --ground-truth-dir eval/enemy-economy/ground-truth \
+  --observables eval/enemy-economy/observables.jsonl \
+  --predictions-dir eval/economy-foundation/predictions \
+  --modes public,killfeed \
+  --out fixtures/economy-foundation/adaptive-2025.12.json \
+  --report-out eval/economy-foundation/adaptive-simulation.json
+```
+
+Generate metrics reports with `scripts/enemy-economy/evaluate.mjs` per
+`eval/economy-foundation/predictions/<mode>/<arm>.jsonl` (enemy side) or
+`<arm>_own.jsonl` (own-team side). See
+[`docs/economy-estimation-foundation.md`](../../docs/economy-estimation-foundation.md)
+for results, hypotheses and limitations.

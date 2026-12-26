@@ -8,7 +8,11 @@ slice-3 additive OBS display-capture transcript (`capture.*` methods,
 `capture.status`/`capture.frame` events, frame manifest/correlation shape);
 `slice4.jsonl` is the slice-4 additive enemy-economy estimator contract sample
 (`enemyEconomy` snapshot field, evidence/unknowns/versioning and manual
-override precedence; `hello.features` adds `enemy-economy`).
+override precedence; `hello.features` adds `enemy-economy`); `slice5.jsonl` is
+the slice-5 additive generic foundation contract sample (`economyEstimates`,
+`economyForecasts`, `economyObservations`, `economyAdaptive`,
+`behaviorOverlay`, `economy.estimate`/`economy.forecast`/`economy.observe`/
+`economy.strategy`, `economy.observation` event and feature list entries).
 Each JSONL line is `{"dir":"c2s"|"s2c","msg":<protocol message>}`:
 
 - `c2s`: a request/line sent by the client to engine stdin;

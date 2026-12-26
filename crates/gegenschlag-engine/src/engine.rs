@@ -6,12 +6,15 @@ use crate::capture_runtime::{
 };
 use crate::cli::{Cli, ENGINE_NAME, ENGINE_VERSION, PROTOCOL_VERSION};
 use crate::derive::{self, LiveTracker};
+use crate::economy_runtime::{self, FoundationCache};
 use crate::gsi_runtime::{
     resolve_target, restart_warning, validate_config_path, GsiConfigureParams, GsiSettings,
     GsiStatus, ManualGetResult,
 };
 use crate::protocol::ProtocolError;
-use crate::snapshot::{build_snapshot, EconomySnapshot, SnapshotInput, WarningItem};
+use crate::snapshot::{
+    build_snapshot, EconomySnapshot, SnapshotFoundation, SnapshotInput, WarningItem,
+};
 use crate::store::{
     generate_session_id, now_ms, redact_raw_payload, resolve_data_dir, validate_session_id,
     PayloadLogEntry, SessionMeta, SessionStore,
@@ -22,6 +25,10 @@ use gegenschlag_capture::store::encode_data_uri;
 use gegenschlag_capture::CaptureStore;
 use gegenschlag_core::calibration::EconomyModel;
 use gegenschlag_core::capture::GsiFrameSample;
+use gegenschlag_core::economy_estimation::observations::ObservationLedger;
+use gegenschlag_core::economy_estimation::{
+    adapt_vision_batch, AdaptivePolicy, EstimateOptions, ForecastOptions, StrategyRegistry,
+};
 use gegenschlag_core::loadout::{template_slots, TemplateTier};
 use gegenschlag_core::overrides::{parse_overrides, validate_overrides_value, ManualOverrides};
 use gegenschlag_core::rules::{Side, RULESET_VERSION};
@@ -66,6 +73,33 @@ pub struct SessionRuntime {
     pub enemy_estimate_key: Option<u64>,
     /// Cached enemy-economy estimate.
     pub enemy_estimate: Option<gegenschlag_core::enemy_economy::EnemyTeamEstimate>,
+    /// Normalized observation ingestion ledger.
+    pub observation_ledger: ObservationLedger,
+    /// Adaptive strategy selection policy state.
+    pub adaptive_policy: AdaptivePolicy,
+    /// Cached generic foundation result for the current fingerprint.
+    pub foundation_cache: Option<FoundationCache>,
+    /// Seen feedback keys to avoid scoring the same observation twice.
+    pub foundation_feedback_seen: std::collections::BTreeSet<String>,
+}
+
+fn foundation_from_cache(cache: Option<&FoundationCache>) -> SnapshotFoundation {
+    match cache {
+        Some(cache) => SnapshotFoundation {
+            economy_estimates: cache.estimates.clone(),
+            economy_forecasts: cache.forecasts.clone(),
+            economy_observations: cache.observation_summary.clone(),
+            economy_adaptive: cache.adaptive_summary.clone(),
+            behavior_overlay: cache.behavior_overlay_summary.clone(),
+        },
+        None => SnapshotFoundation::default(),
+    }
+}
+
+fn strategy_error_to_protocol(
+    err: gegenschlag_core::economy_estimation::StrategyError,
+) -> ProtocolError {
+    ProtocolError::new("STRATEGY_ERROR", err.to_string(), None)
 }
 
 /// Main engine object.
@@ -116,6 +150,53 @@ pub struct Engine {
     pub capture_config_warning: Option<WarningItem>,
     /// Capture worker handle (OBS display capture provider seam).
     pub capture: CaptureHandle,
+}
+
+fn parse_subject_list(
+    value: Option<&Value>,
+) -> Result<Vec<gegenschlag_core::economy_estimation::EconomySubject>, ProtocolError> {
+    use gegenschlag_core::economy_estimation::EconomySubject;
+    let default = || vec![EconomySubject::OwnTeam, EconomySubject::EnemyTeam];
+    let Some(value) = value else {
+        return Ok(default());
+    };
+    if value.is_null() {
+        return Ok(default());
+    }
+    let Some(array) = value.as_array() else {
+        return Err(ProtocolError::invalid_request("subjects must be an array"));
+    };
+    let mut subjects = Vec::with_capacity(array.len());
+    for item in array {
+        if let Some(text) = item.as_str() {
+            let subject = match text.trim() {
+                "ownTeam" | "own_team" | "own" => EconomySubject::OwnTeam,
+                "enemyTeam" | "enemy_team" | "enemy" => EconomySubject::EnemyTeam,
+                "localPlayer" | "local_player" | "local" => EconomySubject::LocalPlayer,
+                other => {
+                    return Err(ProtocolError::invalid_request(format!(
+                        "invalid subject string: {other}"
+                    )))
+                }
+            };
+            subjects.push(subject);
+        } else {
+            let subject: EconomySubject = serde_json::from_value(item.clone())
+                .map_err(|err| ProtocolError::invalid_request(format!("invalid subject: {err}")))?;
+            subjects.push(subject);
+        }
+    }
+    Ok(subjects)
+}
+
+fn param_session_id(params: &Value) -> Result<Option<&str>, ProtocolError> {
+    match params.get("sessionId") {
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => value
+            .as_str()
+            .map(Some)
+            .ok_or_else(|| ProtocolError::invalid_request("sessionId must be a string")),
+    }
 }
 
 impl Engine {
@@ -416,7 +497,7 @@ impl Engine {
             "engineVersion": ENGINE_VERSION,
             "protocol": PROTOCOL_VERSION,
             "rulesetVersion": RULESET_VERSION,
-            "features": ["gsi", "sessions", "economy-ledger", "suggestions", "manual-overrides", "vision-stub", "rules-parity", "replay-frames", "enemy-priors", "calibration", "enemy-economy", "obs-capture"],
+            "features": ["gsi", "sessions", "economy-ledger", "suggestions", "manual-overrides", "vision-stub", "rules-parity", "replay-frames", "enemy-priors", "calibration", "enemy-economy", "obs-capture", "economy-foundation", "economy-forecast", "economy-observations", "economy-adaptive"],
             "modes": ["live"]
         })
     }
@@ -703,6 +784,7 @@ impl Engine {
                     ));
                 }
             }
+            let adaptive_policy = economy_runtime::resolved_adaptive_policy(&self.model);
             self.session = Some(SessionRuntime {
                 meta,
                 tracker: LiveTracker::new(),
@@ -711,6 +793,10 @@ impl Engine {
                 snapshot: None,
                 enemy_estimate_key: None,
                 enemy_estimate: None,
+                observation_ledger: ObservationLedger::new(),
+                adaptive_policy,
+                foundation_cache: None,
+                foundation_feedback_seen: std::collections::BTreeSet::new(),
             });
         }
     }
@@ -866,7 +952,33 @@ impl Engine {
             );
             session.enemy_estimate_key = Some(fingerprint);
         }
+        let foundation_fingerprint = economy_runtime::foundation_fingerprint(
+            &session.tracker,
+            &session.overrides_raw,
+            model,
+            session.observation_ledger.revision(),
+            session.adaptive_policy.updates,
+        );
+        if session
+            .foundation_cache
+            .as_ref()
+            .map(|cache| cache.fingerprint)
+            != Some(foundation_fingerprint)
+        {
+            let mut computed = economy_runtime::compute_foundation(
+                &session.tracker,
+                model,
+                &session.overrides_parsed,
+                &session.observation_ledger,
+                &session.adaptive_policy,
+            );
+            if let Some(cache) = computed.as_mut() {
+                cache.fingerprint = foundation_fingerprint;
+            }
+            session.foundation_cache = computed;
+        }
         let enemy_economy = session.enemy_estimate.clone();
+        let foundation = foundation_from_cache(session.foundation_cache.as_ref());
         let snapshot = build_snapshot(SnapshotInput {
             session_id: &session.meta.session_id,
             seq,
@@ -881,6 +993,7 @@ impl Engine {
             warnings,
             model,
             enemy_economy,
+            foundation,
         });
         session.snapshot = Some(snapshot.clone());
         Some(snapshot)
@@ -912,6 +1025,273 @@ impl Engine {
     /// Resolve current session for manual operations.
     fn current_session_id(&self) -> Option<String> {
         self.session.as_ref().map(|s| s.meta.session_id.clone())
+    }
+
+    fn resolve_active_session_id(&self, session_id: Option<&str>) -> Result<String, ProtocolError> {
+        let current = self.current_session_id().ok_or_else(|| {
+            ProtocolError::invalid_request("no active session; wait for a GSI payload first")
+        })?;
+        if let Some(id) = session_id {
+            if !validate_session_id(id) {
+                return Err(ProtocolError::new(
+                    "SESSION_ID_INVALID",
+                    format!("invalid session id: {id}"),
+                    None,
+                ));
+            }
+            if id != current {
+                return Err(ProtocolError::new(
+                    "SESSION_NOT_FOUND",
+                    format!("active session is {current}; historical sessions are read-only"),
+                    None,
+                ));
+            }
+        }
+        Ok(current)
+    }
+
+    /// Handle `economy.observe`: ingest normalized/vision observation batches
+    /// into the active session ledger, score online bandit feedback, persist
+    /// observations/adaptive state and rebuild the snapshot.
+    pub fn economy_observe(
+        &mut self,
+        session_id: Option<&str>,
+        params: &Value,
+    ) -> Result<Value, ProtocolError> {
+        let target_id = self.resolve_active_session_id(session_id)?;
+        let mut batches: Vec<gegenschlag_core::economy_estimation::EconomyObservationBatch> =
+            match params.get("batches") {
+                None | Some(Value::Null) => Vec::new(),
+                Some(value) => serde_json::from_value(value.clone()).map_err(|err| {
+                    ProtocolError::invalid_request(format!("invalid batches: {err}"))
+                })?,
+            };
+        let vision_batches: Vec<economy_runtime::VisionObserveParams> =
+            match params.get("visionBatches") {
+                None | Some(Value::Null) => Vec::new(),
+                Some(value) => serde_json::from_value(value.clone()).map_err(|err| {
+                    ProtocolError::invalid_request(format!("invalid visionBatches: {err}"))
+                })?,
+            };
+        for vision in vision_batches {
+            let moment = vision.moment.as_deref().unwrap_or("freeze_end");
+            let adapted = adapt_vision_batch(&vision.batch, vision.round, moment)
+                .map_err(|err| ProtocolError::invalid_request(err.to_string()))?;
+            batches.push(adapted);
+        }
+        if batches.is_empty() {
+            return Err(ProtocolError::invalid_request(
+                "batches or visionBatches must supply at least one observation batch",
+            ));
+        }
+        if batches.len() > 64 {
+            return Err(ProtocolError::invalid_request(
+                "at most 64 observation batches per request",
+            ));
+        }
+        let pending = self
+            .session
+            .as_ref()
+            .and_then(|session| session.foundation_cache.as_ref())
+            .map(|cache| cache.pending.clone())
+            .unwrap_or_default();
+        let mut reports = Vec::new();
+        let mut to_persist = Vec::new();
+        let mut policy_to_persist: Option<AdaptivePolicy> = None;
+        let updates_scored;
+        {
+            let session = self.session.as_mut().ok_or_else(|| {
+                ProtocolError::invalid_request("no active session; wait for a GSI payload first")
+            })?;
+            updates_scored = economy_runtime::score_feedback_from_batches(
+                &mut session.adaptive_policy,
+                &pending,
+                &batches,
+                &mut session.foundation_feedback_seen,
+            );
+            if updates_scored > 0 {
+                policy_to_persist = Some(session.adaptive_policy.clone());
+            }
+            for batch in &batches {
+                let valid = batch.validate().is_ok();
+                let report = session.observation_ledger.ingest_batch(batch);
+                if valid && report.accepted > 0 {
+                    to_persist.push(batch.clone());
+                }
+                reports.push(report);
+            }
+        }
+        if let Some(policy) = policy_to_persist {
+            let _ = self.store.write_adaptive_policy(&target_id, &policy);
+        }
+        for batch in &to_persist {
+            let _ = self.store.append_observation_batch(&target_id, batch);
+        }
+        let snapshot = self.rebuild_snapshot().ok_or_else(|| {
+            ProtocolError::invalid_request("no active session after observation ingestion")
+        })?;
+        let snapshot_value = serde_json::to_value(&snapshot).unwrap_or(Value::Null);
+        let summary = self
+            .session
+            .as_ref()
+            .map(|session| session.observation_ledger.summary())
+            .unwrap_or_default();
+        let adaptive_summary = self
+            .session
+            .as_ref()
+            .and_then(|session| session.foundation_cache.as_ref())
+            .and_then(|cache| cache.adaptive_summary.clone());
+        let overlay_summary = self
+            .session
+            .as_ref()
+            .and_then(|session| session.foundation_cache.as_ref())
+            .and_then(|cache| cache.behavior_overlay_summary.clone());
+        self.push_event(
+            "economy.observation",
+            json!({
+                "sessionId": target_id,
+                "reports": reports,
+                "summary": summary,
+                "updatesScored": updates_scored,
+            }),
+        );
+        self.push_event("economy.snapshot", snapshot_value.clone());
+        self.snapshot_dirty = false;
+        Ok(json!({
+            "sessionId": target_id,
+            "reports": reports,
+            "summary": summary,
+            "adaptivePolicy": adaptive_summary,
+            "behaviorOverlay": overlay_summary,
+            "updatesScored": updates_scored,
+            "snapshot": snapshot_value,
+        }))
+    }
+
+    /// Handle `economy.estimate` for arbitrary subjects/strategies.
+    pub fn economy_estimate(&mut self, params: &Value) -> Result<Value, ProtocolError> {
+        let session_id = self.resolve_active_session_id(param_session_id(params)?)?;
+        let subjects = parse_subject_list(params.get("subjects"))?;
+        let explicit_strategy = params
+            .get("strategy")
+            .and_then(Value::as_str)
+            .map(str::to_string);
+        let options: EstimateOptions = match params.get("options") {
+            None | Some(Value::Null) => EstimateOptions::default(),
+            Some(value) => serde_json::from_value(value.clone()).map_err(|err| {
+                ProtocolError::invalid_request(format!("invalid estimate options: {err}"))
+            })?,
+        };
+        let (response, round) = {
+            let session = self.session.as_ref().ok_or_else(|| {
+                ProtocolError::invalid_request("no active session; wait for a GSI payload first")
+            })?;
+            let response = economy_runtime::estimate_subjects(
+                &session.tracker,
+                &self.model,
+                &session.overrides_parsed,
+                &session.observation_ledger,
+                &session.adaptive_policy,
+                subjects,
+                explicit_strategy.as_deref(),
+                options,
+            )
+            .map_err(strategy_error_to_protocol)?;
+            (response, session.tracker.round_number.unwrap_or(0))
+        };
+        Ok(json!({
+            "sessionId": session_id,
+            "round": round,
+            "estimates": response.estimates,
+            "evidence": response.evidence,
+            "assumptions": response.assumptions,
+            "unknowns": response.unknowns,
+            "versions": response.versions,
+        }))
+    }
+
+    /// Handle `economy.forecast` for arbitrary subjects/scenarios/horizon.
+    pub fn economy_forecast(&mut self, params: &Value) -> Result<Value, ProtocolError> {
+        let session_id = self.resolve_active_session_id(param_session_id(params)?)?;
+        let subjects = parse_subject_list(params.get("subjects"))?;
+        let explicit_strategy = params
+            .get("strategy")
+            .and_then(Value::as_str)
+            .map(str::to_string);
+        let estimate_options: EstimateOptions = match params.get("estimateOptions") {
+            None | Some(Value::Null) => EstimateOptions::default(),
+            Some(value) => serde_json::from_value(value.clone()).map_err(|err| {
+                ProtocolError::invalid_request(format!("invalid estimateOptions: {err}"))
+            })?,
+        };
+        let forecast_options: ForecastOptions = match params.get("options") {
+            None | Some(Value::Null) => ForecastOptions::default(),
+            Some(value) => serde_json::from_value(value.clone()).map_err(|err| {
+                ProtocolError::invalid_request(format!("invalid forecast options: {err}"))
+            })?,
+        };
+        let (response, from_round) = {
+            let session = self.session.as_ref().ok_or_else(|| {
+                ProtocolError::invalid_request("no active session; wait for a GSI payload first")
+            })?;
+            let response = economy_runtime::forecast_subjects(
+                &session.tracker,
+                &self.model,
+                &session.overrides_parsed,
+                &session.observation_ledger,
+                &session.adaptive_policy,
+                subjects,
+                explicit_strategy.as_deref(),
+                estimate_options,
+                forecast_options,
+            )
+            .map_err(strategy_error_to_protocol)?;
+            (response, session.tracker.round_number.unwrap_or(0))
+        };
+        Ok(json!({
+            "sessionId": session_id,
+            "fromRound": from_round,
+            "forecasts": response.forecasts,
+            "evidence": response.evidence,
+            "assumptions": response.assumptions,
+            "unknowns": response.unknowns,
+            "versions": response.versions,
+        }))
+    }
+
+    /// Handle `economy.strategy` (registry/adaptive policy/overlay info).
+    pub fn economy_strategy(&self) -> Value {
+        let policy = self
+            .session
+            .as_ref()
+            .map(|session| session.adaptive_policy.clone())
+            .unwrap_or_else(|| economy_runtime::resolved_adaptive_policy(&self.model));
+        let registry = StrategyRegistry::builtin();
+        let overlay_summary = self
+            .session
+            .as_ref()
+            .and_then(|session| session.foundation_cache.as_ref())
+            .and_then(|cache| cache.behavior_overlay_summary.clone());
+        let observation_summary = self
+            .session
+            .as_ref()
+            .map(|session| session.observation_ledger.summary());
+        let selected_arms = self
+            .session
+            .as_ref()
+            .and_then(|session| session.foundation_cache.as_ref())
+            .map(|cache| cache.selected_arms.clone())
+            .unwrap_or_default();
+        json!({
+            "defaultEstimator": registry.default_estimator(),
+            "defaultForecaster": registry.default_forecaster(),
+            "estimators": registry.estimator_descriptors(),
+            "forecasters": registry.forecaster_descriptors(),
+            "adaptivePolicy": policy.summary(),
+            "behaviorOverlay": overlay_summary,
+            "observationSummary": observation_summary,
+            "selectedArms": selected_arms,
+        })
     }
 
     /// Handle `manual.get`.
@@ -1108,6 +1488,28 @@ impl Engine {
             &self.model,
             &overrides_parsed,
         );
+        let mut replay_ledger = ObservationLedger::new();
+        let replay_batches = self
+            .store
+            .read_observation_batches(session_id)
+            .unwrap_or_default();
+        for batch in &replay_batches {
+            let _ = replay_ledger.ingest_batch(batch);
+        }
+        let replay_policy = self
+            .store
+            .read_adaptive_policy(session_id)
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| economy_runtime::resolved_adaptive_policy(&self.model));
+        let replay_cache = economy_runtime::compute_foundation(
+            &derivation.tracker,
+            &self.model,
+            &overrides_parsed,
+            &replay_ledger,
+            &replay_policy,
+        );
+        let foundation = foundation_from_cache(replay_cache.as_ref());
         let snapshot = build_snapshot(SnapshotInput {
             session_id: &meta.session_id,
             seq: entries.len() as u64,
@@ -1122,6 +1524,7 @@ impl Engine {
             warnings,
             model: &self.model,
             enemy_economy,
+            foundation,
         });
         let rounds = serde_json::to_value(&snapshot.projection.ledger).unwrap_or(json!([]));
         let summary = snapshot

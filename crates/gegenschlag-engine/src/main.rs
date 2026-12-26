@@ -3,6 +3,7 @@
 mod capture_runtime;
 mod cli;
 mod derive;
+mod economy_runtime;
 mod enemy_runtime;
 mod engine;
 mod gsi_runtime;
@@ -59,6 +60,10 @@ fn selftest() -> Result<(), String> {
     let slice4_count = protocol::validate_protocol_fixture_slice4()?;
     if slice4_count == 0 {
         return Err("slice4 protocol fixture empty".to_string());
+    }
+    let slice5_count = protocol::validate_protocol_fixture_slice5()?;
+    if slice5_count == 0 {
+        return Err("slice5 protocol fixture empty".to_string());
     }
     let parity_text = include_str!("../../../fixtures/parity/cs2-2025.12.json");
     let parity = gegenschlag_core::calibration::parse_parity_fixture(parity_text)

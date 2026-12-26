@@ -1892,3 +1892,269 @@ fn recorded_ggsc_testtool_payloads_ingest_persist_and_replay() {
     let (code, stderr, _history) = engine.finish();
     assert_eq!(code, 0, "stderr: {stderr}");
 }
+
+#[test]
+fn economy_foundation_observe_estimate_forecast_and_replay() {
+    let tmp = TempDir::new().unwrap();
+    let cfg_dir = tmp.path().join("cfg");
+    let mut engine = EngineProcess::spawn(&data_args(&tmp, true));
+    let (_configured, port, _bound) = configure_cfg(&mut engine, &cfg_dir);
+
+    assert_eq!(post_json(port, &fixture_value("live_player")), 200);
+    let snapshot_event =
+        engine.wait_for_event_where("economy.snapshot", Duration::from_secs(5), |event| {
+            event["params"]["localPlayer"]["name"]["value"] == "alice"
+        });
+    let snapshot = &snapshot_event["params"];
+    // Additive generic foundation fields are populated for own/enemy teams and forecasts.
+    assert_eq!(snapshot["economyEstimates"].as_array().unwrap().len(), 2);
+    assert_eq!(snapshot["economyForecasts"].as_array().unwrap().len(), 2);
+    assert!(snapshot["economyAdaptive"]["version"].is_string());
+    assert!(snapshot["economyObservations"].is_null());
+    for estimate in snapshot["economyEstimates"].as_array().unwrap() {
+        assert!(estimate["resolved"]["kind"].is_string());
+        assert!(estimate["metrics"]["preBuyMoney"]["point"].is_number());
+        assert!(estimate["metrics"]["postBuyMoney"]["point"].is_number());
+        assert!(estimate["versions"]["strategyId"].is_string());
+        assert!(estimate["evidence"]["sources"].is_array());
+    }
+    let own = snapshot["economyEstimates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["subject"]["kind"] == "ownTeam")
+        .expect("own team estimate");
+    assert_eq!(own["resolved"]["side"], "CT");
+    assert!(own["unknowns"].is_array());
+    let enemy = snapshot["economyEstimates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["subject"]["kind"] == "enemyTeam")
+        .expect("enemy team estimate");
+    assert_eq!(enemy["resolved"]["side"], "T");
+    assert!(enemy["unknowns"].is_array());
+    for forecast in snapshot["economyForecasts"].as_array().unwrap() {
+        assert!(!forecast["branches"].as_array().unwrap().is_empty());
+        assert!(forecast["targetRound"].is_number());
+        let first = &forecast["branches"][0];
+        assert!(first["metrics"]["nextRoundPreBuyMoney"]["point"].is_number());
+        assert!(first["scenario"]["label"].is_string());
+    }
+
+    // Strategy introspection includes registered estimators/forecasters and policy.
+    let strategy = engine.send_request("economy.strategy", json!({}));
+    assert_eq!(strategy["ok"], true, "strategy: {strategy}");
+    let strat = &strategy["result"];
+    assert_eq!(strat["defaultEstimator"], "generic-rules");
+    assert_eq!(strat["defaultForecaster"], "scenario-rules");
+    assert!(strat["estimators"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|d| d["id"] == "enemy-economy-particle"));
+    assert!(strat["forecasters"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|d| d["id"] == "scenario-rules"));
+    assert!(strat["adaptivePolicy"]["version"].is_string());
+    assert!(strat["adaptivePolicy"]["arms"].is_array());
+
+    // Generic explicit estimate request for own/enemy + local player.
+    let estimate = engine.send_request(
+        "economy.estimate",
+        json!({"subjects": ["ownTeam", "enemyTeam", {"kind": "localPlayer"}], "strategy": "generic-rules"}),
+    );
+    assert_eq!(estimate["ok"], true, "estimate: {estimate}");
+    let estimate_result = &estimate["result"];
+    assert_eq!(estimate_result["estimates"].as_array().unwrap().len(), 3);
+    let local = estimate_result["estimates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["subject"]["kind"] == "localPlayer")
+        .expect("local player estimate");
+    assert_eq!(
+        local["metrics"]["postBuyMoney"]["point"].as_f64(),
+        Some(3500.0)
+    );
+    assert_eq!(
+        local["metrics"]["equipValue"]["point"].as_f64(),
+        Some(5000.0)
+    );
+    assert_eq!(local["metrics"]["postBuyMoney"]["source"], "gsi");
+
+    // Generic forecast with explicit scenarios/probabilities.
+    let forecast = engine.send_request(
+        "economy.forecast",
+        json!({
+            "subjects": ["ownTeam", "enemyTeam"],
+            "estimateOptions": {"strategy": "generic-rules"},
+            "options": {
+                "horizon": 1,
+                "scenarios": [
+                    {"label": "unit_win", "winner": "CT", "probability": 0.6, "basis": "speculative"},
+                    {"label": "unit_loss", "winner": "T", "probability": 0.4, "basis": "speculative"}
+                ]
+            }
+        }),
+    );
+    assert_eq!(forecast["ok"], true, "forecast: {forecast}");
+    let forecasts = forecast["result"]["forecasts"].as_array().unwrap();
+    assert_eq!(forecasts.len(), 2);
+    for item in forecasts {
+        assert_eq!(item["branches"].as_array().unwrap().len(), 2);
+        assert!(item["expected"]["metrics"]["nextRoundPreBuyMoney"]["point"].is_number());
+        assert!(item["branches"][0]["metrics"]
+            .as_object()
+            .unwrap()
+            .contains_key("nextRoundEquipValue"));
+    }
+
+    // Ingest normalized observations (including pre/spend fields activating the
+    // online behavior overlay) and a vision observation batch.
+    let session_list = engine.send_request("session.list", json!({}));
+    let session_id = session_list["result"]["sessions"][0]["sessionId"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let observe = engine.send_request(
+        "economy.observe",
+        json!({
+            "batches": [{
+                "batchId": "test-obs-1",
+                "round": 5,
+                "moment": "freeze_end",
+                "observedAtMs": 123456,
+                "source": "gsi",
+                "channel": "gsi_scoreboard",
+                "confidence": 1.0,
+                "observations": [
+                    {
+                        "type": "playerState",
+                        "moment": "freeze_end",
+                        "playerId": "76561198000000001",
+                        "name": "alice",
+                        "side": "CT",
+                        "money": 3500,
+                        "equipmentValue": 5000,
+                        "preBuyMoney": 4000,
+                        "spent": 500,
+                        "source": "gsi",
+                        "confidence": 1.0
+                    },
+                    {
+                        "type": "scoreboardRow",
+                        "moment": "freeze_end",
+                        "playerId": "76561198000000002",
+                        "name": "bob",
+                        "side": "T",
+                        "money": 2400,
+                        "equipmentValue": 3200,
+                        "source": "vision",
+                        "confidence": 0.9
+                    },
+                    {"type":"scoreboardRow","moment":"freeze_end","playerId":"c2","name":"c2","side":"CT","money":3000,"equipmentValue":4500,"source":"vision","confidence":0.9},
+                    {"type":"scoreboardRow","moment":"freeze_end","playerId":"c3","name":"c3","side":"CT","money":3100,"equipmentValue":4600,"source":"vision","confidence":0.9},
+                    {"type":"scoreboardRow","moment":"freeze_end","playerId":"c4","name":"c4","side":"CT","money":3200,"equipmentValue":4700,"source":"vision","confidence":0.9},
+                    {"type":"scoreboardRow","moment":"freeze_end","playerId":"c5","name":"c5","side":"CT","money":3300,"equipmentValue":4800,"source":"vision","confidence":0.9}
+                ]
+            }],
+            "visionBatches": [{
+                "round": 5,
+                "moment": "live",
+                "batch": {
+                    "seq": 42,
+                    "observedAtMs": 123456,
+                    "source": "test-ocr",
+                    "confidence": 0.9,
+                    "observations": [
+                        {"killfeedKill": {"killer": "alice", "victim": "bob", "weapon": "ak47", "confidence": 0.9}},
+                        {"bombEvent": {"kind": "planted", "confidence": 0.85}}
+                    ]
+                }
+            }]
+        }),
+    );
+    assert_eq!(observe["ok"], true, "observe: {observe}");
+    let observe_result = &observe["result"];
+    assert_eq!(observe_result["sessionId"], session_id);
+    assert_eq!(observe_result["reports"].as_array().unwrap().len(), 2);
+    assert!(observe_result["reports"][0]["accepted"].as_u64().unwrap() >= 2);
+    assert!(observe_result["reports"][1]["accepted"].as_u64().unwrap() >= 2);
+    assert_eq!(observe_result["summary"]["rounds"], 1);
+    assert_eq!(observe_result["summary"]["batches"], 2);
+    assert!(
+        observe_result["behaviorOverlay"]["observations"]
+            .as_u64()
+            .unwrap()
+            >= 1
+    );
+    let snapshot_after = &observe_result["snapshot"];
+    assert_eq!(snapshot_after["economyObservations"]["rounds"], 1);
+    assert!(!snapshot_after["economyEstimates"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+    // Observation event emitted alongside snapshot event.
+    let obs_event = engine.wait_for_event("economy.observation", Duration::from_secs(3));
+    assert_eq!(obs_event["params"]["sessionId"], session_id);
+    assert!(obs_event["params"]["updatesScored"].is_number());
+    let _ = engine.wait_for_event("economy.snapshot", Duration::from_secs(3));
+
+    // Observing a duplicate batch is suppressed (no duplicate persist/rounds).
+    let duplicate = engine.send_request(
+        "economy.observe",
+        json!({
+            "batches": [{
+                "batchId": "test-obs-1",
+                "round": 5,
+                "moment": "freeze_end",
+                "observedAtMs": 123457,
+                "source": "gsi",
+                "channel": "gsi_scoreboard",
+                "confidence": 1.0,
+                "observations": []
+            }]
+        }),
+    );
+    assert_eq!(duplicate["ok"], true);
+    assert_eq!(duplicate["result"]["reports"][0]["duplicates"], 1);
+    let _ = engine.wait_for_event("economy.observation", Duration::from_secs(3));
+    let _ = engine.wait_for_event("economy.snapshot", Duration::from_secs(3));
+
+    // Invalid observe request does not corrupt state.
+    let bad = engine.send_request("economy.observe", json!({"batches": "not-an-array"}));
+    assert_eq!(bad["ok"], false);
+    assert_eq!(bad["error"]["code"], "INVALID_REQUEST");
+
+    // Observations and adaptive policy persist for deterministic replay.
+    let session_dir = tmp.path().join("data/sessions").join(&session_id);
+    assert!(session_dir.join("observations.ndjson").is_file());
+    let obs_file = std::fs::read_to_string(session_dir.join("observations.ndjson")).unwrap();
+    assert_eq!(obs_file.lines().count(), 2);
+    assert!(session_dir.join("adaptive_policy.json").is_file());
+    let replay = engine.send_request("session.replay", json!({"sessionId": session_id}));
+    assert_eq!(replay["ok"], true, "replay: {replay}");
+    let replay_snapshot = &replay["result"]["snapshot"];
+    assert_eq!(replay_snapshot["economyObservations"]["rounds"], 1);
+    assert_eq!(replay_snapshot["economyObservations"]["batches"], 2);
+    assert!(!replay_snapshot["economyEstimates"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+    assert!(!replay_snapshot["economyForecasts"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+    assert!(
+        replay_snapshot["behaviorOverlay"]["observations"]
+            .as_u64()
+            .unwrap()
+            >= 1
+    );
+
+    let (code, _stderr, _history) = engine.finish();
+    assert_eq!(code, 0);
+}

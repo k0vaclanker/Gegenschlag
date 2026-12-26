@@ -126,7 +126,7 @@ Result:
   "engineVersion": "0.1.0",
   "protocol": 0,
   "rulesetVersion": "cs2-2025.12",
-  "features": ["gsi", "sessions", "economy-ledger", "suggestions", "manual-overrides", "vision-stub", "rules-parity", "replay-frames", "enemy-priors", "calibration", "enemy-economy", "obs-capture"],
+  "features": ["gsi", "sessions", "economy-ledger", "suggestions", "manual-overrides", "vision-stub", "rules-parity", "replay-frames", "enemy-priors", "calibration", "enemy-economy", "obs-capture", "economy-foundation", "economy-forecast", "economy-observations", "economy-adaptive"],
   "modes": ["live"]
 }
 ```
@@ -302,6 +302,107 @@ Params:
 
 Params `{"sessionId": "..."}` (optional). Clears overrides (`{}`), persists,
 returns updated `EconomySnapshot`.
+
+### `economy.estimate` (additive slice 5)
+
+Params `{ "sessionId"? string, "subjects"?: [...] , "strategy"?: string,
+"options"?: EstimateOptions }` for the active session (historical sessions are
+read-only; `SESSION_NOT_FOUND`/`SESSION_ID_REQUIRED` style errors on mismatch).
+Subjects accept string shortcuts `"ownTeam"`, `"enemyTeam"`, `"localPlayer"` or
+tagged objects `{"kind":"team","side":"CT"}` /
+`{"kind":"player","side":"T","playerId":"..."}` (default own+enemy teams).
+
+Result: `{sessionId, round, estimates: [EconomyEstimate...], evidence,
+assumptions, unknowns, versions}`. Each `EconomyEstimate` contains
+`subject`, `resolved` (concrete `team`/`player`), `round`, `phase`, `metrics`
+(named `NumericEstimate`: `point/low/high/median/stdDev/nominalCoverage/
+quantiles/source/confidence/basis/assumptions`), `tags` (`CategoricalEstimate`
+with normalized `distribution`), optional `players`, `source`, `confidence`,
+`basis` (`deterministic_rules|direct_observation|calibrated_prior|speculative|
+unknown`), `evidence`, `versions`, `method`, `intervalNominalCoverage`,
+`assumptions` and explicit `unknowns`. Available estimators are exposed by
+`economy.strategy` (default `generic-rules`; legacy adapters
+`enemy-economy-particle`, `enemy-economy-intervals`, `static-prior`).
+
+### `economy.forecast` (additive slice 5)
+
+Params `{ "sessionId"?, "subjects"?, "strategy"?, "estimateOptions"?,
+"options"?: ForecastOptions }`. `ForecastOptions`:
+`{horizon?: 1, scenarios?: [{label, probability?, winner, planted?, defused?,
+exploded?, basis?, assumptions?}], defaultWinProbability?,
+defaultObjectiveProbability?, includeNextBuy?, intervalLowQuantile?,
+intervalHighQuantile?}`. When the current round outcome is observed (public
+`win_team`/round over or ingested outcome), a single `observed_outcome` branch
+is produced; otherwise explicit scenarios or transparent default win/loss ×
+objective/elimination/no-plant branches are used. Horizon > 1 is validated and
+reserved (currently INVALID_REQUEST; next-round horizon 1 implemented).
+
+Result: `{sessionId, fromRound, forecasts: [EconomyForecast...], evidence,
+assumptions, unknowns, versions}`. Each `EconomyForecast` has `subject`,
+`resolved`, `fromRound`, `targetRound`, `horizon`, `branches` (each with
+`scenario`, `metrics` including `nextRoundPreBuyMoney`/`nextPreBuyMoney`/
+`nextRoundPostBuyMoney`/`nextRoundSpent`/`nextRoundEquipValue`/`roundEndCash`,
+`tags`, optional `players`, provenance/basis/assumptions/unknowns), optional
+`expected` (only when every branch has a probability; mixture point with
+branch-envelope interval), `evidence`, `versions`, `method`,
+`adaptiveContext`, `assumptions` and `unknowns`.
+
+### `economy.observe` (additive slice 5)
+
+Params `{ "sessionId"?, "batches"?: [EconomyObservationBatch...],
+"visionBatches"?: [{round, moment?, batch: ObservationBatch}] }` (active
+session only; at most 64 batches; at least one batch/visionBatch required).
+
+`EconomyObservationBatch`:
+```json
+{
+  "batchId": "unique-batch-id",
+  "round": 5,
+  "moment": "freeze_end",
+  "observedAtMs": 1766657700000,
+  "source": "gsi|manual|vision|inferred|rules|unknown",
+  "channel": "gsi_scoreboard",
+  "confidence": 0.95,
+  "observations": [
+    {"type": "public", "mapName": "de_dust2", "localSide": "CT", "scoreCt": 3, "scoreT": 1, "...": "..."},
+    {"type": "roster", "playerId": "...", "name": "...", "side": "CT", "confidence": 0.9},
+    {"type": "playerState", "moment": "freeze_end", "playerId": "...", "side": "CT",
+     "money": 3500, "equipmentValue": 5000, "preBuyMoney": 4000, "spent": 500,
+     "weapons": [], "source": "gsi", "confidence": 1.0},
+    {"type": "scoreboardRow", "moment": "freeze_end", "playerId": "...",
+     "side": "T", "kills": 2, "deaths": 1, "money": 2400,
+     "equipmentValue": 3200, "source": "vision", "confidence": 0.9},
+    {"type": "kill", "attackerName": "a", "victimName": "b", "weapon": "ak47",
+     "headshot": false, "teamkill": false, "suicide": false, "source": "vision", "confidence": 0.9},
+    {"type": "bomb", "kind": "planted|defused|exploded|dropped|pickedUp",
+     "playerId": "...", "site": "A", "source": "vision", "confidence": 0.8},
+    {"type": "roundOutcome", "winner": "CT", "planted": true, "defused": true,
+     "exploded": false, "planterId": "...", "defuserId": "...", "source": "gsi", "confidence": 1.0},
+    {"type": "nameMention", "text": "...", "source": "vision", "confidence": 0.7}
+  ]
+}
+```
+The `type` discriminator avoids collision with `bomb.kind`. Observations are
+validated/bounded/deduped; identities are resolved conservatively; conflicts
+surface in ledger/rejection summaries. `visionBatches` are converted with the
+same normalized adapter as `ingest_vision_batch` (killfeed/scoreboard/bomb/name
+mention). Optional `preBuyMoney`/`spent` fields activate the bounded online
+behavior overlay when present.
+
+Response result: `{sessionId, reports: [IngestReport...], summary:
+ObservationSummary, adaptivePolicy, behaviorOverlay, updatesScored, snapshot}`.
+Persists accepted batches to `observations.ndjson`; trusted GSI/vision
+rows update the online contextual bandit and persist `adaptive_policy.json`;
+emits `economy.observation` then `economy.snapshot`. Duplicate batch ids and
+observations are suppressed; low-confidence/malformed inputs are rejected
+without mutating facts.
+
+### `economy.strategy` (additive slice 5)
+
+Params `{}`. Result: `{defaultEstimator, defaultForecaster, estimators:
+[StrategyDescriptor...], forecasters: [...], adaptivePolicy: AdaptivePolicySummary,
+behaviorOverlay: OnlineBehaviorOverlaySummary|null, observationSummary:
+ObservationSummary|null, selectedArms}`.
 
 ### `session.list`
 
@@ -950,6 +1051,27 @@ Slice 4 additive field (tolerant readers may omit):
     calibration, evaluation metrics and blockers; fixture
     `fixtures/protocol/slice4.jsonl` shows the additive shape.
 
+Slice 5 additive snapshot fields (tolerant readers may omit; omitted when empty/unavailable):
+
+- `economyEstimates`: `[EconomyEstimate]` generic foundation estimates for
+  own and enemy teams (subject `ownTeam`/`enemyTeam`, concrete `resolved`
+  side, metrics/tags/player breakdown, basis/provenance/evidence/unknowns,
+  versions/method). Selected by the adaptive policy from the strategy registry
+  (or override/calibration).
+- `economyForecasts`: `[EconomyForecast]` causal scenario/expected forecasts
+  for own/enemy teams (see `economy.forecast` shape).
+- `economyObservations`: `ObservationSummary` (rounds/batches/conflicts/
+  rejections/evidence/revision) when observation batches were ingested.
+- `economyAdaptive`: `AdaptivePolicySummary` (version/arms/updates/contexts/
+  global stats).
+- `behaviorOverlay`: `OnlineBehaviorOverlaySummary` when trusted observed
+  purchases/equipment activated the bounded online overlay.
+
+These fields are additive; legacy `enemyEconomy`, `enemyTeam`,
+`enemyEstimates` remain unchanged. `session.replay` recomputes them from the
+persisted raw payloads + `overrides.json` + `observations.ndjson` +
+`adaptive_policy.json`.
+
 Notes:
 
 - `overrides.conflicts` entries: `{"path": "localPlayer.money", "gsi": 3500, "manual": 4000, "message": "GSI direct fact takes precedence; manual value is ignored for this field"}`.
@@ -1205,7 +1327,8 @@ Schema (all fields optional/defaulted except version guard semantics):
     "killAwardOverrides": {"ak47": 300}
   },
   "notes": ["local calibration note"],
-  "enemyBehavior": { "...": "optional EnemyBehaviorCalibration overlay (see fixtures/enemy-economy/behavior-2025.12.json); validated, defaults to embedded calibration" }
+  "enemyBehavior": { "...": "optional EnemyBehaviorCalibration overlay (see fixtures/enemy-economy/behavior-2025.12.json); validated, defaults to embedded calibration" },
+  "adaptivePolicy": { "...": "optional AdaptivePolicy overlay (see fixtures/economy-foundation/adaptive-2025.12.json); validated, defaults to embedded adaptive fixture" }
 }
 ```
 
@@ -1379,3 +1502,18 @@ session artifacts.
   in `main.rs --selftest`/protocol tests. Documented in
   `docs/enemy-economy-estimation.md`; DemoLab mirror/fake-engine follow-up
   needed for the additive field/feature.
+
+- 2026-12-26: slice 5 additive generic economy foundation/forecast/adaptive
+  contract: snapshot fields `economyEstimates`, `economyForecasts`,
+  `economyObservations`, `economyAdaptive`, `behaviorOverlay`; methods
+  `economy.estimate`, `economy.forecast`, `economy.observe`,
+  `economy.strategy`; events `economy.observation` (in addition to existing
+  `economy.snapshot`); `hello.features` adds `economy-foundation`,
+  `economy-forecast`, `economy-observations`, `economy-adaptive`; optional
+  `adaptivePolicy` overlay in `<dataDir>/calibration.json`; per-session
+  `observations.ndjson` + `adaptive_policy.json` replay persistence.
+  `EconomyObservation` uses a `type` discriminator (not `kind`) to avoid
+  collision with bomb `kind`. Existing slice-1..4 methods/fields/events and
+  `enemyEconomy` preserved; fixture `fixtures/protocol/slice5.jsonl` added
+  and validated in `--selftest`/tests. DemoLab mirror/fake-engine follow-up
+  pending. Documented in `docs/economy-estimation-foundation.md`.

@@ -35,7 +35,7 @@ pub const LOSS_LADDER: [i32; 5] = [1_400, 1_900, 2_400, 2_900, 3_400];
 pub const PISTOL_LOSS_OVERRIDE: i32 = 1_900;
 
 /// Side in the match.
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[serde(rename_all = "UPPERCASE")]
 pub enum Side {
     /// Counter-Terrorists.
