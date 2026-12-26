@@ -1107,11 +1107,9 @@ mod tests {
         assert!(!text.contains(&tmp.path().to_string_lossy().to_string()));
     }
 
+    #[cfg(unix)]
     #[test]
     fn probe_command_executes_fake_script_and_parses_tokens() {
-        if cfg!(not(unix)) {
-            return;
-        }
         use std::os::unix::fs::PermissionsExt;
         let tmp = tempfile::tempdir().unwrap();
         let models = tmp.path().join("models");
