@@ -30,7 +30,9 @@ fn exported_demolab_contract_matches_engine_hello() {
     assert_eq!(contract["features"], hello["features"]);
     assert_eq!(contract["modes"], hello["modes"]);
 
-    let methods = contract["methods"].as_array().expect("contract methods array");
+    let methods = contract["methods"]
+        .as_array()
+        .expect("contract methods array");
     for required in [
         "hello",
         "engine.status",
@@ -45,7 +47,9 @@ fn exported_demolab_contract_matches_engine_hello() {
             "contract methods missing {required}"
         );
     }
-    let events = contract["events"].as_array().expect("contract events array");
+    let events = contract["events"]
+        .as_array()
+        .expect("contract events array");
     assert!(events.iter().any(|event| event == "economy.snapshot"));
     assert!(events.iter().any(|event| event == "capture.status"));
 }
