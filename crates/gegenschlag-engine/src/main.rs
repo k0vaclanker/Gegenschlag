@@ -2,6 +2,8 @@
 
 mod capture_runtime;
 mod cli;
+#[cfg(test)]
+mod contract_tests;
 mod derive;
 mod economy_runtime;
 mod enemy_runtime;

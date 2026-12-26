@@ -1,0 +1,200 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gegenschlag-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_TOOLCHAIN: 1.100.1
+
+jobs:
+  build:
+    name: Build release (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux-x64
+            binary: gegenschlag-engine
+            archive: gegenschlag-engine-linux-x64.tar.gz
+            artifact: gegenschlag-engine-linux-x64
+          - os: windows-latest
+            platform: win32-x64
+            binary: gegenschlag-engine.exe
+            archive: gegenschlag-engine-windows-x64.zip
+            artifact: gegenschlag-engine-windows-x64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.12.0'
+      - name: Validate version, tag and contract
+        shell: bash
+        run: |
+          node -e "
+            const fs = require('fs');
+            const contract = JSON.parse(fs.readFileSync('contracts/demolab-contract.json', 'utf8'));
+            const cargo = fs.readFileSync('Cargo.toml', 'utf8');
+            const match = /\[workspace\.package\][\s\S]*?^version\s*=\s*\"([^\"]+)\"/m.exec(cargo);
+            const version = match ? match[1] : null;
+            if (!version || version !== contract.version) {
+              console.error('workspace version ' + version + ' does not match contract version ' + contract.version);
+              process.exit(1);
+            }
+            const refType = process.env.GITHUB_REF_TYPE;
+            const refName = process.env.GITHUB_REF_NAME;
+            if (refType === 'tag' && refName !== 'v' + contract.version) {
+              console.error('Tag ' + refName + ' does not match v' + contract.version);
+              process.exit(1);
+            }
+            if (process.env.GITHUB_REPOSITORY !== 'k0vaclanker/Gegenschlag') {
+              console.log('Not k0vaclanker/Gegenschlag (' + process.env.GITHUB_REPOSITORY + '); this run only builds.');
+            }
+            console.log('Building Gegenschlag ' + contract.version + ' for ${{ matrix.platform }}');
+          "
+      - name: Contract snapshot check (Ubuntu)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: python3 scripts/check_contracts.py
+      - name: Install pinned Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update
+          rustup default "$RUST_TOOLCHAIN"
+          rustc --version
+          cargo --version
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
+        with:
+          workspaces: '. -> target'
+          cache-on-failure: true
+      - name: Build release engine
+        shell: bash
+        run: cargo build --locked --release --bin gegenschlag-engine
+      - name: Stage release bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="dist/${{ matrix.artifact }}"
+          rm -rf dist
+          mkdir -p "$stage/contracts"
+          cp "target/release/${{ matrix.binary }}" "$stage/"
+          cp LICENSE NOTICE THIRD-PARTY-NOTICES.md "$stage/"
+          cp contracts/demolab-contract.json "$stage/contracts/"
+          node scripts/build-release-manifest.cjs --dir "$stage" --commit "$GITHUB_SHA" --platform "${{ matrix.platform }}"
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            powershell -NoProfile -Command "Compress-Archive -Path '$stage/*' -DestinationPath 'dist/${{ matrix.archive }}' -Force"
+          else
+            tar -czf "dist/${{ matrix.archive }}" -C "$stage" .
+          fi
+          test -s "dist/${{ matrix.archive }}"
+          ls -l dist
+      - name: Upload release archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/${{ matrix.archive }}
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Attest and publish Gegenschlag release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.12.0'
+      - name: Download built release archives
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" -n gegenschlag-engine-linux-x64 -D dist
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" -n gegenschlag-engine-windows-x64 -D dist
+          ls -l dist
+      - name: Build release pin and SHA256SUMS
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/build-release-manifest.cjs --pin --commit "$GITHUB_SHA" --tag "$GITHUB_REF_NAME" --pin-out dist/gegenschlag-release-pin.json --asset win32-x64=dist/gegenschlag-engine-windows-x64.zip --asset linux-x64=dist/gegenschlag-engine-linux-x64.tar.gz
+          sha256sum dist/gegenschlag-engine-linux-x64.tar.gz dist/gegenschlag-engine-windows-x64.zip > dist/SHA256SUMS
+          cat dist/SHA256SUMS
+      - name: Attest Linux archive
+        id: attest_linux
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/gegenschlag-engine-linux-x64.tar.gz
+      - name: Stage Linux attestation bundle
+        shell: bash
+        run: cp "${{ steps.attest_linux.outputs.bundle-path }}" dist/gegenschlag-engine-linux-x64.intoto.jsonl
+      - name: Attest Windows archive
+        id: attest_windows
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/gegenschlag-engine-windows-x64.zip
+      - name: Stage Windows attestation bundle
+        shell: bash
+        run: cp "${{ steps.attest_windows.outputs.bundle-path }}" dist/gegenschlag-engine-windows-x64.intoto.jsonl
+      - name: Verify attestations
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh attestation verify dist/gegenschlag-engine-linux-x64.tar.gz --repo "${{ github.repository }}"
+          gh attestation verify dist/gegenschlag-engine-windows-x64.zip --repo "${{ github.repository }}"
+      - name: Upload dry-run artifact
+        if: github.event_name == 'workflow_dispatch' || github.repository != 'k0vaclanker/Gegenschlag'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gegenschlag-release-dry-run
+          path: |
+            dist/gegenschlag-engine-linux-x64.tar.gz
+            dist/gegenschlag-engine-windows-x64.zip
+            dist/gegenschlag-release-pin.json
+            dist/SHA256SUMS
+            dist/gegenschlag-engine-linux-x64.intoto.jsonl
+            dist/gegenschlag-engine-windows-x64.intoto.jsonl
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish GitHub Release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.repository == 'k0vaclanker/Gegenschlag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          gh release create "$tag" \
+            dist/gegenschlag-engine-linux-x64.tar.gz \
+            dist/gegenschlag-engine-windows-x64.zip \
+            dist/gegenschlag-release-pin.json \
+            dist/SHA256SUMS \
+            dist/gegenschlag-engine-linux-x64.intoto.jsonl \
+            dist/gegenschlag-engine-windows-x64.intoto.jsonl \
+            --repo "${{ github.repository }}" \
+            --verify-tag \
+            --title "Gegenschlag ${tag#v}" \
+            --generate-notes

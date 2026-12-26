@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "contract": "demolab-gegenschlag-engine",
+  "engine": "gegenschlag-engine",
+  "version": "0.1.0",
+  "protocol": 0,
+  "rulesetVersion": "cs2-2025.12",
+  "license": "MIT",
+  "repository": "https://github.com/k0vaclanker/Gegenschlag",
+  "modes": [
+    "live"
+  ],
+  "features": [
+    "gsi",
+    "sessions",
+    "economy-ledger",
+    "suggestions",
+    "manual-overrides",
+    "vision-stub",
+    "rules-parity",
+    "replay-frames",
+    "enemy-priors",
+    "calibration",
+    "enemy-economy",
+    "obs-capture"
+  ],
+  "methods": [
+    "hello",
+    "engine.status",
+    "gsi.status",
+    "gsi.configure",
+    "gsi.uninstall",
+    "economy.getState",
+    "manual.get",
+    "manual.set",
+    "manual.clear",
+    "session.list",
+    "session.replay",
+    "rules.get",
+    "vision.status",
+    "capture.status",
+    "capture.preflight",
+    "capture.configure",
+    "capture.start",
+    "capture.stop",
+    "capture.screenshot",
+    "capture.frames",
+    "capture.frame.get",
+    "shutdown"
+  ],
+  "events": [
+    "capture.frame",
+    "capture.status",
+    "economy.snapshot",
+    "gsi.status",
+    "warning"
+  ],
+  "protocolFixtures": [
+    "slice1.jsonl",
+    "slice2.jsonl",
+    "slice3.jsonl",
+    "slice4.jsonl"
+  ],
+  "docs": [
+    "docs/protocol.md",
+    "docs/rules.md",
+    "docs/obs-capture.md",
+    "docs/ocr-inference-validation.md"
+  ],
+  "obs": {
+    "expectedVersion": "33.0.3",
+    "expectedWebSocketVersion": "5.7.6"
+  },
+  "ocr": {
+    "modelPinsFile": "scripts/ocr/MODEL_PINS.json",
+    "validatedAt": "2026-12-25",
+    "ocrRsCommit": "664a945953e46186b37203fa4902a20d60a32809",
+    "mnn": {
+      "version": "3.6.1",
+      "releaseTag": "mnn-3.6.1-d407447e-r1",
+      "archive": "mnn-3.6.1-d407447e-r1-linux-x86_64.tar.gz",
+      "size": 4552825,
+      "sha256": "f1cf3e509deb82769db038f55af7eb63aeab1c5ffd8d4ba80efbf9af38b17474"
+    },
+    "models": {
+      "small": {
+        "det": {
+          "path": "models/PP-OCRv6_small_det.mnn",
+          "size": 4965224,
+          "sha256": "2c6277abbbddb4c77a790f4650cdd7f8ab33512db38fac372ed5471538070619"
+        },
+        "rec": {
+          "path": "models/PP-OCRv6_small_rec.mnn",
+          "size": 10646760,
+          "sha256": "ed59cc294fe2d564bd64f929b5356b70abd0977f99e7e60e3b08cfeef4ef72be"
+        },
+        "charset": {
+          "path": "models/ppocr_keys_v6_small.txt",
+          "size": 74947,
+          "sha256": "b5f2bfe2bdd9448429e3e82b51c789775d9b42f2403d082b00662eb77e401c5d"
+        }
+      },
+      "medium": {
+        "det": {
+          "path": "models/PP-OCRv6_medium_det.mnn",
+          "size": 31078716,
+          "sha256": "a174009ef81dd84f29034047cd56e50b73ef624a3a409226418be63ffc46ca60"
+        },
+        "rec": {
+          "path": "models/PP-OCRv6_medium_rec.mnn",
+          "size": 38382108,
+          "sha256": "11bbedb5af3a33cb7fee505de19223243d85b82c7b507af51e345ea1b4e68e72"
+        },
+        "charset": {
+          "path": "models/ppocr_keys_v6_medium.txt",
+          "size": 74947,
+          "sha256": "b5f2bfe2bdd9448429e3e82b51c789775d9b42f2403d082b00662eb77e401c5d"
+        }
+      }
+    }
+  },
+  "release": {
+    "assets": {
+      "win32-x64": {
+        "name": "gegenschlag-engine-windows-x64.zip",
+        "archiveRoot": "gegenschlag-engine-windows-x64",
+        "binary": "gegenschlag-engine.exe"
+      },
+      "linux-x64": {
+        "name": "gegenschlag-engine-linux-x64.tar.gz",
+        "archiveRoot": "gegenschlag-engine-linux-x64",
+        "binary": "gegenschlag-engine"
+      }
+    }
+  }
+}

@@ -41,6 +41,12 @@ jobs:
         with:
           cache-on-failure: true
           workspaces: '. -> target'
+      - name: Contract snapshot check (Ubuntu)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          python3 scripts/check_contracts.py
+          python3 scripts/check_contracts.py --self-test
       - name: Format check
         shell: bash
         run: cargo fmt --all -- --check
@@ -55,6 +61,10 @@ jobs:
         run: |
           cargo test --locked -p gegenschlag-capture --lib
           cargo test --locked -p gegenschlag-engine --test integration capture_
+      - name: Engine selftest (Ubuntu)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: cargo run --locked --quiet -p gegenschlag-engine -- --selftest
       - name: Build
         shell: bash
         run: cargo build --locked --release

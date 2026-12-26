@@ -19,6 +19,23 @@ newline-delimited JSON over stdio (`protocol: 0`, unstable).
 > ([`docs/obs-capture.md`](docs/obs-capture.md)). The protocol is intentionally
 > malleable; there is no backwards-compatibility promise yet.
 
+## DemoLab contract and release artifacts
+
+- `contracts/demolab-contract.json` is the machine-readable engine contract exported for DemoLab:
+  engine/version/protocol/ruleset, hello features/modes, protocol methods/events, protocol fixture
+  list, docs, OBS/SDK expected versions, OCR/MNN model pins and release asset naming.
+- `python3 scripts/check_contracts.py` (plus `--self-test`) validates the contract against the
+  engine source constants, dispatch/events, docs, protocol fixtures, OBS/OCR pins, committed
+  fixture hashes and Cargo metadata. It runs in Gegenschlag CI; the Rust unit test
+  `contract_tests::exported_demolab_contract_matches_engine_hello` (`cargo test --locked`) also
+  checks it against `Engine::hello_result()`. DemoLab's cross-repo job checks out this repo at a
+  pinned commit and verifies the same contract and fixture mirror.
+- Tagged `v*` releases build `gegenschlag-engine-windows-x64.zip` and
+  `gegenschlag-engine-linux-x64.tar.gz` (binary, `LICENSE`, `NOTICE`, third-party notices,
+  `contracts/demolab-contract.json`, `manifest.json`) plus `SHA256SUMS`,
+  `gegenschlag-release-pin.json` and GitHub OIDC attestations. `workflow_dispatch` is a build-only
+  dry run; branches/pull requests never publish. DemoLab pins exact tag/commit/asset sizes/SHA-256.
+
 ## Workspace
 
 ```text
