@@ -10,11 +10,13 @@ transparent live economy state with explicit provenance/unknowns, and speaks
 newline-delimited JSON over stdio (`protocol: 0`, unstable).
 
 > Status: slice 4 enemy-economy estimator + slice 5 generic economy
-> estimation/forecasting foundation + iterations 2–3 (multi-round horizons,
-> calibrated future-outcome model, quantile/conformal forecast intervals,
-> causal-prior post-match smoothing and refined evidence-regime interval
-> calibration; see
-> [`docs/economy-estimation-iteration3.md`](docs/economy-estimation-iteration3.md)).
+> estimation/forecasting foundation + iterations 2–4 (multi-round horizons,
+> joint both-team calibrated future-outcome model with planted-on-elimination
+> branches, quantile/conformal forecast intervals, causal-prior team/player
+> post-match smoothing and refined evidence-regime/player interval calibration;
+> see
+> [`docs/economy-estimation-iteration4.md`](docs/economy-estimation-iteration4.md)
+> and [`docs/economy-estimation-iteration3.md`](docs/economy-estimation-iteration3.md)).
 > Earlier slice 3 OBS display-capture baseline remains available
 > ([`docs/obs-capture.md`](docs/obs-capture.md)). The protocol is intentionally
 > malleable; there is no backwards-compatibility promise yet.
@@ -55,6 +57,7 @@ docs/
   economy-estimation-foundation.md # generic both-team estimation/forecasting foundation, observations/vision adapters, adaptive bandit/online overlay, historical analysis and validation
   economy-estimation-iteration2.md # iteration 2: multi-round horizon forecasts, noisy-vision interval fix + conformal calibration, post-match team smoothing
   economy-estimation-iteration3.md # iteration 3: calibrated future-outcome model, quantile/forecast interval calibration, causal-prior smoothing, refined interval regimes
+  economy-estimation-iteration4.md # iteration 4: joint both-team outcome model, planted-on-elimination forecasts, player-aware smoothing, calibration refits
 fixtures/
   gsi/                 # synthetic GSI payloads/sequences (no real players/tokens)
     recorded-ggsc-testtool/ # anonymized representative recorded one-user payloads (provenance/manifest)

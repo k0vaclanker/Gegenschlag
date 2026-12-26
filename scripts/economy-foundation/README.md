@@ -110,3 +110,23 @@ refined evidence regimes (`killfeed_noisy`, `kda_noisy`,
 `scoreboard_money_precise`) and version `interval-conformal-2025.12.2`.
 Full commands/results are in
 [`docs/economy-estimation-iteration3.md`](../../docs/economy-estimation-iteration3.md).
+
+
+## Iteration 4: joint outcome model, player-aware smoothing and smoothing calibration refinement
+
+- `calibrate_future_outcome.mjs` — fits `future-outcome-2025.12.2`
+  (`future-outcome-2025.12.json`): both-team economy features for win
+  probability, round-end objective labels, and winner-side planted-given-
+  non-objective models; report includes LODO ablations for default, side
+  constant, public-only, v1 target-only and joint both-team models plus 4/6-
+  class Brier/log-loss and planted calibration bins.
+- `evaluate_smoothing.mjs` — evaluates team and pooled per-player smoothing
+  bands (MAE/bias/RMSE/coverage/width, exact-cap violations and per-demo
+  spread) from `economy-smoothing-eval` JSONL.
+- `calibrate_smoothing_intervals.mjs` now fits distinct team-only,
+  player-team and per-player target keys (`pre`/`post`/`spent`/`end_cash`,
+  `player_team_*`, `player_*`) for
+  `smoothing-interval-calibration-2025.12.2`.
+
+Full commands and results are in
+[`docs/economy-estimation-iteration4.md`](../../docs/economy-estimation-iteration4.md).

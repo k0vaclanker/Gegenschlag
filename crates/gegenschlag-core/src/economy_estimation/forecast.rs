@@ -638,6 +638,15 @@ impl RuleScenarioForecaster {
         request: &ForecastRequest,
     ) -> Result<EconomyForecast, StrategyError> {
         let target_side = resolved.side();
+        let opponent_side = target_side.opposite();
+        let opponent_resolved = ResolvedSubject::Team {
+            side: opponent_side,
+        };
+        let initial_opponent_estimate = request
+            .estimates
+            .iter()
+            .find(|candidate| candidate.resolved == opponent_resolved)
+            .cloned();
         let from_round = request.from_round;
         let horizon = request.options.horizon;
         let next_round = from_round + 1;
@@ -702,6 +711,7 @@ impl RuleScenarioForecaster {
             &request.options,
             &request.current_observations,
             estimate,
+            initial_opponent_estimate.as_ref(),
             target_side,
             from_round,
         )?;
@@ -716,6 +726,7 @@ impl RuleScenarioForecaster {
         // unobserved round. Step 1 expands from the request's current estimate.
         struct NodeState {
             estimate: EconomyEstimate,
+            opponent_estimate: Option<EconomyEstimate>,
             frame: RoundObservationSnapshot,
             tracker_before: LossBonusTracker,
             round: u32,
@@ -724,6 +735,7 @@ impl RuleScenarioForecaster {
         }
         let mut nodes = vec![NodeState {
             estimate: estimate.clone(),
+            opponent_estimate: initial_opponent_estimate.clone(),
             frame: request.current_observations.clone(),
             tracker_before: tracker.clone(),
             round: from_round,
@@ -757,6 +769,7 @@ impl RuleScenarioForecaster {
                         target_side,
                         &node.frame,
                         &node.estimate,
+                        node.opponent_estimate.as_ref(),
                         node.round,
                     )?
                 };
@@ -804,8 +817,47 @@ impl RuleScenarioForecaster {
                         if let Some(estimate) = next_estimate {
                             let next_frame =
                                 self.advance_frame(&node.frame, winner, node.round + 1);
+                            let next_opponent_estimate = match &node.opponent_estimate {
+                                Some(opponent_estimate) => {
+                                    let use_opponent = self
+                                        .outcome_model
+                                        .as_ref()
+                                        .is_some_and(FutureOutcomeModel::uses_opponent_features);
+                                    if !use_opponent {
+                                        Some(opponent_estimate.clone())
+                                    } else {
+                                        let mut opp_assumptions = Vec::new();
+                                        let mut opp_unknowns = Vec::new();
+                                        let opp_branch = self
+                                            .forecast_branch(
+                                                opponent_side,
+                                                opponent_resolved.clone(),
+                                                opponent_estimate,
+                                                node.round,
+                                                step_target,
+                                                &node.tracker_before,
+                                                &effective,
+                                                &node.frame,
+                                                &request.options,
+                                                &mut opp_assumptions,
+                                                &mut opp_unknowns,
+                                            )
+                                            .ok();
+                                        opp_branch
+                                            .and_then(|branch| {
+                                                self.estimate_from_branch(
+                                                    opponent_estimate,
+                                                    &branch,
+                                                )
+                                            })
+                                            .or_else(|| Some(opponent_estimate.clone()))
+                                    }
+                                }
+                                None => None,
+                            };
                             next_nodes.push(NodeState {
                                 estimate,
+                                opponent_estimate: next_opponent_estimate,
                                 frame: next_frame,
                                 tracker_before: tracker_after,
                                 round: node.round + 1,
@@ -952,6 +1004,7 @@ impl RuleScenarioForecaster {
         options: &ForecastOptions,
         current: &RoundObservationSnapshot,
         estimate: &EconomyEstimate,
+        opponent_estimate: Option<&EconomyEstimate>,
         target_side: Side,
         target_round: u32,
     ) -> Result<(Vec<ForecastScenario>, EstimateBasis, bool), StrategyError> {
@@ -1013,8 +1066,14 @@ impl RuleScenarioForecaster {
             return Ok((scenarios, EstimateBasis::Speculative, false));
         }
         if let Some(model) = &self.outcome_model {
-            let scenarios =
-                self.calibrated_scenarios(model, target_side, current, estimate, target_round);
+            let scenarios = self.calibrated_scenarios(
+                model,
+                target_side,
+                current,
+                estimate,
+                opponent_estimate,
+                target_round,
+            );
             return Ok((scenarios, EstimateBasis::CalibratedPrior, true));
         }
         let scenarios = Self::default_scenarios(
@@ -1032,6 +1091,7 @@ impl RuleScenarioForecaster {
             || self.outcome_model.is_none()
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn future_scenarios_for_node(
         &self,
         options: &ForecastOptions,
@@ -1039,6 +1099,7 @@ impl RuleScenarioForecaster {
         target_side: Side,
         frame: &RoundObservationSnapshot,
         estimate: &EconomyEstimate,
+        opponent_estimate: Option<&EconomyEstimate>,
         target_round: u32,
     ) -> Result<(Vec<ForecastScenario>, EstimateBasis, bool), StrategyError> {
         let index = step.saturating_sub(2) as usize;
@@ -1067,8 +1128,14 @@ impl RuleScenarioForecaster {
             return Ok((scenarios, EstimateBasis::Speculative, false));
         }
         if let Some(model) = &self.outcome_model {
-            let scenarios =
-                self.calibrated_scenarios(model, target_side, frame, estimate, target_round);
+            let scenarios = self.calibrated_scenarios(
+                model,
+                target_side,
+                frame,
+                estimate,
+                opponent_estimate,
+                target_round,
+            );
             return Ok((scenarios, EstimateBasis::CalibratedPrior, true));
         }
         let scenarios = Self::default_scenarios(
@@ -1084,6 +1151,7 @@ impl RuleScenarioForecaster {
         target_side: Side,
         frame: &RoundObservationSnapshot,
         estimate: &EconomyEstimate,
+        opponent_estimate: Option<&EconomyEstimate>,
         target_round: u32,
     ) -> FutureOutcomeContext {
         let public = frame.public.as_ref();
@@ -1124,6 +1192,14 @@ impl RuleScenarioForecaster {
             .get(METRIC_EQUIP_VALUE)
             .and_then(|metric| metric.point)
             .filter(|value| value.is_finite());
+        let opponent_pre_buy_money = opponent_estimate
+            .and_then(|opponent| opponent.metrics.get(METRIC_PRE_BUY_MONEY))
+            .and_then(|metric| metric.point)
+            .filter(|value| value.is_finite());
+        let opponent_equip_value = opponent_estimate
+            .and_then(|opponent| opponent.metrics.get(METRIC_EQUIP_VALUE))
+            .and_then(|metric| metric.point)
+            .filter(|value| value.is_finite());
         FutureOutcomeContext {
             side: target_side,
             round: target_round,
@@ -1134,6 +1210,8 @@ impl RuleScenarioForecaster {
             loss_streak,
             pre_buy_money,
             equip_value,
+            opponent_pre_buy_money,
+            opponent_equip_value,
         }
     }
 
@@ -1143,15 +1221,22 @@ impl RuleScenarioForecaster {
         target_side: Side,
         frame: &RoundObservationSnapshot,
         estimate: &EconomyEstimate,
+        opponent_estimate: Option<&EconomyEstimate>,
         target_round: u32,
     ) -> Vec<ForecastScenario> {
-        let context = self.outcome_context(target_side, frame, estimate, target_round);
+        let context = self.outcome_context(
+            target_side,
+            frame,
+            estimate,
+            opponent_estimate,
+            target_round,
+        );
         let probabilities = model.predict(&context);
         let assumption = format!(
-            "probabilities from calibrated future-outcome model {} using causal public context + estimated target pre-buy/equipment (basis calibrated_prior, not observed outcome)",
+            "probabilities from calibrated future-outcome model {} using causal public context + estimated target/opponent pre-buy/equipment and planted/non-objective split (basis calibrated_prior, not observed outcome)",
             model.version
         );
-        Self::scenario_quad_from_probabilities(
+        Self::calibrated_scenarios_from_probabilities(
             target_side,
             &probabilities,
             EstimateBasis::CalibratedPrior,
@@ -1159,37 +1244,120 @@ impl RuleScenarioForecaster {
         )
     }
 
-    fn scenario_quad_from_probabilities(
+    fn calibrated_scenarios_from_probabilities(
         target_side: Side,
         probabilities: &FutureOutcomeProbabilities,
         basis: EstimateBasis,
         assumption: &str,
     ) -> Vec<ForecastScenario> {
-        let scenario_quad = |target_win: f64,
-                             objective_given_target_win: f64,
-                             objective_given_target_loss: f64|
-         -> (f64, f64, f64, f64) {
-            (
-                target_win * objective_given_target_win,
-                target_win * (1.0 - objective_given_target_win),
-                (1.0 - target_win) * objective_given_target_loss,
-                (1.0 - target_win) * (1.0 - objective_given_target_loss),
-            )
+        let opponent_side = target_side.opposite();
+        let objective_flags = |side: Side| -> (Option<bool>, Option<bool>, Option<bool>) {
+            match side {
+                Side::T => (Some(true), Some(false), Some(true)),
+                Side::CT => (Some(true), Some(true), Some(false)),
+            }
         };
-        let (wp_obj, wp_elim, lp_obj, lp_no) = scenario_quad(
+        let elimination_flags = |planted: bool| -> (Option<bool>, Option<bool>, Option<bool>) {
+            (Some(planted), Some(false), Some(false))
+        };
+        let mut scenarios = Vec::new();
+        let win_objective = probabilities.target_win * probabilities.objective_given_target_win;
+        let loss_objective =
+            (1.0 - probabilities.target_win) * probabilities.objective_given_target_loss;
+        if win_objective > 1e-9 {
+            let (planted, defused, exploded) = objective_flags(target_side);
+            scenarios.push(ForecastScenario {
+                label: "target_win_objective".to_string(),
+                probability: Some(win_objective),
+                winner: Some(target_side),
+                planted,
+                defused,
+                exploded,
+                basis,
+                assumptions: vec![assumption.to_string()],
+            });
+        }
+        let push_elimination = |scenarios: &mut Vec<ForecastScenario>,
+                                winner_side: Side,
+                                win_probability: f64,
+                                objective_probability: f64,
+                                planted_probability: f64,
+                                label_prefix: &str| {
+            let elimination_probability = win_probability * (1.0 - objective_probability);
+            if elimination_probability <= 1e-9 {
+                return;
+            }
+            // Fold negligible planted/not-planted tails into the dominant
+            // branch so scenario probabilities stay normalized and branch
+            // counts stay bounded (only T-side elimination typically splits).
+            let planted_probability = planted_probability.clamp(0.0, 1.0);
+            let (planted_mass, no_plant_mass) = if planted_probability <= 0.02 {
+                (0.0, elimination_probability)
+            } else if planted_probability >= 0.98 {
+                (elimination_probability, 0.0)
+            } else {
+                (
+                    elimination_probability * planted_probability,
+                    elimination_probability * (1.0 - planted_probability),
+                )
+            };
+            if planted_mass > 1e-9 {
+                let (planted, defused, exploded) = elimination_flags(true);
+                scenarios.push(ForecastScenario {
+                    label: format!("{label_prefix}_planted"),
+                    probability: Some(planted_mass),
+                    winner: Some(winner_side),
+                    planted,
+                    defused,
+                    exploded,
+                    basis,
+                    assumptions: vec![assumption.to_string()],
+                });
+            }
+            if no_plant_mass > 1e-9 {
+                let (planted, defused, exploded) = elimination_flags(false);
+                scenarios.push(ForecastScenario {
+                    label: format!("{label_prefix}_no_plant"),
+                    probability: Some(no_plant_mass),
+                    winner: Some(winner_side),
+                    planted,
+                    defused,
+                    exploded,
+                    basis,
+                    assumptions: vec![assumption.to_string()],
+                });
+            }
+        };
+        push_elimination(
+            &mut scenarios,
+            target_side,
             probabilities.target_win,
             probabilities.objective_given_target_win,
-            probabilities.objective_given_target_loss,
+            probabilities.planted_given_target_win_no_objective,
+            "target_win_elimination",
         );
-        Self::scenario_quad(
-            target_side,
-            wp_obj,
-            wp_elim,
-            lp_obj,
-            lp_no,
-            basis,
-            assumption,
-        )
+        if loss_objective > 1e-9 {
+            let (planted, defused, exploded) = objective_flags(opponent_side);
+            scenarios.push(ForecastScenario {
+                label: "target_loss_objective".to_string(),
+                probability: Some(loss_objective),
+                winner: Some(opponent_side),
+                planted,
+                defused,
+                exploded,
+                basis,
+                assumptions: vec![assumption.to_string()],
+            });
+        }
+        push_elimination(
+            &mut scenarios,
+            opponent_side,
+            1.0 - probabilities.target_win,
+            probabilities.objective_given_target_loss,
+            probabilities.planted_given_target_loss_no_objective,
+            "target_loss_elimination",
+        );
+        scenarios
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -3910,7 +4078,8 @@ mod tests {
             evidence: EvidenceSummary::default(),
         };
         let forecast = forecaster.forecast(&request).unwrap().forecasts.remove(0);
-        assert_eq!(forecast.branches.len(), 4);
+        // T-side elimination branches split into planted/unplanted (5 total).
+        assert_eq!(forecast.branches.len(), 5);
         assert!(forecast
             .branches
             .iter()
@@ -4006,7 +4175,7 @@ mod tests {
         assert_eq!(forecast.horizon_steps.len(), 2);
         assert_eq!(forecast.horizon_steps[0].target_round, 12);
         assert_eq!(forecast.horizon_steps[1].target_round, 13);
-        assert_eq!(forecast.horizon_steps[1].branches.len(), 4);
+        assert_eq!(forecast.horizon_steps[1].branches.len(), 5);
         for branch in &forecast.horizon_steps[1].branches {
             assert_eq!(branch.target_round, 13);
             assert!(branch.scenario.label.contains('>'));
@@ -4024,9 +4193,9 @@ mod tests {
             .metrics
             .get(METRIC_NEXT_ROUND_PRE_BUY_MONEY)
             .unwrap();
-        assert_eq!(pre.point, Some(4000.0));
-        // Terminal branches mirror the final horizon step.
-        assert_eq!(forecast.branches.len(), 4);
+        assert!((pre.point.unwrap() - 4000.0).abs() < 1e-6);
+        // Terminal branches mirror the final horizon step (5 planted-split branches).
+        assert_eq!(forecast.branches.len(), 5);
         assert_eq!(forecast.branches[0].target_round, 13);
 
         // Overtime half start at round 25 is also exact inside horizon 2
@@ -4137,7 +4306,23 @@ mod tests {
             Some(super::super::outcome_model::FUTURE_OUTCOME_MODEL_VERSION)
         );
         assert_eq!(calibrated.basis, EstimateBasis::CalibratedPrior);
-        assert_eq!(calibrated.horizon_steps[1].branches.len(), 4);
+        // Target is T: elimination wins split into planted/unplanted branches
+        // (5 branches) while CT non-objective eliminations stay unplanted.
+        assert_eq!(calibrated.horizon_steps[1].branches.len(), 5);
+        assert!(calibrated.horizon_steps[1].branches.iter().any(|branch| {
+            branch
+                .scenario
+                .label
+                .ends_with("target_win_elimination_planted")
+                && branch.scenario.planted == Some(true)
+        }));
+        assert!(calibrated.horizon_steps[1].branches.iter().any(|branch| {
+            branch
+                .scenario
+                .label
+                .ends_with("target_win_elimination_no_plant")
+                && branch.scenario.planted == Some(false)
+        }));
         let prob_sum: f64 = calibrated.horizon_steps[1]
             .branches
             .iter()

@@ -131,6 +131,8 @@ function publicBeforeRecord(gt, round, povId) {
         reason: round.reason,
         planted: round.planted,
         plantedTick: round.plantedTick,
+        planter: round.planter,
+        defuser: round.defuser,
         // Objective win state at round end: a bomb detonation/defuse after the
         // round actually ended (e.g. all CT killed before detonation) does not
         // turn an elimination win into the $3,500 objective reward.

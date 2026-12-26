@@ -1283,11 +1283,23 @@ impl Engine {
             };
         let rounds = gegenschlag_core::economy_estimation::smooth_team_rounds(&inputs, &config)
             .map_err(|err| ProtocolError::invalid_request(err.to_string()))?;
+        let method = rounds
+            .first()
+            .map(|round| round.method.clone())
+            .unwrap_or_else(|| gegenschlag_core::economy_estimation::SMOOTHING_METHOD.to_string());
+        let version = rounds
+            .first()
+            .map(|round| round.version.clone())
+            .unwrap_or_else(|| gegenschlag_core::economy_estimation::SMOOTHING_VERSION.to_string());
+        let player_mode = rounds.iter().any(|round| !round.players.is_empty());
+        let exact_player_caps = rounds.iter().any(|round| round.exact_player_caps);
         Ok(json!({
             "postMatch": true,
             "causal": false,
-            "method": gegenschlag_core::economy_estimation::SMOOTHING_METHOD,
-            "version": gegenschlag_core::economy_estimation::SMOOTHING_VERSION,
+            "method": method,
+            "version": version,
+            "playerMode": player_mode,
+            "exactPlayerCaps": exact_player_caps,
             "rounds": rounds,
         }))
     }

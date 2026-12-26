@@ -62,7 +62,16 @@ function loadTruth(dir) {
           round: r.round,
           side,
           win: r.winner === side ? 1 : 0,
-          objective: r.defused || r.exploded ? 1 : 0,
+          // Round-end objective semantics: a late bomb detonation after the
+          // round already ended by elimination is not a bomb-objective round.
+          objective:
+            r.reason === 'bomb_exploded' || r.reason === 'bomb_defused'
+              ? 1
+              : (r.defused && r.defusedTick != null && r.endTick != null && r.defusedTick <= r.endTick) ||
+                  (r.exploded && r.explodedTick != null && r.endTick != null && r.explodedTick <= r.endTick)
+                ? 1
+                : 0,
+          planted: r.planted ? 1 : 0,
           pre: team.totals.preBuyMoney,
           post: team.totals.postBuyMoney,
           spent: team.totals.spent,
@@ -109,9 +118,17 @@ function newOutcome() {
     winLoglossSum: 0,
     objectiveBrierSum: 0,
     objectiveLoglossSum: 0,
+    plantedBrierSum: 0,
+    plantedLoglossSum: 0,
+    plantedCondBrierSum: 0,
+    plantedCondN: 0,
     fourClassBrierSum: 0,
     fourClassLoglossSum: 0,
-    bins: {}
+    sixClassBrierSum: 0,
+    sixClassLoglossSum: 0,
+    bins: {},
+    objectiveBins: {},
+    plantedBins: {}
   };
 }
 function addOutcome(acc, truth, probs) {
@@ -119,19 +136,48 @@ function addOutcome(acc, truth, probs) {
   const pw = probs.targetWin;
   const po = probs.objective;
   if (!Number.isFinite(pw) || !Number.isFinite(po)) return;
-  const q = [
+  const norm4 = (a, b) => {
+    const total = a + b;
+    return total > 0 ? [a / total, b / total] : [0.5, 0.5];
+  };
+  const winElim = norm4(
+    Math.max(0, Number(probs.targetWinEliminationPlanted) || 0),
+    Math.max(0, Number(probs.targetWinEliminationNoPlant) || 0)
+  );
+  const lossElim = norm4(
+    Math.max(0, Number(probs.targetLossEliminationPlanted) || 0),
+    Math.max(0, Number(probs.targetLossEliminationNoPlant) || 0)
+  );
+  const q4raw = [
     probs.targetWinObjective,
     probs.targetWinElimination,
     probs.targetLossObjective,
     probs.targetLossElimination
   ].map(v => Math.max(0, Math.min(1, Number(v) || 0)));
-  const qsum = q.reduce((s, v) => s + v, 0);
-  const probs4 = qsum > 0 ? q.map(v => v / qsum) : [0.25, 0.25, 0.25, 0.25];
+  const qsum = q4raw.reduce((s, v) => s + v, 0);
+  const probs4 = qsum > 0 ? q4raw.map(v => v / qsum) : [0.25, 0.25, 0.25, 0.25];
   const actual4 = [
     truth.win && truth.objective ? 1 : 0,
     truth.win && !truth.objective ? 1 : 0,
     !truth.win && truth.objective ? 1 : 0,
     !truth.win && !truth.objective ? 1 : 0
+  ];
+  const plantedMarginal = Math.max(0, Math.min(1, Number(probs.planted) || 0));
+  const probs6 = [
+    probs4[0],
+    probs4[1] * winElim[0],
+    probs4[1] * winElim[1],
+    probs4[2],
+    probs4[3] * lossElim[0],
+    probs4[3] * lossElim[1]
+  ];
+  const actual6 = [
+    truth.win && truth.objective ? 1 : 0,
+    truth.win && !truth.objective && truth.planted ? 1 : 0,
+    truth.win && !truth.objective && !truth.planted ? 1 : 0,
+    !truth.win && truth.objective ? 1 : 0,
+    !truth.win && !truth.objective && truth.planted ? 1 : 0,
+    !truth.win && !truth.objective && !truth.planted ? 1 : 0
   ];
   acc.n += 1;
   acc.winBrierSum += (pw - truth.win) ** 2;
@@ -144,38 +190,72 @@ function addOutcome(acc, truth, probs) {
     truth.objective * Math.log(Math.max(1e-9, po)) +
     (1 - truth.objective) * Math.log(Math.max(1e-9, 1 - po))
   );
+  acc.plantedBrierSum += (plantedMarginal - truth.planted) ** 2;
+  acc.plantedLoglossSum += -(
+    truth.planted * Math.log(Math.max(1e-9, plantedMarginal)) +
+    (1 - truth.planted) * Math.log(Math.max(1e-9, 1 - plantedMarginal))
+  );
+  if (!truth.objective) {
+    const condPlanted = truth.win ? winElim[0] : lossElim[0];
+    acc.plantedCondBrierSum += (condPlanted - truth.planted) ** 2;
+    acc.plantedCondN += 1;
+  }
   for (let i = 0; i < 4; i++) {
     acc.fourClassBrierSum += (probs4[i] - actual4[i]) ** 2;
     if (actual4[i] === 1) acc.fourClassLoglossSum += -Math.log(Math.max(1e-9, probs4[i]));
+  }
+  for (let i = 0; i < 6; i++) {
+    acc.sixClassBrierSum += (probs6[i] - actual6[i]) ** 2;
+    if (actual6[i] === 1) acc.sixClassLoglossSum += -Math.log(Math.max(1e-9, probs6[i]));
   }
   const bin = Math.min(4, Math.max(0, Math.floor(pw * 5)));
   const b = (acc.bins[bin] ||= { n: 0, actualWins: 0, predictedWinSum: 0 });
   b.n += 1;
   b.actualWins += truth.win;
   b.predictedWinSum += pw;
+  const obin = Math.min(4, Math.max(0, Math.floor(po * 5)));
+  const ob = (acc.objectiveBins[obin] ||= { n: 0, actual: 0, predictedSum: 0 });
+  ob.n += 1;
+  ob.actual += truth.objective;
+  ob.predictedSum += po;
+  const pbin = Math.min(4, Math.max(0, Math.floor(plantedMarginal * 5)));
+  const pb = (acc.plantedBins[pbin] ||= { n: 0, actual: 0, predictedSum: 0 });
+  pb.n += 1;
+  pb.actual += truth.planted;
+  pb.predictedSum += plantedMarginal;
 }
 function summarizeOutcome(a) {
   if (!a.n) return null;
+  const binSummary = (bins, actualKey, predKey) =>
+    Object.fromEntries(
+      Object.entries(bins)
+        .sort(([x], [y]) => Number(x) - Number(y))
+        .map(([k, v]) => [
+          `q${k}`,
+          {
+            n: v.n,
+            actualRate: r4(v[actualKey] / v.n),
+            predictedMean: r4(v[predKey] / v.n)
+          }
+        ])
+    );
   return {
     n: a.n,
     winBrier: r4(a.winBrierSum / a.n),
     winLogLoss: r4(a.winLoglossSum / a.n),
     objectiveBrier: r4(a.objectiveBrierSum / a.n),
     objectiveLogLoss: r4(a.objectiveLoglossSum / a.n),
+    plantedBrier: r4(a.plantedBrierSum / a.n),
+    plantedLogLoss: r4(a.plantedLoglossSum / a.n),
+    plantedGivenNonObjectiveBrier:
+      a.plantedCondN > 0 ? r4(a.plantedCondBrierSum / a.plantedCondN) : null,
     fourClassBrier: r4(a.fourClassBrierSum / a.n),
     fourClassLogLoss: r4(a.fourClassLoglossSum / a.n),
-    winCalibrationBins: Object.fromEntries(
-      Object.entries(a.bins)
-        .sort(([x], [y]) => Number(x) - Number(y))
-        .map(([k, v]) => [
-          `q${k}`,
-          {
-            n: v.n,
-            actualWinRate: r4(v.actualWins / v.n),
-            predictedWinMean: r4(v.predictedWinSum / v.n)
-          }
-        ])
-    )
+    sixClassBrier: r4(a.sixClassBrierSum / a.n),
+    sixClassLogLoss: r4(a.sixClassLoglossSum / a.n),
+    winCalibrationBins: binSummary(a.bins, 'actualWins', 'predictedWinSum'),
+    objectiveCalibrationBins: binSummary(a.objectiveBins, 'actual', 'predictedSum'),
+    plantedCalibrationBins: binSummary(a.plantedBins, 'actual', 'predictedSum')
   };
 }
 

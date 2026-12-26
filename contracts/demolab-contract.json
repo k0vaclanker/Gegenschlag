@@ -76,7 +76,8 @@
     "docs/protocol.md",
     "docs/rules.md",
     "docs/obs-capture.md",
-    "docs/ocr-inference-validation.md"
+    "docs/ocr-inference-validation.md",
+    "docs/economy-estimation-iteration4.md"
   ],
   "obs": {
     "expectedVersion": "33.0.3",

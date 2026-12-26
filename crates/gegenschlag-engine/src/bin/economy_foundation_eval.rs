@@ -657,10 +657,15 @@ fn forecast_outcome_probabilities_json(
     let mut sum = 0.0;
     let mut win = 0.0;
     let mut objective = 0.0;
+    let mut planted = 0.0;
     let mut win_objective = 0.0;
     let mut win_elimination = 0.0;
+    let mut win_elimination_planted = 0.0;
+    let mut win_elimination_no_plant = 0.0;
     let mut loss_objective = 0.0;
     let mut loss_elimination = 0.0;
+    let mut loss_elimination_planted = 0.0;
+    let mut loss_elimination_no_plant = 0.0;
     for branch in &forecast.branches {
         let probability = branch.scenario.probability.unwrap_or(0.0);
         if !probability.is_finite() || probability <= 0.0 {
@@ -669,9 +674,15 @@ fn forecast_outcome_probabilities_json(
         let target_won = branch.scenario.winner == Some(target_side);
         let is_objective =
             branch.scenario.defused.unwrap_or(false) || branch.scenario.exploded.unwrap_or(false);
+        let is_planted = branch.scenario.planted.unwrap_or(false)
+            || branch.scenario.defused.unwrap_or(false)
+            || branch.scenario.exploded.unwrap_or(false);
         sum += probability;
         if is_objective {
             objective += probability;
+        }
+        if is_planted {
+            planted += probability;
         }
         if target_won {
             win += probability;
@@ -679,11 +690,21 @@ fn forecast_outcome_probabilities_json(
                 win_objective += probability;
             } else {
                 win_elimination += probability;
+                if is_planted {
+                    win_elimination_planted += probability;
+                } else {
+                    win_elimination_no_plant += probability;
+                }
             }
         } else if is_objective {
             loss_objective += probability;
         } else {
             loss_elimination += probability;
+            if is_planted {
+                loss_elimination_planted += probability;
+            } else {
+                loss_elimination_no_plant += probability;
+            }
         }
     }
     if sum <= 0.0 || !sum.is_finite() {
@@ -693,10 +714,15 @@ fn forecast_outcome_probabilities_json(
     Some(json!({
         "targetWin": norm(win),
         "objective": norm(objective),
+        "planted": norm(planted),
         "targetWinObjective": norm(win_objective),
         "targetWinElimination": norm(win_elimination),
+        "targetWinEliminationPlanted": norm(win_elimination_planted),
+        "targetWinEliminationNoPlant": norm(win_elimination_no_plant),
         "targetLossObjective": norm(loss_objective),
         "targetLossElimination": norm(loss_elimination),
+        "targetLossEliminationPlanted": norm(loss_elimination_planted),
+        "targetLossEliminationNoPlant": norm(loss_elimination_no_plant),
         "outcomeRound": forecast.target_round.saturating_sub(1),
         "modelVersion": forecast.outcome_model_version,
     }))

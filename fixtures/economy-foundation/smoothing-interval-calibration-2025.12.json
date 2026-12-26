@@ -1,5 +1,5 @@
 {
-  "version": "smoothing-interval-conformal-2025.12.1",
+  "version": "smoothing-interval-conformal-2025.12.2",
   "nominalCoverage": 0.8,
   "targetCoverage": 0.8,
   "levels": [
@@ -7,34 +7,284 @@
       "name": "evidence_state_prior_target",
       "scales": {
         "observed|ratio|post": {
-          "lower": 1.0996,
-          "upper": 1.0833,
+          "lower": 1.149,
+          "upper": 1,
           "samples": 1312
         },
         "observed|ratio|spent": {
-          "lower": 1.2028,
-          "upper": 1.1443,
+          "lower": 1.2279,
+          "upper": 1.2475,
+          "samples": 1312
+        },
+        "observed|ratio|end_cash": {
+          "lower": 1.4454,
+          "upper": 0.8998,
           "samples": 1312
         },
         "observed|ratio|pre": {
-          "lower": 1.2335,
-          "upper": 1.0833,
+          "lower": 1.2656,
+          "upper": 0.954,
           "samples": 1208
         },
         "observed|state|post": {
-          "lower": 1.1923,
-          "upper": 1.0899,
+          "lower": 1.1451,
+          "upper": 1,
           "samples": 5248
         },
         "observed|state|spent": {
-          "lower": 1.301,
-          "upper": 1.1757,
+          "lower": 1.3758,
+          "upper": 1.2857,
+          "samples": 5248
+        },
+        "observed|state|end_cash": {
+          "lower": 1.4912,
+          "upper": 0.8925,
           "samples": 5248
         },
         "observed|state|pre": {
-          "lower": 1.418,
-          "upper": 1.0904,
+          "lower": 1.4367,
+          "upper": 1.0304,
           "samples": 4832
+        },
+        "observed|ratio|player_team_post": {
+          "lower": 2.2725,
+          "upper": 1.3161,
+          "samples": 2586
+        },
+        "observed|ratio|player_team_spent": {
+          "lower": 2.331,
+          "upper": 2.0242,
+          "samples": 2590
+        },
+        "observed|ratio|player_team_end_cash": {
+          "lower": 2.4684,
+          "upper": 1.1648,
+          "samples": 2586
+        },
+        "observed|ratio|player_post": {
+          "lower": 1.6617,
+          "upper": 1.2625,
+          "samples": 12526
+        },
+        "observed|ratio|player_spent": {
+          "lower": 1.504,
+          "upper": 1.5388,
+          "samples": 12770
+        },
+        "observed|ratio|player_end_cash": {
+          "lower": 1.7282,
+          "upper": 1.1877,
+          "samples": 12526
+        },
+        "observed|ratio|player_team_pre": {
+          "lower": 2.5326,
+          "upper": 1.5594,
+          "samples": 2378
+        },
+        "observed|ratio|player_pre": {
+          "lower": 1.5814,
+          "upper": 1.3358,
+          "samples": 11517
+        },
+        "observed|state|player_team_post": {
+          "lower": 1.3513,
+          "upper": 1.3053,
+          "samples": 5171
+        },
+        "observed|state|player_team_spent": {
+          "lower": 1.6807,
+          "upper": 1.4713,
+          "samples": 5167
+        },
+        "observed|state|player_team_end_cash": {
+          "lower": 1.6453,
+          "upper": 1.1353,
+          "samples": 5171
+        },
+        "observed|state|player_post": {
+          "lower": 1.3401,
+          "upper": 1.64,
+          "samples": 25393
+        },
+        "observed|state|player_spent": {
+          "lower": 1.6667,
+          "upper": 1.6111,
+          "samples": 25823
+        },
+        "observed|state|player_end_cash": {
+          "lower": 1.372,
+          "upper": 1.5889,
+          "samples": 25393
+        },
+        "observed|state|player_team_pre": {
+          "lower": 1.6587,
+          "upper": 1.3097,
+          "samples": 4752
+        },
+        "observed|state|player_pre": {
+          "lower": 1.3696,
+          "upper": 1.606,
+          "samples": 23388
+        },
+        "prior_only|ratio|player_team_post": {
+          "lower": 1.2793,
+          "upper": 1.057,
+          "samples": 1000
+        },
+        "prior_only|ratio|player_team_spent": {
+          "lower": 1.1154,
+          "upper": 1.2662,
+          "samples": 1000
+        },
+        "prior_only|ratio|player_team_end_cash": {
+          "lower": 1.2793,
+          "upper": 1.0508,
+          "samples": 1000
+        },
+        "prior_only|ratio|player_post": {
+          "lower": 1,
+          "upper": 0.8301,
+          "samples": 5000
+        },
+        "prior_only|ratio|player_spent": {
+          "lower": 0.99,
+          "upper": 1.007,
+          "samples": 5000
+        },
+        "prior_only|ratio|player_end_cash": {
+          "lower": 1,
+          "upper": 0.8301,
+          "samples": 5000
+        },
+        "prior_only|ratio|player_team_pre": {
+          "lower": 1.2454,
+          "upper": 1.0508,
+          "samples": 892
+        },
+        "prior_only|ratio|player_pre": {
+          "lower": 1,
+          "upper": 0.8059,
+          "samples": 4460
+        },
+        "prior_only|state|player_team_post": {
+          "lower": 1.3762,
+          "upper": 1.6203,
+          "samples": 4000
+        },
+        "prior_only|state|player_team_spent": {
+          "lower": 1.4777,
+          "upper": 1.449,
+          "samples": 4000
+        },
+        "prior_only|state|player_team_end_cash": {
+          "lower": 1.4013,
+          "upper": 1.557,
+          "samples": 4000
+        },
+        "prior_only|state|player_post": {
+          "lower": 1,
+          "upper": 1.2791,
+          "samples": 20000
+        },
+        "prior_only|state|player_spent": {
+          "lower": 1.2597,
+          "upper": 1.157,
+          "samples": 20000
+        },
+        "prior_only|state|player_end_cash": {
+          "lower": 1,
+          "upper": 1.2564,
+          "samples": 20000
+        },
+        "prior_only|state|player_team_pre": {
+          "lower": 1.4021,
+          "upper": 1.5894,
+          "samples": 3568
+        },
+        "prior_only|state|player_pre": {
+          "lower": 1,
+          "upper": 1.2627,
+          "samples": 17840
+        },
+        "interpolated|ratio|player_team_post": {
+          "lower": 2.5808,
+          "upper": 1.7676,
+          "samples": 1337
+        },
+        "interpolated|ratio|player_team_spent": {
+          "lower": 1.8457,
+          "upper": 2.6505,
+          "samples": 1337
+        },
+        "interpolated|ratio|player_team_end_cash": {
+          "lower": 2.5949,
+          "upper": 1.7582,
+          "samples": 1337
+        },
+        "interpolated|ratio|player_post": {
+          "lower": 1.383,
+          "upper": 1.1597,
+          "samples": 6553
+        },
+        "interpolated|ratio|player_spent": {
+          "lower": 1.1596,
+          "upper": 1.4686,
+          "samples": 6553
+        },
+        "interpolated|ratio|player_end_cash": {
+          "lower": 1.3902,
+          "upper": 1.1546,
+          "samples": 6552
+        },
+        "interpolated|ratio|player_team_pre": {
+          "lower": 2.4932,
+          "upper": 1.301,
+          "samples": 1135
+        },
+        "interpolated|ratio|player_pre": {
+          "lower": 1.5525,
+          "upper": 1.03,
+          "samples": 5526
+        },
+        "interpolated|state|player_team_post": {
+          "lower": 1.6116,
+          "upper": 1.5081,
+          "samples": 2660
+        },
+        "interpolated|state|player_team_spent": {
+          "lower": 1.4529,
+          "upper": 1.6444,
+          "samples": 2660
+        },
+        "interpolated|state|player_team_end_cash": {
+          "lower": 1.6125,
+          "upper": 1.4933,
+          "samples": 2660
+        },
+        "interpolated|state|player_post": {
+          "lower": 1.1826,
+          "upper": 1.438,
+          "samples": 13291
+        },
+        "interpolated|state|player_spent": {
+          "lower": 1.3878,
+          "upper": 1.3773,
+          "samples": 13300
+        },
+        "interpolated|state|player_end_cash": {
+          "lower": 1.1857,
+          "upper": 1.4029,
+          "samples": 13291
+        },
+        "interpolated|state|player_team_pre": {
+          "lower": 1.4703,
+          "upper": 1.3609,
+          "samples": 2268
+        },
+        "interpolated|state|player_pre": {
+          "lower": 1.1548,
+          "upper": 1.3964,
+          "samples": 11268
         },
         "prior_only|ratio|post": {
           "lower": 1.2347,
@@ -46,54 +296,74 @@
           "upper": 1.215,
           "samples": 1000
         },
+        "prior_only|ratio|end_cash": {
+          "lower": 1.2354,
+          "upper": 1.0042,
+          "samples": 1000
+        },
         "prior_only|ratio|pre": {
           "lower": 1.2163,
           "upper": 1.0043,
           "samples": 892
         },
         "prior_only|state|post": {
-          "lower": 1.3579,
-          "upper": 1.5698,
+          "lower": 1.3703,
+          "upper": 1.5564,
           "samples": 4000
         },
         "prior_only|state|spent": {
-          "lower": 1.447,
-          "upper": 1.4137,
+          "lower": 1.4876,
+          "upper": 1.4585,
+          "samples": 4000
+        },
+        "prior_only|state|end_cash": {
+          "lower": 1.3803,
+          "upper": 1.4976,
           "samples": 4000
         },
         "prior_only|state|pre": {
-          "lower": 1.3817,
-          "upper": 1.5621,
+          "lower": 1.3827,
+          "upper": 1.5242,
           "samples": 3568
         },
         "interpolated|ratio|post": {
-          "lower": 1.2322,
-          "upper": 0.9931,
+          "lower": 1.2173,
+          "upper": 0.9909,
           "samples": 676
         },
         "interpolated|ratio|spent": {
-          "lower": 0.9893,
-          "upper": 1.2419,
+          "lower": 0.9951,
+          "upper": 1.2415,
+          "samples": 676
+        },
+        "interpolated|ratio|end_cash": {
+          "lower": 1.2234,
+          "upper": 0.9796,
           "samples": 676
         },
         "interpolated|ratio|pre": {
-          "lower": 1.4507,
-          "upper": 0.9309,
+          "lower": 1.3205,
+          "upper": 0.949,
           "samples": 576
         },
         "interpolated|state|post": {
-          "lower": 1.3701,
-          "upper": 1.3174,
+          "lower": 1.3762,
+          "upper": 1.3392,
           "samples": 2704
         },
         "interpolated|state|spent": {
-          "lower": 1.2667,
-          "upper": 1.4037,
+          "lower": 1.3164,
+          "upper": 1.4049,
+          "samples": 2704
+        },
+        "interpolated|state|end_cash": {
+          "lower": 1.3876,
+          "upper": 1.3081,
           "samples": 2704
         },
         "interpolated|state|pre": {
-          "lower": 1.3851,
-          "upper": 1.2373,
+          "lower": 1.3281,
+          "upper": 1.1411,
           "samples": 2304
         }
       }
@@ -102,34 +372,124 @@
       "name": "state_prior_target",
       "scales": {
         "ratio|post": {
-          "lower": 1.2135,
-          "upper": 1.0042,
+          "lower": 1.2156,
+          "upper": 1,
           "samples": 2988
         },
         "ratio|spent": {
-          "lower": 1.1264,
-          "upper": 1.2089,
+          "lower": 1.1259,
+          "upper": 1.2308,
+          "samples": 2988
+        },
+        "ratio|end_cash": {
+          "lower": 1.2618,
+          "upper": 0.9243,
           "samples": 2988
         },
         "ratio|pre": {
-          "lower": 1.2369,
-          "upper": 1,
+          "lower": 1.2396,
+          "upper": 0.949,
           "samples": 2676
         },
         "state|post": {
-          "lower": 1.3049,
-          "upper": 1.2856,
+          "lower": 1.3395,
+          "upper": 1.3165,
           "samples": 11952
         },
         "state|spent": {
-          "lower": 1.342,
-          "upper": 1.3431,
+          "lower": 1.3966,
+          "upper": 1.3964,
+          "samples": 11952
+        },
+        "state|end_cash": {
+          "lower": 1.3987,
+          "upper": 1.2527,
           "samples": 11952
         },
         "state|pre": {
-          "lower": 1.3958,
-          "upper": 1.2638,
+          "lower": 1.3898,
+          "upper": 1.2772,
           "samples": 10704
+        },
+        "ratio|player_team_post": {
+          "lower": 2.2509,
+          "upper": 1.367,
+          "samples": 4923
+        },
+        "ratio|player_team_spent": {
+          "lower": 1.9396,
+          "upper": 2.1751,
+          "samples": 4927
+        },
+        "ratio|player_team_end_cash": {
+          "lower": 2.3576,
+          "upper": 1.2796,
+          "samples": 4923
+        },
+        "ratio|player_post": {
+          "lower": 1.366,
+          "upper": 1.1357,
+          "samples": 24079
+        },
+        "ratio|player_spent": {
+          "lower": 1.2643,
+          "upper": 1.3886,
+          "samples": 24323
+        },
+        "ratio|player_end_cash": {
+          "lower": 1.3965,
+          "upper": 1.0929,
+          "samples": 24078
+        },
+        "ratio|player_team_pre": {
+          "lower": 2.3374,
+          "upper": 1.3194,
+          "samples": 4405
+        },
+        "ratio|player_pre": {
+          "lower": 1.3922,
+          "upper": 1.122,
+          "samples": 21503
+        },
+        "state|player_team_post": {
+          "lower": 1.4198,
+          "upper": 1.4514,
+          "samples": 11831
+        },
+        "state|player_team_spent": {
+          "lower": 1.5475,
+          "upper": 1.5175,
+          "samples": 11827
+        },
+        "state|player_team_end_cash": {
+          "lower": 1.5132,
+          "upper": 1.3764,
+          "samples": 11831
+        },
+        "state|player_post": {
+          "lower": 1.0895,
+          "upper": 1.4501,
+          "samples": 58684
+        },
+        "state|player_spent": {
+          "lower": 1.4241,
+          "upper": 1.3448,
+          "samples": 59123
+        },
+        "state|player_end_cash": {
+          "lower": 1.104,
+          "upper": 1.4063,
+          "samples": 58684
+        },
+        "state|player_team_pre": {
+          "lower": 1.5054,
+          "upper": 1.4212,
+          "samples": 10588
+        },
+        "state|player_pre": {
+          "lower": 1.104,
+          "upper": 1.4231,
+          "samples": 52496
         }
       }
     },
@@ -137,48 +497,183 @@
       "name": "evidence_target",
       "scales": {
         "observed|post": {
-          "lower": 1.1672,
-          "upper": 1.0887,
+          "lower": 1.1458,
+          "upper": 1,
           "samples": 6560
         },
         "observed|spent": {
-          "lower": 1.2786,
-          "upper": 1.1656,
+          "lower": 1.3394,
+          "upper": 1.274,
+          "samples": 6560
+        },
+        "observed|end_cash": {
+          "lower": 1.4647,
+          "upper": 0.8925,
           "samples": 6560
         },
         "observed|pre": {
-          "lower": 1.383,
-          "upper": 1.0887,
+          "lower": 1.4004,
+          "upper": 1,
           "samples": 6040
         },
+        "observed|player_team_post": {
+          "lower": 1.7077,
+          "upper": 1.3085,
+          "samples": 7757
+        },
+        "observed|player_team_spent": {
+          "lower": 1.9396,
+          "upper": 1.6423,
+          "samples": 7757
+        },
+        "observed|player_team_end_cash": {
+          "lower": 2.0633,
+          "upper": 1.142,
+          "samples": 7757
+        },
+        "observed|player_post": {
+          "lower": 1.4563,
+          "upper": 1.5051,
+          "samples": 37919
+        },
+        "observed|player_spent": {
+          "lower": 1.6098,
+          "upper": 1.5911,
+          "samples": 38593
+        },
+        "observed|player_end_cash": {
+          "lower": 1.4954,
+          "upper": 1.4425,
+          "samples": 37919
+        },
+        "observed|player_team_pre": {
+          "lower": 2.1089,
+          "upper": 1.3564,
+          "samples": 7130
+        },
+        "observed|player_pre": {
+          "lower": 1.4444,
+          "upper": 1.5048,
+          "samples": 34905
+        },
+        "prior_only|player_team_post": {
+          "lower": 1.3549,
+          "upper": 1.5074,
+          "samples": 5000
+        },
+        "prior_only|player_team_spent": {
+          "lower": 1.3757,
+          "upper": 1.4173,
+          "samples": 5000
+        },
+        "prior_only|player_team_end_cash": {
+          "lower": 1.3701,
+          "upper": 1.4647,
+          "samples": 5000
+        },
+        "prior_only|player_post": {
+          "lower": 1,
+          "upper": 1.2211,
+          "samples": 25000
+        },
+        "prior_only|player_spent": {
+          "lower": 1.2096,
+          "upper": 1.1234,
+          "samples": 25000
+        },
+        "prior_only|player_end_cash": {
+          "lower": 1,
+          "upper": 1.1924,
+          "samples": 25000
+        },
+        "prior_only|player_team_pre": {
+          "lower": 1.362,
+          "upper": 1.4989,
+          "samples": 4460
+        },
+        "prior_only|player_pre": {
+          "lower": 1,
+          "upper": 1.1963,
+          "samples": 22300
+        },
+        "interpolated|player_team_post": {
+          "lower": 2.0398,
+          "upper": 1.5941,
+          "samples": 3997
+        },
+        "interpolated|player_team_spent": {
+          "lower": 1.5554,
+          "upper": 2.0182,
+          "samples": 3997
+        },
+        "interpolated|player_team_end_cash": {
+          "lower": 2.0599,
+          "upper": 1.5455,
+          "samples": 3997
+        },
+        "interpolated|player_post": {
+          "lower": 1.2797,
+          "upper": 1.3392,
+          "samples": 19844
+        },
+        "interpolated|player_spent": {
+          "lower": 1.3055,
+          "upper": 1.4196,
+          "samples": 19853
+        },
+        "interpolated|player_end_cash": {
+          "lower": 1.2852,
+          "upper": 1.3179,
+          "samples": 19843
+        },
+        "interpolated|player_team_pre": {
+          "lower": 1.8512,
+          "upper": 1.347,
+          "samples": 3403
+        },
+        "interpolated|player_pre": {
+          "lower": 1.3141,
+          "upper": 1.2762,
+          "samples": 16794
+        },
         "prior_only|post": {
-          "lower": 1.3277,
-          "upper": 1.4649,
+          "lower": 1.3571,
+          "upper": 1.4562,
           "samples": 5000
         },
         "prior_only|spent": {
-          "lower": 1.3716,
-          "upper": 1.3784,
+          "lower": 1.3849,
+          "upper": 1.4075,
+          "samples": 5000
+        },
+        "prior_only|end_cash": {
+          "lower": 1.3636,
+          "upper": 1.4194,
           "samples": 5000
         },
         "prior_only|pre": {
-          "lower": 1.3448,
-          "upper": 1.46,
+          "lower": 1.3579,
+          "upper": 1.4369,
           "samples": 4460
         },
         "interpolated|post": {
-          "lower": 1.3488,
-          "upper": 1.2699,
+          "lower": 1.358,
+          "upper": 1.2687,
           "samples": 3380
         },
         "interpolated|spent": {
-          "lower": 1.171,
-          "upper": 1.3968,
+          "lower": 1.2234,
+          "upper": 1.3979,
+          "samples": 3380
+        },
+        "interpolated|end_cash": {
+          "lower": 1.3762,
+          "upper": 1.2141,
           "samples": 3380
         },
         "interpolated|pre": {
-          "lower": 1.3894,
-          "upper": 1.1706,
+          "lower": 1.3271,
+          "upper": 1.0914,
           "samples": 2880
         }
       }
@@ -187,25 +682,70 @@
       "name": "target",
       "scales": {
         "post": {
-          "lower": 1.2817,
-          "upper": 1.213,
+          "lower": 1.3212,
+          "upper": 1.2397,
           "samples": 14940
         },
         "spent": {
-          "lower": 1.2851,
-          "upper": 1.3133,
+          "lower": 1.328,
+          "upper": 1.3629,
+          "samples": 14940
+        },
+        "end_cash": {
+          "lower": 1.3871,
+          "upper": 1.1742,
           "samples": 14940
         },
         "pre": {
-          "lower": 1.3701,
-          "upper": 1.1839,
+          "lower": 1.3762,
+          "upper": 1.2123,
           "samples": 13380
+        },
+        "player_team_post": {
+          "lower": 1.5916,
+          "upper": 1.4352,
+          "samples": 16754
+        },
+        "player_team_spent": {
+          "lower": 1.6474,
+          "upper": 1.6444,
+          "samples": 16754
+        },
+        "player_team_end_cash": {
+          "lower": 1.7082,
+          "upper": 1.3553,
+          "samples": 16754
+        },
+        "player_post": {
+          "lower": 1.1857,
+          "upper": 1.3573,
+          "samples": 82763
+        },
+        "player_spent": {
+          "lower": 1.3808,
+          "upper": 1.3592,
+          "samples": 83446
+        },
+        "player_end_cash": {
+          "lower": 1.2015,
+          "upper": 1.3205,
+          "samples": 82762
+        },
+        "player_team_pre": {
+          "lower": 1.7022,
+          "upper": 1.3992,
+          "samples": 14993
+        },
+        "player_pre": {
+          "lower": 1.2026,
+          "upper": 1.338,
+          "samples": 73999
         }
       }
     }
   ],
   "notes": [
     "Fitted offline from post-match smoothing predictions + demo ground truth; aggregate directional conformal scales in hierarchical lookup (evidence class / causal state prior / target), no identifiers or raw rows.",
-    "Fit scenarios: static prior scenarios plus causal prior variants [ratio_pre, ratio_post] across public/killfeed causal priors and snapshot regimes; groups with fewer than 30 samples are omitted so runtime falls back to the next level; exact zero-width reset bands stay exact and point values never change."
+    "Fit scenarios: static prior scenarios plus causal prior variants [ratio_pre, ratio_post] across public/killfeed causal priors, snapshot regimes and team/player targets; groups with fewer than 30 samples are omitted so runtime falls back to the next level; exact zero-width reset bands stay exact and point values never change."
   ]
 }

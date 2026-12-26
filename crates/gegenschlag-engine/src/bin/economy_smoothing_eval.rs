@@ -8,12 +8,15 @@
 //! marked post_match/non-causal). Real demo-derived outputs stay gitignored.
 
 use gegenschlag_core::economy_estimation::smoothing::{
-    smooth_team_rounds, SmoothingRoundInput, TeamSmoothingConfig,
+    smooth_team_rounds, PlayerSmoothingRoundInput, SmoothingRoundInput, TeamSmoothingConfig,
 };
 use gegenschlag_core::enemy_economy::behavior::{
     hash_seed, mix_seed, round_bucket, EnemyBehaviorCalibration, Rng,
 };
-use gegenschlag_core::rules::{canonical_weapon_key, LossBonusTracker, RuleTable, Side};
+use gegenschlag_core::rules::{
+    canonical_weapon_key, compute_round_income_with, LossBonusTracker, RoundEndReason,
+    RoundIncomeInput, RuleTable, Side,
+};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -29,6 +32,10 @@ struct Pov {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ScoreboardMoneyRow {
+    #[serde(default)]
+    steamid: Option<String>,
+    #[serde(default)]
+    name: Option<String>,
     side: Option<Side>,
     money_post_buy: Option<i32>,
 }
@@ -53,9 +60,23 @@ struct KillRow {
 #[serde(rename_all = "camelCase")]
 struct OutcomeRow {
     winner: Option<Side>,
+    #[serde(default)]
+    reason: Option<String>,
     planted: Option<bool>,
     defused: Option<bool>,
     exploded: Option<bool>,
+    #[serde(default)]
+    planter: Option<String>,
+    #[serde(default)]
+    defuser: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ScoreboardKdaPlayer {
+    steamid: Option<String>,
+    name: Option<String>,
+    side: Option<Side>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -73,6 +94,8 @@ struct ObsRecord {
     pov: Pov,
     round: u32,
     enemy_side: Side,
+    #[serde(default)]
+    scoreboard_kda_freeze: Vec<ScoreboardKdaPlayer>,
     #[serde(default)]
     scoreboard_money_freeze: Vec<ScoreboardMoneyRow>,
     round_events: RoundEvents,
@@ -189,6 +212,310 @@ fn team_income_for_round(
     income
 }
 
+fn normalize_key(value: &str) -> String {
+    value.trim().to_ascii_lowercase()
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct PlayerRosterEntry {
+    player_id: String,
+    name: String,
+}
+
+fn target_player_roster(record: &ObsRecord, target_side: Side) -> Vec<PlayerRosterEntry> {
+    let mut entries: BTreeMap<String, PlayerRosterEntry> = BTreeMap::new();
+    for row in &record.scoreboard_kda_freeze {
+        if row.side.is_some() && row.side != Some(target_side) {
+            continue;
+        }
+        let id = row
+            .steamid
+            .clone()
+            .or_else(|| row.name.clone())
+            .unwrap_or_default();
+        if id.is_empty() {
+            continue;
+        }
+        entries
+            .entry(normalize_key(&id))
+            .or_insert(PlayerRosterEntry {
+                player_id: row.steamid.clone().unwrap_or_default(),
+                name: row.name.clone().unwrap_or_default(),
+            });
+    }
+    for row in &record.scoreboard_money_freeze {
+        if row.side.is_some() && row.side != Some(target_side) {
+            continue;
+        }
+        let id = row
+            .steamid
+            .clone()
+            .or_else(|| row.name.clone())
+            .unwrap_or_default();
+        if id.is_empty() {
+            continue;
+        }
+        entries
+            .entry(normalize_key(&id))
+            .or_insert(PlayerRosterEntry {
+                player_id: row.steamid.clone().unwrap_or_default(),
+                name: row.name.clone().unwrap_or_default(),
+            });
+    }
+    let mut roster: Vec<PlayerRosterEntry> = entries.into_values().collect();
+    roster.truncate(5);
+    while roster.len() < 5 {
+        let idx = roster.len();
+        roster.push(PlayerRosterEntry {
+            player_id: format!("anon-{idx}"),
+            name: format!("Anonymous {idx}"),
+        });
+    }
+    roster
+}
+
+fn player_incomes_for_round(
+    record: &ObsRecord,
+    target_side: Side,
+    roster: &[PlayerRosterEntry],
+    tracker: &mut LossBonusTracker,
+    rules: &RuleTable,
+    behavior: &EnemyBehaviorCalibration,
+    anonymous_attribution: bool,
+) -> (Vec<f64>, f64) {
+    let outcome = &record.round_events.outcome;
+    let Some(winner) = outcome.winner else {
+        return (vec![0.0; roster.len()], 0.0);
+    };
+    let update = tracker.record_round_with(rules, record.round, winner);
+    let planted = outcome.planted.unwrap_or(false);
+    let defused = outcome.defused.unwrap_or(false);
+    let exploded = outcome.exploded.unwrap_or(false);
+    let reason = match outcome.reason.as_deref() {
+        Some("bomb_exploded") => RoundEndReason::BombExploded,
+        Some("bomb_defused") => RoundEndReason::BombDefused,
+        Some("ct_killed") => RoundEndReason::CtKilled,
+        Some("t_killed") => RoundEndReason::TKilled,
+        Some("time_ran_out") => RoundEndReason::TimeRanOut,
+        _ => {
+            if defused {
+                RoundEndReason::BombDefused
+            } else if exploded {
+                RoundEndReason::BombExploded
+            } else {
+                RoundEndReason::Unknown
+            }
+        }
+    };
+    let target_won = winner == target_side;
+
+    let mut side_by_key: BTreeMap<String, Side> = BTreeMap::new();
+    for row in &record.scoreboard_kda_freeze {
+        if let Some(side) = row.side {
+            if let Some(id) = &row.steamid {
+                side_by_key.insert(normalize_key(id), side);
+            }
+            if let Some(name) = &row.name {
+                side_by_key.insert(normalize_key(name), side);
+            }
+        }
+    }
+    for entry in roster {
+        side_by_key.insert(normalize_key(&entry.player_id), target_side);
+        if !entry.name.is_empty() {
+            side_by_key.insert(normalize_key(&entry.name), target_side);
+        }
+    }
+
+    let mut t_deaths: BTreeSet<String> = BTreeSet::new();
+    let mut target_deaths: BTreeSet<String> = BTreeSet::new();
+    let mut awards_by_key: BTreeMap<String, f64> = BTreeMap::new();
+    for (idx, kill) in record.round_events.kills.iter().enumerate() {
+        let victim_key = kill
+            .victim
+            .as_deref()
+            .or(kill.victim_name.as_deref())
+            .map(normalize_key)
+            .unwrap_or_else(|| format!("unknown-victim-{idx}"));
+        let victim_side = kill
+            .victim_team
+            .or_else(|| side_by_key.get(&victim_key).copied());
+        if victim_side == Some(Side::T) {
+            t_deaths.insert(victim_key.clone());
+        }
+        if victim_side == Some(target_side) {
+            target_deaths.insert(victim_key.clone());
+        }
+        if kill.suicide {
+            continue;
+        }
+        let attacker_present = kill.attacker.is_some() || kill.attacker_name.is_some();
+        if !attacker_present {
+            continue;
+        }
+        let attacker_key = kill
+            .attacker
+            .as_deref()
+            .or(kill.attacker_name.as_deref())
+            .map(normalize_key)
+            .unwrap_or_default();
+        let attacker_side = kill
+            .attacker_team
+            .or_else(|| side_by_key.get(&attacker_key).copied());
+        if attacker_side != Some(target_side) {
+            continue;
+        }
+        let is_teamkill = kill.teamkill
+            || (kill.attacker_team.is_some()
+                && kill.victim_team.is_some()
+                && kill.attacker_team == kill.victim_team);
+        let award = if is_teamkill {
+            rules.teamkill_penalty as f64
+        } else if let Some(weapon) = kill.weapon.as_deref() {
+            let value = rules.kill_award(weapon, false);
+            if value == 0
+                && !matches!(
+                    canonical_weapon_key(weapon).as_str(),
+                    "world" | "planted_c4" | "c4" | ""
+                )
+            {
+                behavior.unknown_weapon_award_mean
+            } else {
+                value as f64
+            }
+        } else {
+            behavior.unknown_weapon_award_mean
+        };
+        *awards_by_key.entry(attacker_key).or_insert(0.0) += award;
+    }
+
+    let loss_paid = if target_won {
+        0
+    } else if target_side == Side::CT {
+        update
+            .ct_loss_paid
+            .unwrap_or_else(|| tracker.preview_loss_paid_with(rules, Side::CT, record.round))
+    } else {
+        update
+            .t_loss_paid
+            .unwrap_or_else(|| tracker.preview_loss_paid_with(rules, Side::T, record.round))
+    };
+    let t_deaths_count = t_deaths.len() as u32;
+    let planter_norm = outcome.planter.as_deref().map(normalize_key);
+    let defuser_norm = outcome.defuser.as_deref().map(normalize_key);
+    let mut planter_matched = false;
+    let mut defuser_matched = false;
+    let mut incomes: Vec<f64> = Vec::with_capacity(roster.len());
+    for entry in roster {
+        let id_norm = normalize_key(&entry.player_id);
+        let name_norm = normalize_key(&entry.name);
+        let key_matches = |candidate: &Option<String>| {
+            candidate.as_ref().is_some_and(|candidate| {
+                candidate == &id_norm || (!name_norm.is_empty() && candidate == &name_norm)
+            })
+        };
+        let is_planter = target_side == Side::T && planted && key_matches(&planter_norm);
+        let is_defuser =
+            target_side == Side::CT && target_won && defused && key_matches(&defuser_norm);
+        if is_planter {
+            planter_matched = true;
+        }
+        if is_defuser {
+            defuser_matched = true;
+        }
+        let dead = target_deaths.contains(&id_norm)
+            || (!name_norm.is_empty() && target_deaths.contains(&name_norm));
+        let kill_awards = awards_by_key
+            .get(&id_norm)
+            .or_else(|| {
+                if name_norm.is_empty() {
+                    None
+                } else {
+                    awards_by_key.get(&name_norm)
+                }
+            })
+            .copied()
+            .unwrap_or(0.0)
+            .round() as i32;
+        let input = RoundIncomeInput {
+            side: target_side,
+            alive: !dead,
+            won: target_won,
+            reason,
+            planted,
+            defused,
+            is_defuser,
+            is_planter,
+            t_deaths: t_deaths_count,
+            loss_bonus: loss_paid,
+            kill_awards,
+        };
+        incomes.push(compute_round_income_with(&input, rules).total as f64);
+    }
+    // Missing attribution fallback: share the bonus equally across the team
+    // only when the observed planter/defuser id is absent or unmatched.
+    if target_side == Side::T && planted && !planter_matched {
+        let share = rules.planter_bonus as f64 / roster.len().max(1) as f64;
+        for income in &mut incomes {
+            *income += share;
+        }
+    }
+    if target_side == Side::CT && target_won && defused && !defuser_matched {
+        let share = rules.defuser_bonus as f64 / roster.len().max(1) as f64;
+        for income in &mut incomes {
+            *income += share;
+        }
+    }
+    let total: f64 = incomes.iter().sum();
+    if anonymous_attribution {
+        let each = total / roster.len().max(1) as f64;
+        incomes.fill(each);
+    }
+    (incomes, total)
+}
+
+fn player_snapshot_truths(
+    record: &ObsRecord,
+    target_side: Side,
+    roster: &[PlayerRosterEntry],
+) -> Option<Vec<f64>> {
+    if record.scoreboard_money_freeze.is_empty() {
+        return None;
+    }
+    let mut by_key: BTreeMap<String, f64> = BTreeMap::new();
+    for row in &record.scoreboard_money_freeze {
+        if row.side.is_some() && row.side != Some(target_side) {
+            continue;
+        }
+        let Some(money) = row.money_post_buy else {
+            continue;
+        };
+        if let Some(id) = &row.steamid {
+            by_key.insert(normalize_key(id), money as f64);
+        }
+        if let Some(name) = &row.name {
+            by_key.insert(normalize_key(name), money as f64);
+        }
+    }
+    let mut out = Vec::with_capacity(roster.len());
+    for entry in roster {
+        let id_norm = normalize_key(&entry.player_id);
+        let name_norm = normalize_key(&entry.name);
+        let value = by_key
+            .get(&id_norm)
+            .or_else(|| {
+                if name_norm.is_empty() {
+                    None
+                } else {
+                    by_key.get(&name_norm)
+                }
+            })
+            .copied();
+        out.push(value?);
+    }
+    Some(out)
+}
+
 fn team_snapshot_truth(record: &ObsRecord, target_side: Side) -> Option<f64> {
     let rows: Vec<i32> = record
         .scoreboard_money_freeze
@@ -202,20 +529,30 @@ fn team_snapshot_truth(record: &ObsRecord, target_side: Side) -> Option<f64> {
     Some(rows.iter().sum::<i32>() as f64)
 }
 
-fn noisy_snapshot(truth: f64, sigma: f64, outlier_prob: f64, seed: u64) -> f64 {
+fn noisy_snapshot_custom(
+    truth: f64,
+    sigma: f64,
+    outlier_prob: f64,
+    outlier_amount: f64,
+    seed: u64,
+) -> f64 {
     let mut rng = Rng::new(seed);
     let gross = rng.next_f64() < outlier_prob;
     let noise = rng.normal() * sigma
         + if gross {
             if rng.next_f64() < 0.5 {
-                -1500.0
+                -outlier_amount
             } else {
-                1500.0
+                outlier_amount
             }
         } else {
             0.0
         };
     (truth + noise).max(0.0)
+}
+
+fn noisy_snapshot(truth: f64, sigma: f64, outlier_prob: f64, seed: u64) -> f64 {
+    noisy_snapshot_custom(truth, sigma, outlier_prob, 1500.0, seed)
 }
 
 type CausalKey = (String, u32, String);
@@ -323,6 +660,24 @@ fn apply_prior_variant(
     }
 }
 
+fn apply_player_prior_variant(
+    input: &mut SmoothingRoundInput,
+    prior: &CausalPrior,
+    variant: &str,
+    sigma_scale: f64,
+    pre_sigma_floor: f64,
+) {
+    apply_prior_variant(input, prior, variant, sigma_scale, pre_sigma_floor);
+    if variant.contains("ratio") {
+        let mean = input.spend_ratio_mean;
+        let sigma = input.spend_ratio_sigma;
+        for player in &mut input.players {
+            player.spend_ratio_mean = mean;
+            player.spend_ratio_sigma = sigma;
+        }
+    }
+}
+
 fn main() {
     let raw_args: Vec<String> = std::env::args().skip(1).collect();
     let mut map = BTreeMap::new();
@@ -334,7 +689,7 @@ fn main() {
             std::process::exit(2);
         }
         if arg == "--help" {
-            println!("smoothing-eval [--observables file] [--out-dir dir] [--grid-step 250] [--noise-seed n] [--smoothing-interval-calibration true|false] [--causal-public file] [--causal-killfeed file] [--prior-variants ratio,pre,post,ratio_pre,ratio_post,pre_post,ratio_pre_post] [--causal-sigma-scale 1.0]");
+            println!("smoothing-eval [--observables file] [--out-dir dir] [--grid-step 250] [--noise-seed n] [--smoothing-interval-calibration true|false] [--causal-public file] [--causal-killfeed file] [--prior-variants ratio,pre,post,ratio_pre,ratio_post,pre_post,ratio_pre_post] [--causal-sigma-scale 1.0] [--team-scenarios true|false] [--player-scenarios true|false] [--player-particles 256] [--player-trajectories 256] [--player-observation-modes team,player] [--player-attribution observed|anonymous]");
             return;
         }
         let key = arg.trim_start_matches("--").to_string();
@@ -371,6 +726,49 @@ fn main() {
         .get("causal-sigma-floor")
         .and_then(|v| v.parse().ok())
         .unwrap_or(400.0);
+    let team_scenarios = map
+        .get("team-scenarios")
+        .map(|value| value != "false")
+        .unwrap_or(true);
+    let player_scenarios = map
+        .get("player-scenarios")
+        .map(|value| value != "false")
+        .unwrap_or(true);
+    let player_particles: usize = map
+        .get("player-particles")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(gegenschlag_core::economy_estimation::smoothing::DEFAULT_PLAYER_PARTICLES);
+    let player_trajectories: usize = map
+        .get("player-trajectories")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(gegenschlag_core::economy_estimation::smoothing::DEFAULT_PLAYER_TRAJECTORIES);
+    let player_observation_modes: Vec<String> = map
+        .get("player-observation-modes")
+        .map(|value| {
+            value
+                .split(',')
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .collect()
+        })
+        .unwrap_or_else(|| vec!["team".to_string(), "player".to_string()]);
+    for mode in &player_observation_modes {
+        if mode != "team" && mode != "player" {
+            eprintln!("unknown player observation mode '{mode}' (expected team or player)");
+            std::process::exit(2);
+        }
+    }
+    let player_attribution: String = map
+        .get("player-attribution")
+        .cloned()
+        .unwrap_or_else(|| "observed".to_string());
+    if player_attribution != "observed" && player_attribution != "anonymous" {
+        eprintln!(
+            "unknown player attribution '{player_attribution}' (expected observed or anonymous)"
+        );
+        std::process::exit(2);
+    }
+    let anonymous_player_attribution = player_attribution == "anonymous";
     let variants: Vec<String> = map
         .get("prior-variants")
         .map(|value| {
@@ -453,25 +851,77 @@ fn main() {
         snapshot_mode: &'static str,
         source: Option<(String, usize)>,
         variant: Option<String>,
+        player: bool,
+        observation_mode: &'static str,
     }
     let mut scenario_specs: Vec<ScenarioSpec> = Vec::new();
-    for snapshot_mode in snapshot_modes {
+    if team_scenarios {
+        for snapshot_mode in snapshot_modes {
+            scenario_specs.push(ScenarioSpec {
+                name: snapshot_mode.to_string(),
+                snapshot_mode,
+                source: None,
+                variant: None,
+                player: false,
+                observation_mode: "team",
+            });
+        }
+        for (source_idx, (label, _)) in causal_sources.iter().enumerate() {
+            for variant in &variants {
+                for snapshot_mode in snapshot_modes {
+                    scenario_specs.push(ScenarioSpec {
+                        name: format!("{snapshot_mode}_{label}_{variant}"),
+                        snapshot_mode,
+                        source: Some((label.to_string(), source_idx)),
+                        variant: Some(variant.clone()),
+                        player: false,
+                        observation_mode: "team",
+                    });
+                }
+            }
+        }
+    }
+    if player_scenarios {
         scenario_specs.push(ScenarioSpec {
-            name: snapshot_mode.to_string(),
-            snapshot_mode,
+            name: "player_prior_only".to_string(),
+            snapshot_mode: "prior_only",
             source: None,
             variant: None,
+            player: true,
+            observation_mode: "none",
         });
-    }
-    for (source_idx, (label, _)) in causal_sources.iter().enumerate() {
-        for variant in &variants {
-            for snapshot_mode in snapshot_modes {
+        for obs_mode in &player_observation_modes {
+            for snapshot_mode in ["sparse_noisy", "dense_noisy"] {
                 scenario_specs.push(ScenarioSpec {
-                    name: format!("{snapshot_mode}_{label}_{variant}"),
+                    name: format!("player_{snapshot_mode}_{obs_mode}obs"),
                     snapshot_mode,
+                    source: None,
+                    variant: None,
+                    player: true,
+                    observation_mode: if obs_mode == "team" { "team" } else { "player" },
+                });
+            }
+        }
+        for (source_idx, (label, _)) in causal_sources.iter().enumerate() {
+            for variant in &variants {
+                scenario_specs.push(ScenarioSpec {
+                    name: format!("player_prior_only_{label}_{variant}"),
+                    snapshot_mode: "prior_only",
                     source: Some((label.to_string(), source_idx)),
                     variant: Some(variant.clone()),
+                    player: true,
+                    observation_mode: "none",
                 });
+                for snapshot_mode in ["sparse_noisy", "dense_noisy"] {
+                    scenario_specs.push(ScenarioSpec {
+                        name: format!("player_{snapshot_mode}_teamobs_{label}_{variant}"),
+                        snapshot_mode,
+                        source: Some((label.to_string(), source_idx)),
+                        variant: Some(variant.clone()),
+                        player: true,
+                        observation_mode: "team",
+                    });
+                }
             }
         }
     }
@@ -495,13 +945,19 @@ fn main() {
     let config = TeamSmoothingConfig {
         grid_step,
         use_interval_calibration,
+        player_particles,
+        player_trajectories,
         ..Default::default()
     };
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
     for ((_demo, _pov), records) in &groups {
         let mut tracker = LossBonusTracker::new();
+        let mut player_tracker = LossBonusTracker::new();
         let mut base_inputs: Vec<SmoothingRoundInput> = Vec::new();
+        let mut base_player_inputs: Vec<SmoothingRoundInput> = Vec::new();
         let mut snapshot_truths: Vec<Option<f64>> = Vec::new();
+        let mut player_snapshot_truth_rows: Vec<Option<Vec<f64>>> = Vec::new();
+        let mut roster_ref: Option<Vec<PlayerRosterEntry>> = None;
         for record in records {
             let target_side = record.enemy_side;
             let income =
@@ -519,9 +975,8 @@ fn main() {
                 }
                 None => (0.65, 0.25),
             };
-            let pre_reset = rules
-                .start_money_for_round(record.round)
-                .map(|start| start as f64 * 5.0);
+            let start_money = rules.start_money_for_round(record.round);
+            let pre_reset = start_money.map(|start| start as f64 * 5.0);
             base_inputs.push(SmoothingRoundInput {
                 round: record.round,
                 team_income: income,
@@ -536,11 +991,89 @@ fn main() {
                 pre_buy_prior_sigma: 0.0,
                 post_buy_prior: None,
                 post_buy_prior_sigma: 0.0,
+                players: Vec::new(),
             });
             snapshot_truths.push(team_snapshot_truth(record, target_side));
+
+            let roster = target_player_roster(record, target_side);
+            if let Some(previous) = &roster_ref {
+                if previous.len() != roster.len()
+                    || previous
+                        .iter()
+                        .zip(roster.iter())
+                        .any(|(a, b)| a.player_id != b.player_id)
+                {
+                    eprintln!(
+                        "player roster changed within group {} {} round {}",
+                        record.demo, record.pov.steamid, record.round
+                    );
+                    std::process::exit(1);
+                }
+            } else {
+                roster_ref = Some(roster.clone());
+            }
+            let (player_incomes, player_total_income) = player_incomes_for_round(
+                record,
+                target_side,
+                &roster,
+                &mut player_tracker,
+                &rules,
+                &behavior,
+                anonymous_player_attribution,
+            );
+            let player_truths = player_snapshot_truths(record, target_side, &roster);
+            player_snapshot_truth_rows.push(player_truths);
+            let players: Vec<PlayerSmoothingRoundInput> = roster
+                .iter()
+                .zip(player_incomes)
+                .map(|(entry, player_income)| PlayerSmoothingRoundInput {
+                    player_id: if entry.player_id.is_empty() {
+                        None
+                    } else {
+                        Some(entry.player_id.clone())
+                    },
+                    name: if entry.name.is_empty() {
+                        None
+                    } else {
+                        Some(entry.name.clone())
+                    },
+                    income: player_income,
+                    income_sigma: 0.0,
+                    pre_reset: start_money.map(|start| start as f64),
+                    observed_post_buy: None,
+                    observation_sigma: 0.0,
+                    spend_ratio_mean: ratio_mean,
+                    spend_ratio_sigma: ratio_sigma,
+                    spend_sigma_floor: 100.0,
+                    pre_buy_prior: None,
+                    pre_buy_prior_sigma: 0.0,
+                    post_buy_prior: None,
+                    post_buy_prior_sigma: 0.0,
+                })
+                .collect();
+            base_player_inputs.push(SmoothingRoundInput {
+                round: record.round,
+                team_income: player_total_income,
+                income_sigma: 0.0,
+                pre_reset,
+                observed_post_buy: None,
+                observation_sigma: 0.0,
+                spend_ratio_mean: ratio_mean,
+                spend_ratio_sigma: ratio_sigma,
+                spend_sigma_floor: 250.0,
+                pre_buy_prior: None,
+                pre_buy_prior_sigma: 0.0,
+                post_buy_prior: None,
+                post_buy_prior_sigma: 0.0,
+                players,
+            });
         }
         for spec in &scenario_specs {
-            let mut inputs = base_inputs.clone();
+            let mut inputs = if spec.player {
+                base_player_inputs.clone()
+            } else {
+                base_inputs.clone()
+            };
             if let Some((_, source_idx)) = &spec.source {
                 let priors = &causal_sources[*source_idx].1;
                 let variant = spec.variant.as_deref().unwrap_or("ratio_pre");
@@ -552,11 +1085,27 @@ fn main() {
                         side_key(record.enemy_side).to_string(),
                     );
                     if let Some(prior) = priors.get(&key) {
-                        apply_prior_variant(input, prior, variant, sigma_scale, pre_sigma_floor);
+                        if spec.player {
+                            apply_player_prior_variant(
+                                input,
+                                prior,
+                                variant,
+                                sigma_scale,
+                                pre_sigma_floor,
+                            );
+                        } else {
+                            apply_prior_variant(
+                                input,
+                                prior,
+                                variant,
+                                sigma_scale,
+                                pre_sigma_floor,
+                            );
+                        }
                     }
                 }
             }
-            if spec.snapshot_mode != "prior_only" {
+            if spec.snapshot_mode != "prior_only" && spec.observation_mode != "none" {
                 for (idx, input) in inputs.iter_mut().enumerate() {
                     let round = input.round;
                     let observe = match spec.snapshot_mode {
@@ -564,22 +1113,47 @@ fn main() {
                         "sparse_noisy" => round % 3 == 0,
                         _ => false,
                     };
-                    if observe {
-                        if let Some(truth) = snapshot_truths[idx] {
-                            let seed = mix_seed(
-                                noise_seed,
-                                hash_seed(&format!(
-                                    "{}|{}|{}|{}",
-                                    records[0].demo,
-                                    records[0].pov.steamid,
-                                    round,
-                                    spec.snapshot_mode
-                                )),
-                            );
-                            input.observed_post_buy =
-                                Some(noisy_snapshot(truth, 450.0, 0.04, seed));
-                            input.observation_sigma = 450.0;
+                    if !observe {
+                        continue;
+                    }
+                    if spec.player && spec.observation_mode == "player" {
+                        if let Some(truths) = &player_snapshot_truth_rows[idx] {
+                            for (player_index, player) in input.players.iter_mut().enumerate() {
+                                let truth = truths.get(player_index).copied().unwrap_or(0.0);
+                                let seed = mix_seed(
+                                    noise_seed,
+                                    hash_seed(&format!(
+                                        "playerobs|{}|{}|{}|{}|{}",
+                                        records[0].demo,
+                                        records[0].pov.steamid,
+                                        round,
+                                        spec.snapshot_mode,
+                                        player_index
+                                    )),
+                                );
+                                player.observed_post_buy =
+                                    Some(noisy_snapshot_custom(truth, 250.0, 0.04, 600.0, seed));
+                                player.observation_sigma = 250.0;
+                            }
                         }
+                    } else if let Some(truth) = snapshot_truths[idx] {
+                        let seed = mix_seed(
+                            noise_seed,
+                            hash_seed(&format!(
+                                "{}|{}|{}|{}|{}",
+                                records[0].demo,
+                                records[0].pov.steamid,
+                                round,
+                                spec.snapshot_mode,
+                                if spec.player {
+                                    "player_teamobs"
+                                } else {
+                                    "team"
+                                }
+                            )),
+                        );
+                        input.observed_post_buy = Some(noisy_snapshot(truth, 450.0, 0.04, seed));
+                        input.observation_sigma = 450.0;
                     }
                 }
             }
@@ -599,16 +1173,37 @@ fn main() {
                     .get(idx)
                     .map(|r| r.enemy_side)
                     .unwrap_or(records[0].enemy_side);
+                let mut targets = serde_json::Map::new();
+                targets.insert("team_pre_buy_money".into(), band_json(&row.pre_buy_money));
+                targets.insert("team_post_buy_money".into(), band_json(&row.post_buy_money));
+                targets.insert("team_spent".into(), band_json(&row.spent));
+                targets.insert("team_end_cash".into(), band_json(&row.end_cash));
+                if !row.players.is_empty() {
+                    let mut players = serde_json::Map::new();
+                    for (player_index, player) in row.players.iter().enumerate() {
+                        let key = player
+                            .player_id
+                            .clone()
+                            .or_else(|| player.name.clone())
+                            .unwrap_or_else(|| format!("player-{player_index}"));
+                        players.insert(
+                            key,
+                            json!({
+                                "pre_buy_money": band_json(&player.pre_buy_money),
+                                "post_buy_money": band_json(&player.post_buy_money),
+                                "spent": band_json(&player.spent),
+                                "end_cash": band_json(&player.end_cash),
+                            }),
+                        );
+                    }
+                    targets.insert("players".into(), Value::Object(players));
+                }
                 let line = json!({
                     "demo": records[0].demo,
                     "round": row.round,
                     "side": side_key(target_side),
                     "phase": "post_match",
-                    "targets": {
-                        "team_pre_buy_money": band_json(&row.pre_buy_money),
-                        "team_post_buy_money": band_json(&row.post_buy_money),
-                        "team_spent": band_json(&row.spent),
-                    },
+                    "targets": Value::Object(targets),
                     "evidence": [format!("postmatch_smoothing_{}", spec.name)],
                     "pov": records[0].pov.steamid,
                     "method": row.method,
@@ -617,6 +1212,11 @@ fn main() {
                     "causal": false,
                     "evidenceClass": row.evidence_class,
                     "statePrior": row.state_prior,
+                    "exactPlayerCaps": row.exact_player_caps,
+                    "teamIncome": row.team_income,
+                    "playerMode": spec.player,
+                    "playerAttribution": if spec.player { Some(player_attribution.clone()) } else { None },
+                    "observationMode": spec.observation_mode,
                     "priorSource": spec.source.as_ref().map(|(label, _)| label.clone()).unwrap_or_else(|| "static_bucket".to_string()),
                     "priorVariant": spec.variant.clone(),
                 });

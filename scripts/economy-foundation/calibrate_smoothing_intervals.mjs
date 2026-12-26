@@ -19,15 +19,28 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const VERSION = 'smoothing-interval-conformal-2025.12.1';
+const VERSION = 'smoothing-interval-conformal-2025.12.2';
 const NOMINAL_COVERAGE = 0.8;
 const TARGET_COVERAGE = 0.8;
 const MONEY_MAX = 80000;
 const MIN_SAMPLES = 30;
-const TARGETS = [
+const TEAM_TARGETS = [
   ['pre', 'team_pre_buy_money'],
   ['post', 'team_post_buy_money'],
-  ['spent', 'team_spent']
+  ['spent', 'team_spent'],
+  ['end_cash', 'team_end_cash']
+];
+const PLAYER_TEAM_TARGETS = [
+  ['player_team_pre', 'team_pre_buy_money'],
+  ['player_team_post', 'team_post_buy_money'],
+  ['player_team_spent', 'team_spent'],
+  ['player_team_end_cash', 'team_end_cash']
+];
+const PLAYER_TARGETS = [
+  ['player_pre', 'pre_buy_money', 'pre'],
+  ['player_post', 'post_buy_money', 'post'],
+  ['player_spent', 'spent', 'spent'],
+  ['player_end_cash', 'end_cash', 'end_cash']
 ];
 const LEVELS = [
   'evidence_state_prior_target',
@@ -73,18 +86,43 @@ function loadGroundTruth(dir) {
       for (const side of ['CT', 'T']) {
         const team = r.teams?.[side];
         if (!team) continue;
+        const players = {};
+        let endSum = 0;
+        let known = 0;
+        for (const [id, p] of Object.entries(team.players || {})) {
+          const end = Number(p.predictedNextMoney);
+          if (Number.isFinite(end)) {
+            endSum += end;
+            known += 1;
+          }
+          players[id] = {
+            id,
+            name: p.name,
+            pre: p.preBuyMoney,
+            post: p.postBuyMoney,
+            spent: p.spent,
+            end_cash: Number.isFinite(end) ? end : null
+          };
+        }
         truth.set(`${demo.slug}|${r.round}|${side}`, {
           demo: demo.slug,
           round: r.round,
           side,
           pre: team.totals.preBuyMoney,
           post: team.totals.postBuyMoney,
-          spent: team.totals.spent
+          spent: team.totals.spent,
+          end_cash: known ? endSum : null,
+          players
         });
       }
     }
   }
   return truth;
+}
+
+function lookupPlayer(players, key) {
+  if (players[key]) return players[key];
+  return Object.values(players).find(p => p.id === key || p.name === key) || null;
 }
 
 function collectSamples(gt, predDir) {
@@ -104,13 +142,11 @@ function collectSamples(gt, predDir) {
       const statePrior = !!record.statePrior;
       const priorSource = record.priorSource || 'static_bucket';
       const priorVariant = record.priorVariant || null;
-      for (const [target, key] of TARGETS) {
-        const pred = record.targets?.[key];
-        if (!pred || !Number.isFinite(pred.point)) continue;
-        if (!Number.isFinite(pred.low) || !Number.isFinite(pred.high)) continue;
-        if (pred.low > pred.high) continue;
-        const truth = row[target];
-        if (truth == null) continue;
+      const pushSample = (target, pred, truth) => {
+        if (!pred || !Number.isFinite(pred.point)) return;
+        if (!Number.isFinite(pred.low) || !Number.isFinite(pred.high)) return;
+        if (pred.low > pred.high) return;
+        if (truth == null || !Number.isFinite(Number(truth))) return;
         samples.push({
           scenario,
           evidence,
@@ -122,8 +158,23 @@ function collectSamples(gt, predDir) {
           point: pred.point,
           low: pred.low,
           high: pred.high,
-          truth
+          truth: Number(truth)
         });
+      };
+      const teamTargetSet = record.playerMode ? PLAYER_TEAM_TARGETS : TEAM_TARGETS;
+      for (const [target, key] of teamTargetSet) {
+        const truthKey = target.startsWith('player_team_') ? target.slice('player_team_'.length) : target;
+        pushSample(target, record.targets?.[key], row[truthKey]);
+      }
+      const playerPreds = record.targets?.players;
+      if (playerPreds && typeof playerPreds === 'object') {
+        for (const [playerKey, playerPred] of Object.entries(playerPreds)) {
+          const playerTruth = lookupPlayer(row.players || {}, playerKey);
+          if (!playerTruth) continue;
+          for (const [target, predKey, truthKey] of PLAYER_TARGETS) {
+            pushSample(target, playerPred?.[predKey], playerTruth[truthKey]);
+          }
+        }
       }
     }
   }
@@ -299,7 +350,7 @@ function main() {
     levels: full.levels,
     notes: [
       'Fitted offline from post-match smoothing predictions + demo ground truth; aggregate directional conformal scales in hierarchical lookup (evidence class / causal state prior / target), no identifiers or raw rows.',
-      `Fit scenarios: static prior scenarios plus causal prior variants [${args.fitVariants.join(', ')}] across public/killfeed causal priors and snapshot regimes; groups with fewer than ${MIN_SAMPLES} samples are omitted so runtime falls back to the next level; exact zero-width reset bands stay exact and point values never change.`
+      `Fit scenarios: static prior scenarios plus causal prior variants [${args.fitVariants.join(', ')}] across public/killfeed causal priors, snapshot regimes and team/player targets; groups with fewer than ${MIN_SAMPLES} samples are omitted so runtime falls back to the next level; exact zero-width reset bands stay exact and point values never change.`
     ]
   };
   fs.mkdirSync(path.dirname(path.resolve(args.out)), { recursive: true });

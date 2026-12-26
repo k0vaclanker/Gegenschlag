@@ -59,17 +59,23 @@ pub use observations::{
 pub use outcome_model::{
     FutureOutcomeContext, FutureOutcomeModel, FutureOutcomeProbabilities, LogisticModel,
     OutcomeEconomyBucket, BUILTIN_FUTURE_OUTCOME_MODEL_JSON, FUTURE_OUTCOME_MODEL_VERSION,
-    OBJECTIVE_MODEL_FEATURES, WIN_MODEL_FEATURES,
+    OBJECTIVE_MODEL_FEATURES, PLANTED_MODEL_FEATURES, WIN_MODEL_FEATURES,
 };
 pub use smoothing::{
-    smooth_team_rounds, SmoothedTeamRound, SmoothingBand, SmoothingError, SmoothingRoundInput,
-    TeamSmoothingConfig, SMOOTHING_INTERVAL_NOMINAL_COVERAGE, SMOOTHING_METHOD, SMOOTHING_VERSION,
+    smooth_player_rounds, smooth_team_rounds, PlayerSmoothingRoundInput, SmoothedPlayerRound,
+    SmoothedTeamRound, SmoothingBand, SmoothingError, SmoothingRoundInput, TeamSmoothingConfig,
+    DEFAULT_PLAYER_CASH_CAP, DEFAULT_PLAYER_PARTICLES, DEFAULT_PLAYER_SEED,
+    DEFAULT_PLAYER_TRAJECTORIES, PLAYER_FACTORED_SMOOTHING_METHOD,
+    PLAYER_FACTORED_SMOOTHING_VERSION, PLAYER_SMOOTHING_METHOD, PLAYER_SMOOTHING_VERSION,
+    SMOOTHING_INTERVAL_NOMINAL_COVERAGE, SMOOTHING_METHOD, SMOOTHING_VERSION,
 };
 pub use smoothing_calibration::{
     resolve_smoothing_calibration, SmoothingCalibrationLevel, SmoothingIntervalCalibration,
     BUILTIN_SMOOTHING_INTERVAL_CALIBRATION_JSON, SMOOTHING_EVIDENCE_INTERPOLATED,
     SMOOTHING_EVIDENCE_OBSERVED, SMOOTHING_EVIDENCE_PRIOR_ONLY,
-    SMOOTHING_INTERVAL_CALIBRATION_VERSION, TARGET_END_CASH,
+    SMOOTHING_INTERVAL_CALIBRATION_VERSION, TARGET_END_CASH, TARGET_PLAYER_END_CASH,
+    TARGET_PLAYER_POST, TARGET_PLAYER_PRE, TARGET_PLAYER_SPENT, TARGET_PLAYER_TEAM_END_CASH,
+    TARGET_PLAYER_TEAM_POST, TARGET_PLAYER_TEAM_PRE, TARGET_PLAYER_TEAM_SPENT,
 };
 pub use strategies::{
     EconomyEstimator, EconomyForecaster, EstimateOptions, EstimateRequest, EstimatorFactory,

@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// Version label for the committed forecast interval calibration fixture.
-pub const FORECAST_INTERVAL_CALIBRATION_VERSION: &str = "forecast-interval-conformal-2025.12.1";
+pub const FORECAST_INTERVAL_CALIBRATION_VERSION: &str = "forecast-interval-conformal-2025.12.2";
 
 /// Embedded aggregate forecast interval calibration fixture.
 pub const BUILTIN_FORECAST_INTERVAL_CALIBRATION_JSON: &str = include_str!(

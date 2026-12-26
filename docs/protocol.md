@@ -340,10 +340,18 @@ scenarios or calibrated/default win/loss × objective/elimination branches are
 used. Unobserved future outcomes use explicit `futureStepScenarios` when
 supplied, then explicit `defaultWinProbability`/`defaultObjectiveProbability`,
 then the embedded/overlaid calibrated future-outcome model
-(`future-outcome-2025.12.1`; target win + winner-side objective probability
-from causal public context and estimated target pre-buy/equipment; basis
-`calibrated_prior`), then 0.5/0.3 speculative defaults when disabled or
-unavailable. `horizon` is supported in `1..=4`: horizon 1 is the next-round
+(`future-outcome-2025.12.2`; target win probability from causal public context
+plus estimated target **and opponent** pre-buy/equipment absolute, bucket-
+relative and differential features; winner-side objective probability from
+round-end objective labels; and winner-side planted-given-non-objective
+probability; basis `calibrated_prior`), then 0.5/0.3 speculative defaults when
+disabled or unavailable. When a calibrated elimination branch has a
+non-negligible planted probability it splits into
+`target_*_elimination_planted` / `target_*_elimination_no_plant` branches
+(5 branches per node in typical T-side cases; objective branches keep bomb
+flags), preserving normalized scenario probabilities. Opponent team estimates
+supplied in `estimates` are propagated alongside the target subject through
+recursive scenarios when the model consumes opponent features. `horizon` is supported in `1..=4`: horizon 1 is the next-round
 forecast; horizon `h > 1` recursively propagates through `h - 1` future
 unobserved round outcomes (step `h` outcome is round `from_round + h - 1`
 producing target round `from_round + h`), preserving exact deterministic rules
@@ -361,7 +369,7 @@ assumptions, unknowns, versions}`. Each `EconomyForecast` has `subject`,
 probability-weighted quantile-mixture interval by default, nominal coverage
 from `intervalLowQuantile`/`intervalHighQuantile`; or conservative branch
 envelope in `envelope` mode; quantile intervals apply the versioned
-`forecast-interval-calibration-2025.12.1` conformal fixture by default),
+`forecast-interval-calibration-2025.12.2` conformal fixture by default),
 optional `horizonSteps` (per-step
 `step/targetRound/branches/expected/assumptions/unknowns` slices when
 `horizon > 1`; terminal branches mirror `horizonSteps[horizon-1]`), optional
@@ -374,29 +382,44 @@ joint path probability; each branch carries explicit `basis`
 
 ### `economy.smooth` (additive post-match, non-causal)
 
-Pure/stateless post-match team-economy smoothing over saved/completed rounds.
-Params `{"rounds": [{round, teamIncome, incomeSigma?, preReset?,
+Pure/stateless post-match team/player-economy smoothing over saved/completed
+rounds. Params `{"rounds": [{round, teamIncome, incomeSigma?, preReset?,
 observedPostBuy?, observationSigma?, spendRatioMean, spendRatioSigma,
 spendSigmaFloor?, preBuyPrior?, preBuyPriorSigma?, postBuyPrior?,
-postBuyPriorSigma?}...], "config"?: {gridStep?, maxCash?,
+postBuyPriorSigma?, players?: [{playerId?, name?, income, incomeSigma?,
+preReset?, observedPostBuy?, observationSigma?, spendRatioMean,
+spendRatioSigma, spendSigmaFloor?, preBuyPrior?, preBuyPriorSigma?,
+postBuyPrior?, postBuyPriorSigma?}...]}...], "config"?: {gridStep?, maxCash?,
 intervalLowQuantile?, intervalHighQuantile?, initialPreMean?,
-initialPreSigma?, useIntervalCalibration?, intervalCalibration?}}`. Inputs must
-be strictly increasing rounds; each half/OT segment starts with `preReset` (or
-the first round uses `preBuyPrior` or `initialPreMean`). Optional
+initialPreSigma?, useIntervalCalibration?, intervalCalibration?,
+playerParticles?, playerTrajectories?, playerCashCap?, playerSeed?}}`. Inputs
+must be strictly increasing rounds; each half/OT segment starts with `preReset`
+(or the first round uses `preBuyPrior` or `initialPreMean`). Optional
 `preBuyPrior`/`postBuyPrior` are causal particle/posterior team totals fed as
-Gaussian state priors/pseudo-observations (with positive sigma); outputs
-derive observable `evidenceClass` (`prior_only`/`observed`/`interpolated`) and
-`statePrior` and apply the versioned
-`smoothing-interval-calibration-2025.12.1` conformal fixture by default
-(disable with `useIntervalCalibration:false`). Returns `{postMatch: true,
-causal: false, method, version, rounds: [{round, preBuyMoney, postBuyMoney,
-spent, endCash (point/low/high), teamIncome, hasObservation, postMatch, causal,
-method, version, intervalNominalCoverage, evidenceClass, statePrior,
-assumptions}]}`. Every output is explicitly marked post-match/non-causal; the
-method is a deterministic team-level grid dynamic-programming/forward-backward
-smoother (`team_grid_map_smoother_v1`) using exact income recurrence, caller
-spend-ratio/state priors and optional noisy post-buy snapshots. It does not
-mutate live session state.
+Gaussian state priors/pseudo-observations (with positive sigma). When every
+round supplies a non-empty `players` list (1..=5 consistent players), the
+smoother dispatches to the player-aware path with exact per-player `$16k` caps,
+per-player income/attribution and per-player observations/priors: team
+snapshot/prior rounds use a deterministic seeded particle filter with shared
+team spend factor and ancestral/FFBS smoothing
+(`player_particle_smoother_v1`); per-player snapshot rounds use factored
+independent per-player exact grid DP (`player_factored_grid_smoother_v1`) and
+aggregate team bands by independence quadrature. Team-level input remains the
+default (`team_grid_map_smoother_v1`). Outputs derive observable
+`evidenceClass` (`prior_only`/`observed`/`interpolated`), `statePrior`,
+`exactPlayerCaps`, optional per-round `players` (same band shape plus
+`income`/`hasObservation`), and apply the versioned
+`smoothing-interval-calibration-2025.12.2` conformal fixture by default
+(disable with `useIntervalCalibration:false`; exact resets/zero-width bands are
+never widened and player/team bands are clamped to physical caps). Returns
+`{postMatch: true, causal: false, method, version, playerMode,
+exactPlayerCaps, rounds: [{round, preBuyMoney, postBuyMoney, spent, endCash
+(point/low/high), teamIncome, hasObservation, postMatch, causal, method,
+version, intervalNominalCoverage, evidenceClass, statePrior, players?,
+exactPlayerCaps, assumptions}]}`. Every output is explicitly marked
+post-match/non-causal and does not mutate live session state; saved-session /
+observation-ledger replay remains caller-driven (offline evaluator commands in
+`docs/economy-estimation-iteration4.md`).
 
 ### `economy.observe` (additive slice 5)
 
@@ -1591,10 +1614,28 @@ session artifacts.
   interval conformal calibration (`forecast-interval-calibration-2025.12.1`,
   hierarchical step/evidence-regime/role/width-bucket/target scales) and a
   calibrated future-outcome model overlay (`futureOutcomeModel`,
-  `future-outcome-2025.12.1`). `economy.smooth` inputs add optional
+  `future-outcome-2025.12.2`). `economy.smooth` inputs add optional
   `preBuyPrior`/`preBuyPriorSigma`/`postBuyPrior`/`postBuyPriorSigma` and
   config `useIntervalCalibration`/`intervalCalibration`; outputs add
   `evidenceClass`/`statePrior` and apply the versioned smoothing interval
-  calibration (`smoothing-interval-calibration-2025.12.1`). Particle interval
+  calibration (`smoothing-interval-calibration-2025.12.2`). Particle interval
   regimes add `killfeed_noisy`, `kda_noisy`, `scoreboard_money_precise`
   (`interval-conformal-2025.12.2`). Legacy fields/shapes remain valid.
+
+- 2026-12-27: iteration 4 additive estimation/forecast/smoothing notes (no
+  methods/events/features renamed/removed): calibrated future-outcome model
+  fixture version `future-outcome-2025.12.2` adds both-team economy features,
+  round-end objective semantics, winner-side `plantedModels`, and optional
+  planted/unplanted elimination scenario branches (`ForecastScenario.planted`
+  now distinguishes planted elimination outcomes; `outcomeModelVersion` reflects
+  the new fixture). Forecast JSONL/evaluation exposes planted marginal and
+  planted/no-plant elimination probabilities; the forecast interval
+  calibration fixture is version `forecast-interval-conformal-2025.12.2`. `economy.smooth` inputs add
+  optional per-round `players` (per-player income/caps/attribution/
+  observations/priors) and config `playerParticles`/`playerTrajectories`/
+  `playerCashCap`/`playerSeed`; outputs add optional `players` breakdown and
+  `exactPlayerCaps`/`playerMode`, methods `player_particle_smoother_v1` /
+  `player_factored_grid_smoother_v1`, and smoothing interval calibration
+  version `smoothing-interval-conformal-2025.12.2` with player target keys
+  (`player_pre`/`player_post`/`player_spent`/`player_end_cash`). Legacy
+  team-only inputs/outputs remain valid.

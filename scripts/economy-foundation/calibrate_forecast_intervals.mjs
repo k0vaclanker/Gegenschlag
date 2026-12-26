@@ -19,7 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const VERSION = 'forecast-interval-conformal-2025.12.1';
+const VERSION = 'forecast-interval-conformal-2025.12.2';
 const NOMINAL_COVERAGE = 0.8;
 const TARGET_COVERAGE = 0.8;
 const MONEY_MAX = 80000;

@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// Version label for the committed smoothing interval calibration fixture.
-pub const SMOOTHING_INTERVAL_CALIBRATION_VERSION: &str = "smoothing-interval-conformal-2025.12.1";
+pub const SMOOTHING_INTERVAL_CALIBRATION_VERSION: &str = "smoothing-interval-conformal-2025.12.2";
 
 /// Embedded aggregate smoothing interval calibration fixture.
 pub const BUILTIN_SMOOTHING_INTERVAL_CALIBRATION_JSON: &str = include_str!(
@@ -38,6 +38,24 @@ pub const SMOOTHING_CALIBRATION_LEVELS: &[&str] = &[
 /// Target key for end-of-round cash band (not in the team conformal target
 /// set but calibrated when explicitly present in an override fixture).
 pub const TARGET_END_CASH: &str = "end_cash";
+/// Player-aware smoothing calibration target keys.
+pub const TARGET_PLAYER_PRE: &str = "player_pre";
+/// Player post-buy cash target key.
+pub const TARGET_PLAYER_POST: &str = "player_post";
+/// Player freeze-time spend target key.
+pub const TARGET_PLAYER_SPENT: &str = "player_spent";
+/// Player end-of-round cash target key.
+pub const TARGET_PLAYER_END_CASH: &str = "player_end_cash";
+/// Player-aware team aggregate target keys (distinct from team-only smoother
+/// calibration because team bands are aggregated from joint/factored player
+/// posteriors rather than the team grid DP).
+pub const TARGET_PLAYER_TEAM_PRE: &str = "player_team_pre";
+/// Player-aware team post-buy target key.
+pub const TARGET_PLAYER_TEAM_POST: &str = "player_team_post";
+/// Player-aware team spend target key.
+pub const TARGET_PLAYER_TEAM_SPENT: &str = "player_team_spent";
+/// Player-aware team end-of-round cash target key.
+pub const TARGET_PLAYER_TEAM_END_CASH: &str = "player_team_end_cash";
 
 /// One hierarchical smoothing interval calibration level.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]

@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// Version label for the committed future-outcome fixture.
-pub const FUTURE_OUTCOME_MODEL_VERSION: &str = "future-outcome-2025.12.1";
+pub const FUTURE_OUTCOME_MODEL_VERSION: &str = "future-outcome-2025.12.2";
 
 /// Committed aggregate fixture embedded into the binary.
 pub const BUILTIN_FUTURE_OUTCOME_MODEL_JSON: &str =
@@ -39,10 +39,21 @@ pub const WIN_MODEL_FEATURES: &[&str] = &[
     "equip_norm",
     "pre_buy_rel_bucket",
     "equip_rel_bucket",
+    "opp_pre_buy_norm",
+    "opp_equip_norm",
+    "opp_pre_buy_rel_bucket",
+    "opp_equip_rel_bucket",
+    "economy_diff_norm",
+    "equip_diff_norm",
+    "round_norm",
 ];
 
 /// Supported objective-model feature names (must match the fitting script).
 pub const OBJECTIVE_MODEL_FEATURES: &[&str] = &["round_norm", "overtime", "half_start"];
+
+/// Supported planted-given-non-objective feature names (must match the fitting
+/// script; models may use an empty feature list for an intercept-only prior).
+pub const PLANTED_MODEL_FEATURES: &[&str] = &["round_norm", "overtime", "half_start"];
 
 fn default_min_probability() -> f64 {
     0.05
@@ -190,6 +201,11 @@ pub struct FutureOutcomeContext {
     pub pre_buy_money: Option<f64>,
     /// Target team equipment-value estimate (five-player total in dollars).
     pub equip_value: Option<f64>,
+    /// Opponent team pre-buy cash estimate (five-player total in dollars).
+    /// Missing values fall back to the round-bucket mean for relative features.
+    pub opponent_pre_buy_money: Option<f64>,
+    /// Opponent team equipment-value estimate (five-player total in dollars).
+    pub opponent_equip_value: Option<f64>,
 }
 
 /// Calibrated future-round outcome probabilities (target-team perspective).
@@ -203,6 +219,12 @@ pub struct FutureOutcomeProbabilities {
     /// Probability the round ends by bomb objective given the target team
     /// loses.
     pub objective_given_target_loss: f64,
+    /// Probability the bomb was planted (and round ended without objective)
+    /// given the target team wins.
+    pub planted_given_target_win_no_objective: f64,
+    /// Probability the bomb was planted (and round ended without objective)
+    /// given the target team loses.
+    pub planted_given_target_loss_no_objective: f64,
 }
 
 impl FutureOutcomeProbabilities {
@@ -222,6 +244,22 @@ impl FutureOutcomeProbabilities {
     pub fn loss_elimination(&self) -> f64 {
         (1.0 - self.target_win) * (1.0 - self.objective_given_target_loss)
     }
+    /// Probability target wins by elimination/time with the bomb planted.
+    pub fn win_elimination_planted(&self) -> f64 {
+        self.win_elimination() * self.planted_given_target_win_no_objective
+    }
+    /// Probability target wins by elimination/time without a planted bomb.
+    pub fn win_elimination_no_plant(&self) -> f64 {
+        self.win_elimination() * (1.0 - self.planted_given_target_win_no_objective)
+    }
+    /// Probability target loses by elimination/time with the bomb planted.
+    pub fn loss_elimination_planted(&self) -> f64 {
+        self.loss_elimination() * self.planted_given_target_loss_no_objective
+    }
+    /// Probability target loses by elimination/time without a planted bomb.
+    pub fn loss_elimination_no_plant(&self) -> f64 {
+        self.loss_elimination() * (1.0 - self.planted_given_target_loss_no_objective)
+    }
 }
 
 /// Versioned calibrated future-round outcome probability model.
@@ -238,6 +276,10 @@ pub struct FutureOutcomeModel {
     /// Objective probability models keyed by winner side (`"CT"`/`"T"`).
     #[serde(default)]
     pub objective_models: BTreeMap<String, LogisticModel>,
+    /// Bomb-planted probability given winner side and a non-objective round
+    /// ending, keyed by winner side (`"CT"`/`"T"`).
+    #[serde(default)]
+    pub planted_models: BTreeMap<String, LogisticModel>,
     /// Bucket mean economy reference for relative features.
     #[serde(default)]
     pub bucket_economy: BTreeMap<String, OutcomeEconomyBucket>,
@@ -265,6 +307,7 @@ impl Default for FutureOutcomeModel {
                 intercept: 0.0,
             },
             objective_models: BTreeMap::new(),
+            planted_models: BTreeMap::new(),
             bucket_economy: BTreeMap::new(),
             fallback_bucket_economy: None,
             min_probability: default_min_probability(),
@@ -328,6 +371,19 @@ impl FutureOutcomeModel {
                     ));
                 }
             }
+            let Some(planted) = self.planted_models.get(side) else {
+                return Err(format!(
+                    "future outcome plantedModels missing '{side}' model"
+                ));
+            };
+            planted.validate(&format!("plantedModels.{side}"))?;
+            for feature in &planted.features {
+                if !PLANTED_MODEL_FEATURES.contains(&feature.as_str()) {
+                    return Err(format!(
+                        "future outcome plantedModels.{side} unsupported feature '{feature}'"
+                    ));
+                }
+            }
         }
         for (bucket, means) in &self.bucket_economy {
             if bucket.trim().is_empty() {
@@ -372,11 +428,22 @@ impl FutureOutcomeModel {
             })
     }
 
+    /// Whether the win model consumes opponent-economy features.
+    pub fn uses_opponent_features(&self) -> bool {
+        self.win_model.features.iter().any(|feature| {
+            feature.starts_with("opp_")
+                || feature == "economy_diff_norm"
+                || feature == "equip_diff_norm"
+        })
+    }
+
     /// Build the raw win-model feature vector for `context`.
     pub fn win_feature_values(&self, context: &FutureOutcomeContext) -> Vec<f64> {
         let bucket = self.bucket_means(context.round, context.start_money);
         let pre = context.pre_buy_money.unwrap_or(bucket.pre_mean);
         let equip = context.equip_value.unwrap_or(bucket.equip_mean);
+        let opp_pre = context.opponent_pre_buy_money.unwrap_or(bucket.pre_mean);
+        let opp_equip = context.opponent_equip_value.unwrap_or(bucket.equip_mean);
         let side_t = if context.side == Side::T { 1.0 } else { 0.0 };
         let score_diff = context.score_diff.clamp(-10.0, 10.0) / 8.0;
         let loss_streak = context.loss_streak.clamp(0.0, 4.0) / 4.0;
@@ -395,9 +462,57 @@ impl FutureOutcomeModel {
                 "equip_norm" => equip / 40_000.0,
                 "pre_buy_rel_bucket" => (pre - bucket.pre_mean) / 20_000.0,
                 "equip_rel_bucket" => (equip - bucket.equip_mean) / 10_000.0,
+                "opp_pre_buy_norm" => opp_pre / 80_000.0,
+                "opp_equip_norm" => opp_equip / 40_000.0,
+                "opp_pre_buy_rel_bucket" => (opp_pre - bucket.pre_mean) / 20_000.0,
+                "opp_equip_rel_bucket" => (opp_equip - bucket.equip_mean) / 10_000.0,
+                "economy_diff_norm" => (pre - opp_pre) / 40_000.0,
+                "equip_diff_norm" => (equip - opp_equip) / 20_000.0,
+                "round_norm" => context.round as f64 / 24.0,
                 _ => 0.0,
             })
             .collect()
+    }
+
+    /// Build planted-model raw features for a winner side.
+    pub fn planted_feature_values(
+        &self,
+        winner_side: Side,
+        context: &FutureOutcomeContext,
+    ) -> Vec<f64> {
+        let key = match winner_side {
+            Side::CT => "CT",
+            Side::T => "T",
+        };
+        let Some(model) = self.planted_models.get(key) else {
+            return Vec::new();
+        };
+        model
+            .features
+            .iter()
+            .map(|feature| match feature.as_str() {
+                "round_norm" => context.round as f64 / 24.0,
+                "overtime" if context.overtime => 1.0,
+                "overtime" => 0.0,
+                "half_start" if context.half_start => 1.0,
+                "half_start" => 0.0,
+                _ => 0.0,
+            })
+            .collect()
+    }
+
+    /// Probability the bomb was planted given a non-objective round won by
+    /// `winner_side`.
+    pub fn planted_probability(&self, winner_side: Side, context: &FutureOutcomeContext) -> f64 {
+        let key = match winner_side {
+            Side::CT => "CT",
+            Side::T => "T",
+        };
+        let Some(model) = self.planted_models.get(key) else {
+            return 0.0;
+        };
+        let raw = self.planted_feature_values(winner_side, context);
+        model.predict_raw(&raw).clamp(0.0001, 0.9999)
     }
 
     /// Build objective-model raw features for a winner side.
@@ -451,6 +566,9 @@ impl FutureOutcomeModel {
             target_win,
             objective_given_target_win: objective_for(context.side),
             objective_given_target_loss: objective_for(opponent_side),
+            planted_given_target_win_no_objective: self.planted_probability(context.side, context),
+            planted_given_target_loss_no_objective: self
+                .planted_probability(opponent_side, context),
         }
     }
 }
@@ -484,6 +602,8 @@ mod tests {
             loss_streak: 1.0,
             pre_buy_money: Some(18_000.0),
             equip_value: Some(14_000.0),
+            opponent_pre_buy_money: Some(12_000.0),
+            opponent_equip_value: Some(9_000.0),
         };
         let probabilities = model.predict(&context);
         assert!(
@@ -510,6 +630,8 @@ mod tests {
             loss_streak: 0.0,
             pre_buy_money: Some(18_000.0),
             equip_value: Some(12_000.0),
+            opponent_pre_buy_money: Some(16_000.0),
+            opponent_equip_value: Some(10_000.0),
         };
         let rich = FutureOutcomeContext {
             pre_buy_money: Some(42_000.0),
@@ -526,5 +648,51 @@ mod tests {
         let mut model = FutureOutcomeModel::builtin();
         model.win_model.weights.pop();
         assert!(model.validate().is_err());
+    }
+
+    #[test]
+    fn both_team_economy_and_planted_split_are_sane() {
+        let model = FutureOutcomeModel::builtin();
+        let context = FutureOutcomeContext {
+            side: Side::T,
+            round: 8,
+            half_start: false,
+            overtime: false,
+            start_money: None,
+            score_diff: 0.0,
+            loss_streak: 0.0,
+            pre_buy_money: Some(18_000.0),
+            equip_value: Some(12_000.0),
+            opponent_pre_buy_money: Some(18_000.0),
+            opponent_equip_value: Some(12_000.0),
+        };
+        let base = model.predict(&context);
+        let strong_opponent = FutureOutcomeContext {
+            opponent_pre_buy_money: Some(48_000.0),
+            opponent_equip_value: Some(32_000.0),
+            ..context.clone()
+        };
+        let weaker_target = model.predict(&strong_opponent);
+        assert!(
+            weaker_target.target_win < base.target_win,
+            "stronger opponent economy should reduce target win probability"
+        );
+        let planted_t = model.planted_probability(Side::T, &context);
+        let planted_ct = model.planted_probability(Side::CT, &context);
+        assert!(planted_t > 0.6, "T non-objective winners usually planted");
+        assert!(planted_ct < 0.05, "CT non-objective winners rarely planted");
+        let total = base.win_objective()
+            + base.win_elimination_planted()
+            + base.win_elimination_no_plant()
+            + base.loss_objective()
+            + base.loss_elimination_planted()
+            + base.loss_elimination_no_plant();
+        assert!((total - 1.0).abs() < 1e-9);
+        assert!(
+            (base.win_elimination()
+                - (base.win_elimination_planted() + base.win_elimination_no_plant()))
+            .abs()
+                < 1e-9
+        );
     }
 }
